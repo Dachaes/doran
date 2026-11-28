@@ -5,6 +5,8 @@ import { isTerminalError, roomApi } from '../api/roomApi'
 import { navigate } from '../model/navigation'
 import type { Admission, GameType } from '../types'
 import { MoleIcon } from '../../mole/MoleIcon'
+import { BellIcon } from '../../bell/BellIcon'
+import { gameName } from '../model/gameType'
 import { NicknameForm } from './NicknameForm'
 import styles from './RoomEntry.module.scss'
 import { ResumeRoom } from '../recovery/ResumeRoom'
@@ -32,7 +34,8 @@ export function RoomEntry({
   const full = preview.data && preview.data.status !== 'waiting'
   const ready = !code || (preview.data && !preview.isError && !full)
   const mole = gameType === 'whack-a-mole'
-  const name = mole ? '두더지잡기' : '오셀로'
+  const bell = gameType === 'timing-bell'
+  const name = gameName(gameType)
 
   // API의 성공 응답은 부모에게 넘깁니다. 예외는 NicknameForm이 받아 입력 오류로 표시합니다.
   async function enter(nickname: string) {
@@ -48,7 +51,9 @@ export function RoomEntry({
       <RoomHeader code={code} />
       <main className={styles.card}>
         <div className={styles.discs} aria-hidden="true">
-          {mole ? (
+          {bell ? (
+            <BellIcon className={styles.moleIcon} />
+          ) : mole ? (
             <MoleIcon className={styles.moleIcon} />
           ) : (
             <>
@@ -61,9 +66,11 @@ export function RoomEntry({
         <h2>{code ? '친구가 기다리고 있어요' : '우리, 한 판 놀까요?'}</h2>
         {!code && (
           <p className={styles.code}>
-            {mole
-              ? '4×4 구멍 · 30초 · 먼저 잡으면 내 점수!'
-              : '방을 만든 사람은 흑돌 · 흑이 먼저 둡니다'}
+            {bell
+              ? '3~15초 · 목표 시간에 가장 가깝게 종을 쳐요!'
+              : mole
+                ? '4×4 구멍 · 30초 · 먼저 잡으면 내 점수!'
+                : '방을 만든 사람은 흑돌 · 흑이 먼저 둡니다'}
           </p>
         )}
         <p className={styles.description}>
@@ -71,7 +78,8 @@ export function RoomEntry({
         </p>
         {code && (
           <p className={styles.code}>
-            방 코드 <strong>{code}</strong> · {mole ? '함께 두더지를 잡아요' : '나는 백돌'}
+            방 코드 <strong>{code}</strong> ·{' '}
+            {bell ? '함께 시간 감각을 겨뤄요' : mole ? '함께 두더지를 잡아요' : '나는 백돌'}
           </p>
         )}
 

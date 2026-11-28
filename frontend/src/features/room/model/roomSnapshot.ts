@@ -1,5 +1,6 @@
 import type { Room } from '../types.ts'
 import { isMoleState } from '../../mole/model.ts'
+import { isBellState } from '../../bell/model.ts'
 
 const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
 
@@ -69,6 +70,17 @@ export function isRoomSnapshot(value: unknown): value is Room {
       : room.closeReason !== null
   ) {
     return false
+  }
+  if (room.gameType === 'timing-bell') {
+    if (room.bell == null) {
+      return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
+    }
+    return (
+      room.players.length === 2 &&
+      room.status !== 'waiting' &&
+      isBellState(room.bell, playerIds) &&
+      (room.status === 'closed' || room.bell.finished === (room.status === 'finished'))
+    )
   }
   if (room.gameType === 'whack-a-mole') {
     if (room.mole == null) {

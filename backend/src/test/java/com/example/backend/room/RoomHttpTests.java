@@ -229,6 +229,60 @@ class RoomHttpTests {
         );
     }
 
+    @Test
+    void bellRoutesValidateAuthenticationRoundAndCountdownAndSerializeBellState() throws Exception {
+        String base = "/api/games/timing-bell/rooms";
+        var created = call(hostDevice, "POST", base, "{\"nickname\":\"bellHost\"}", null);
+        assertEquals(201, created.statusCode());
+        var admission = json.readTree(created.body());
+        String code = admission.path("room").path("code").asString();
+        String token = admission.path("token").asString();
+        assertEquals("timing-bell", admission.path("room").path("gameType").asString());
+        var joined = call(
+            guestDevice,
+            "POST",
+            base + "/" + code + "/players",
+            "{\"nickname\":\"bellGuest\"}",
+            null
+        );
+        assertEquals(201, joined.statusCode());
+        String guestToken = json.readTree(joined.body()).path("token").asString();
+        Runnable hostConnection = rooms.subscribe(code, token, ignored -> {});
+        Runnable guestConnection = rooms.subscribe(code, guestToken, ignored -> {});
+        try {
+            String ringPath = base + "/" + code + "/rings";
+            assertEquals(
+                401,
+                call(hostDevice, "POST", ringPath, "{\"gameNumber\":1}", null).statusCode()
+            );
+            assertEquals(400, call(hostDevice, "POST", ringPath, "{}", token).statusCode());
+            var early = call(hostDevice, "POST", ringPath, "{\"gameNumber\":1}", token);
+            assertEquals(409, early.statusCode());
+            assertEquals("BELL_NOT_STARTED", json.readTree(early.body()).path("code").asString());
+            var state = call(hostDevice, "GET", base + "/" + code + "/state", null, token);
+            var bell = json.readTree(state.body()).path("bell");
+            assertTrue(bell.path("targetSeconds").asInt() >= 3);
+            assertTrue(bell.path("targetSeconds").asInt() <= 15);
+            assertFalse(bell.path("startsAt").isNull());
+            assertEquals(2, bell.path("results").size());
+            assertTrue(bell.path("results").get(0).path("elapsedMillis").isNull());
+            assertFalse(state.body().contains("token"));
+            assertEquals(
+                404,
+                call(
+                    hostDevice,
+                    "POST",
+                    "/api/games/othello/rooms/" + code + "/rings",
+                    "{\"gameNumber\":1}",
+                    token
+                ).statusCode()
+            );
+        } finally {
+            hostConnection.run();
+            guestConnection.run();
+        }
+    }
+
     private HttpResponse<String> call(
         HttpClient client,
         String method,

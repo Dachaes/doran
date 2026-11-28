@@ -13,7 +13,7 @@ interface RematchPanelProps {
   onLobby: () => void
 }
 
-// 두 게임의 결과 화면에서 공통으로 사용하는 재대결/로비 이동 버튼입니다.
+// 각 게임의 결과 화면에서 공통으로 사용하는 재대결/로비 이동 버튼입니다.
 export function RematchPanel({
   room,
   session,
@@ -79,9 +79,11 @@ export function RematchPanel({
       </p>
       {!closed && (
         <p className={styles.help}>
-          {room.gameType === 'whack-a-mole'
-            ? '점수와 콤보를 초기화하고 30초 동안 다시 겨뤄요.'
-            : '재대결은 흑백을 바꿔 시작해요.'}
+          {room.gameType === 'timing-bell'
+            ? '새 목표 시간을 뽑고 카운트다운부터 다시 시작해요.'
+            : room.gameType === 'whack-a-mole'
+              ? '점수와 콤보를 초기화하고 30초 동안 다시 겨뤄요.'
+              : '재대결은 흑백을 바꿔 시작해요.'}
         </p>
       )}
       {rematch.error && !closed && (

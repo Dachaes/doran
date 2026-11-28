@@ -16,6 +16,7 @@ import type { Admission, GameType, RoomSession } from './types'
 import { admissionSession } from './model/gameType'
 import styles from './RoomPage.module.scss'
 import { MoleGame } from '../mole/MoleGame'
+import { BellGame } from '../bell/BellGame'
 
 // 방 코드와 기존 참가 정보를 받아, 입장 전/후 화면을 결정하는 페이지의 입력값입니다.
 interface RoomPageProps {
@@ -103,7 +104,7 @@ function ConnectedRoom({
     }
   }
 
-  // 대기실 → 두더지잡기 → 오셀로 순으로 화면을 결정해 JSX 안의 중첩 조건을 줄입니다.
+  // 대기실과 게임 종류에 맞는 화면을 선택합니다. 연결·퇴장 로직은 모든 게임이 공유합니다.
   function renderGame() {
     if (!room || !me) {
       return null
@@ -118,6 +119,24 @@ function ConnectedRoom({
           gameType={room.gameType}
           onLeave={onLeave}
           leaving={lobby.pending}
+        />
+      )
+    }
+
+    if (room.gameType === 'timing-bell') {
+      if (!room.bell) {
+        return null
+      }
+      return (
+        <BellGame
+          key={room.gameNumber}
+          room={room}
+          session={session}
+          connected={connection.status === 'connected' && !terminal}
+          bothConnected={bothConnected}
+          serverOffset={connection.serverOffset}
+          leaving={lobby.pending}
+          onLeave={onLeave}
         />
       )
     }

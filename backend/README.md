@@ -46,6 +46,21 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 `playerId`는 참가자를 식별하고 `nickname`은 표시용입니다. 계정은 사용하지 않으며 호환용 `userId`는 `null`입니다. 방 정원은 2명이며 같은 방 안에서 닉네임 중복을 검사합니다.
 
+## 타이밍 벨 API와 규칙
+
+`POST /api/games/timing-bell/rooms`에 `{ "nickname": "민서" }`를 보내 방을 만듭니다.
+입장·조회·재대결·퇴장도 `/api/games/timing-bell/rooms/{code}` 아래의 공통 경로를 사용하고,
+소켓은 `/ws/games/timing-bell/rooms/{code}`에서 인증합니다.
+
+- 서버가 매 판 3~15초 중 정수 목표를 추첨합니다. 두 기기가 모두 연결되면 목표 안내 2초와 카운트다운 3초 뒤 시작합니다.
+- `POST /api/games/timing-bell/rooms/{code}/rings`에 `{ "gameNumber": 1 }`을 전송합니다. 참가 토큰이 필요하며 클라이언트의 시간·점수는 받지 않습니다.
+- 첫 요청을 서버가 처리한 시각과 `startsAt`의 차이를 밀리초 단위로 기록합니다. 네트워크 지연도 기록에 포함됩니다. 시작 전 입력은 `BELL_NOT_STARTED`, 지난 판 요청은 `STALE_GAME`으로 거절하며 중복 입력은 첫 기록을 유지합니다.
+- `RoomView.bell`에는 `targetSeconds`, `startsAt`, `endsAt`, `pausedAt`, `finished`, `winnerPlayerId`, `results`가 있습니다. 다른 게임에는 `bell=null`입니다.
+- `results`는 참가자별 `playerId`, `rang`, `elapsedMillis`, `errorMillis`입니다. 시간과 오차는 종료 전까지 `null`이고, 종료 후 미입력자의 기록도 `null`입니다.
+- 두 사람이 누르거나 목표 시간 5초 뒤 마감하면 서버가 최소 절대 오차의 참가자를 승자로 정합니다. 동점 또는 모두 미입력이면 `winnerPlayerId=null`, 한 사람만 입력했다면 그 사람이 승리합니다.
+- 단절 중 시간은 정지하고 복귀하면 시작·마감 시각을 이동합니다. 기존 기록은 보존하며 복귀 기한 초과나 명시적 퇴장은 기존 방 종료 정책을 따릅니다.
+- 두 사람이 재대결에 동의하면 목표를 다시 추첨하고 기록과 카운트다운을 초기화합니다.
+
 ## 실시간 통신
 
 `/ws/rooms/{code}`는 같은 출처에서 연결하는 WebSocket 주소입니다. 토큰을 URL에 넣지 않고 연결 후 첫 JSON 메시지로 전달합니다.

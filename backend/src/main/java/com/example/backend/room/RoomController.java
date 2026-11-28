@@ -7,6 +7,7 @@ import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.NicknameRequest;
 import com.example.backend.room.RoomDtos.Preview;
 import com.example.backend.room.RoomDtos.RematchRequest;
+import com.example.backend.room.RoomDtos.RingRequest;
 import com.example.backend.room.RoomDtos.RoomView;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -114,6 +115,15 @@ public class RoomController {
         @RequestBody HitRequest request
     ) {
         return rooms.hit(code, bearer(authorization), request);
+    }
+
+    @PostMapping("/{code}/rings")
+    public RoomView ring(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody RingRequest request
+    ) {
+        return rooms.ring(code, bearer(authorization), request);
     }
 
     // 본인의 재대결 동의를 설정/취소합니다. 클라이언트가 다른 참가자의 ID를 지정할 수 없습니다.

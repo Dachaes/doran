@@ -1,8 +1,9 @@
 import type { GameState, Player } from '../othello/types'
 import type { PlayerPresence, CloseReason } from './recovery/types'
 import type { MoleState } from '../mole/types'
+import type { BellState } from '../bell/types'
 
-export type GameType = 'othello' | 'whack-a-mole'
+export type GameType = 'othello' | 'whack-a-mole' | 'timing-bell'
 
 // 참가 대기 → 게임 진행 → 정상 종료, 또는 참가자 퇴장에 의한 방 폐쇄를 구분합니다.
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'closed'
@@ -21,6 +22,7 @@ export interface RoomPreview {
 export interface Room {
   gameType: GameType
   mole?: MoleState | null
+  bell?: BellState | null
   code: string
   status: RoomStatus
   players: Player[]

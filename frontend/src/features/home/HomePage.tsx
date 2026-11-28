@@ -14,6 +14,7 @@ export function HomePage() {
         <div className={styles.recovery}>
           <ResumeRoom gameType="othello" />
           <ResumeRoom gameType="whack-a-mole" />
+          <ResumeRoom gameType="timing-bell" />
         </div>
         <GameCards />
       </main>
