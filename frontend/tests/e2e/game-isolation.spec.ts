@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test'
 import { createInitialGame } from '../../src/features/othello/rules'
 
+test('home shows games in development order', async ({ page }) => {
+  await page.goto('/')
+  const names = page.getByRole('region', { name: '게임 목록' }).locator('button strong')
+  await expect(names).toHaveText(['오셀로', '두더지잡기', '타이밍 벨'])
+})
+
 test('one tab keeps separate game lobbies, invites, tokens and recovery', async ({ page }) => {
   await page.goto('/games/othello')
   await page.getByLabel('닉네임', { exact: true }).fill('민서')
