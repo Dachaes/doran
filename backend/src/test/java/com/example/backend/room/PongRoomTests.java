@@ -1,0 +1,217 @@
+package com.example.backend.room;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.example.backend.room.RoomDtos.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import org.junit.jupiter.api.Test;
+
+class PongRoomTests {
+
+    private final MutableClock clock = new MutableClock();
+    private final RoomService rooms = new RoomService(clock);
+    private final Admission host = rooms.create("host", "pong");
+    private final String code = host.room().code();
+    private final Admission guest = rooms.join(code, "guest");
+
+    private RoomView state() {
+        return rooms.state(code, host.token());
+    }
+
+    private void tick(long millis) {
+        clock.now = clock.now.plusMillis(millis);
+        rooms.tickPongRooms();
+    }
+
+    private void connect() {
+        rooms.subscribe(code, host.token(), ignored -> {});
+        rooms.subscribe(code, guest.token(), ignored -> {});
+    }
+
+    @Test
+    void authenticationValidationAndGameIsolationAreEnforced() {
+        assertNull(host.room().pong());
+        assertNull(host.room().game());
+        assertEquals("pong", rooms.preview(code).gameType());
+        assertTrue(state().pong().paused());
+        assertEquals(
+            "INVALID_SESSION",
+            assertThrows(RoomException.class, () ->
+                rooms.paddle(code, "wrong", new PaddleRequest(500.0, 1))
+            ).code()
+        );
+        assertEquals(
+            "PLAYER_DISCONNECTED",
+            assertThrows(RoomException.class, () ->
+                rooms.paddle(code, host.token(), new PaddleRequest(500.0, 1))
+            ).code()
+        );
+        connect();
+        for (PaddleRequest invalid : new PaddleRequest[] {
+            null,
+            new PaddleRequest(null, 1),
+            new PaddleRequest(Double.NaN, 1),
+            new PaddleRequest(Double.POSITIVE_INFINITY, 1),
+            new PaddleRequest(-1.0, 1),
+            new PaddleRequest(801.0, 1),
+            new PaddleRequest(400.0, null),
+            new PaddleRequest(400.0, 0),
+        }) {
+            assertEquals(
+                "INVALID_PADDLE",
+                assertThrows(RoomException.class, () ->
+                    rooms.paddle(code, host.token(), invalid)
+                ).code()
+            );
+        }
+        assertEquals(
+            "STALE_GAME",
+            assertThrows(RoomException.class, () ->
+                rooms.paddle(code, host.token(), new PaddleRequest(400.0, 2))
+            ).code()
+        );
+        assertEquals(
+            "GAME_TYPE_MISMATCH",
+            assertThrows(RoomException.class, () -> rooms.requireGameType(code, "othello")).code()
+        );
+        Admission other = rooms.create("other");
+        assertEquals(
+            "WRONG_GAME",
+            assertThrows(RoomException.class, () ->
+                rooms.paddle(other.room().code(), other.token(), new PaddleRequest(400.0, 1))
+            ).code()
+        );
+    }
+
+    @Test
+    void ticksPublishSameAuthoritativeStateAndOnlyMoveAuthenticatedPlayersPaddle() {
+        var hostFrames = new ArrayList<RoomView>();
+        var guestFrames = new ArrayList<RoomView>();
+        rooms.subscribe(code, host.token(), hostFrames::add);
+        tick(1000);
+        assertEquals(1200, state().pong().serveRemainingMillis());
+        rooms.subscribe(code, guest.token(), guestFrames::add);
+        for (int i = 0; i < 100; i++) rooms.paddle(
+            code,
+            guest.token(),
+            new PaddleRequest(800.0, 1)
+        );
+        assertEquals(400, state().pong().paddles().getLast().x());
+        tick(20);
+        assertEquals(417, state().pong().paddles().getLast().x(), 1e-6);
+        assertEquals(400, state().pong().paddles().getFirst().x());
+        assertEquals(state().pong(), hostFrames.getLast().pong());
+        assertEquals(hostFrames.getLast(), guestFrames.getLast());
+        assertTrue(state().revision() > guest.room().revision());
+    }
+
+    @Test
+    void lastDisconnectPausesAndResumePreservesMatchWithoutElapsedCatchup() {
+        rooms.subscribe(code, host.token(), ignored -> {});
+        Runnable old = rooms.subscribe(code, guest.token(), ignored -> {});
+        Runnable current = rooms.subscribe(code, guest.token(), ignored -> {});
+        old.run();
+        assertFalse(state().pong().paused());
+        for (int i = 0; i < 100; i++) tick(20);
+        current.run();
+        var paused = state().pong();
+        assertTrue(paused.paused());
+        tick(30000);
+        assertEquals(paused, state().pong());
+        assertEquals(
+            "PLAYER_DISCONNECTED",
+            assertThrows(RoomException.class, () ->
+                rooms.paddle(code, host.token(), new PaddleRequest(700.0, 1))
+            ).code()
+        );
+        rooms.subscribe(code, guest.token(), ignored -> {});
+        assertFalse(state().pong().paused());
+        assertEquals(paused.ball(), state().pong().ball());
+        assertEquals(paused.paddles(), state().pong().paddles());
+        assertEquals(paused.servingPlayerId(), state().pong().servingPlayerId());
+        tick(20);
+        assertNotEquals(paused.ball(), state().pong().ball());
+    }
+
+    @Test
+    void sevenPointsAndBothRematchVotesResetMatchWithHostServingAndRejectOldInput() {
+        connect();
+        rooms.paddle(code, guest.token(), new PaddleRequest(0.0, 1));
+        for (int i = 0; i < 2000 && !state().pong().finished(); i++) tick(20);
+        RoomView ended = state();
+        assertEquals("finished", ended.status());
+        assertEquals(host.playerId(), ended.pong().winnerPlayerId());
+        rooms.rematch(code, host.token(), new RematchRequest(1, true));
+        assertEquals(ended.pong(), state().pong());
+        RoomView next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+        assertEquals(2, next.gameNumber());
+        assertEquals("playing", next.status());
+        assertTrue(next.revision() > ended.revision());
+        assertEquals(host.playerId(), next.pong().servingPlayerId());
+        assertTrue(
+            next
+                .pong()
+                .paddles()
+                .stream()
+                .allMatch(paddle -> paddle.score() == 0 && paddle.x() == 400)
+        );
+        assertTrue(next.rematchReadyPlayerIds().isEmpty());
+        assertEquals(1200, next.pong().serveRemainingMillis());
+        assertEquals(
+            "STALE_GAME",
+            assertThrows(RoomException.class, () ->
+                rooms.paddle(code, guest.token(), new PaddleRequest(700.0, 1))
+            ).code()
+        );
+    }
+
+    @Test
+    void timeoutAndExplicitLeaveKeepFinalStateWithoutInventingWinner() {
+        rooms.subscribe(code, host.token(), ignored -> {});
+        Runnable disconnect = rooms.subscribe(code, guest.token(), ignored -> {});
+        tick(20);
+        disconnect.run();
+        var paused = state().pong();
+        tick(120000);
+        assertEquals("closed", state().status());
+        assertEquals("reconnect_timeout", state().closeReason());
+        assertEquals(paused, state().pong());
+        assertNull(state().pong().winnerPlayerId());
+        assertEquals(
+            "ROOM_CLOSED",
+            assertThrows(RoomException.class, () ->
+                rooms.paddle(code, host.token(), new PaddleRequest(400.0, 1))
+            ).code()
+        );
+        var other = rooms.create("other", "pong");
+        rooms.join(other.room().code(), "friend");
+        var before = rooms.state(other.room().code(), other.token()).pong();
+        rooms.leave(other.room().code(), other.token());
+        tick(20);
+        assertEquals(before, rooms.state(other.room().code(), other.token()).pong());
+    }
+
+    private static final class MutableClock extends Clock {
+
+        Instant now = Instant.parse("2026-11-28T00:00:00Z");
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+}

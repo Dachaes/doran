@@ -134,6 +134,18 @@ async function preview(
 // URL과 요청 데이터 구성을 모아 둡니다. 화면은 fetch의 세부 사항을 몰라도 됩니다.
 // create/join은 참가 토큰 발급, preview는 공개 조회, 나머지는 참가자 전용입니다.
 export const roomApi = {
+  paddle: (
+    code: string,
+    session: RoomSession,
+    gameNumber: number,
+    targetX: number,
+    signal?: AbortSignal,
+  ) =>
+    request<Room>(
+      `/${code}/paddle`,
+      { method: 'PUT', body: JSON.stringify({ gameNumber, targetX }), signal },
+      session,
+    ).then(room => checkedRoom(room, session.gameType, code)),
   ring: (code: string, session: RoomSession, gameNumber: number) =>
     request<Room>(
       `/${code}/rings`,

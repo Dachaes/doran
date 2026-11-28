@@ -16,9 +16,10 @@ export function RoomRouter() {
   // 브라우저가 sessionStorage를 차단해도 현재 화면에서는 입장을 이어가도록 메모리에도 보관합니다.
   const [created, setCreated] = useState<Admission | null>(null)
   // 서버가 생성하는 6자리 코드만 허용합니다. I/O/0/1처럼 헷갈리는 문자는 제외합니다.
-  const match = /^\/games\/(othello|whack-a-mole|timing-bell)\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(
-    pathname,
-  )
+  const match =
+    /^\/games\/(othello|whack-a-mole|timing-bell|pong)\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(
+      pathname,
+    )
   const legacy = /^\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(pathname)
 
   // 이전 방 생성 응답을 비우고 닉네임 입력 화면으로 돌아갑니다.
@@ -46,6 +47,9 @@ export function RoomRouter() {
   }
   if (pathname === '/games/timing-bell') {
     return <RoomEntry key="timing-bell" gameType="timing-bell" onAdmitted={admitted} />
+  }
+  if (pathname === '/games/pong') {
+    return <RoomEntry key="pong" gameType="pong" onAdmitted={admitted} />
   }
   if (match) {
     const gameType = match[1].toLowerCase() as GameType

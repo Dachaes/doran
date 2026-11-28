@@ -283,6 +283,84 @@ class RoomHttpTests {
         }
     }
 
+    @Test
+    void pongRoutesValidateTargetsAndExposeServerStateWithoutTokens() throws Exception {
+        String base = "/api/games/pong/rooms";
+        var created = call(hostDevice, "POST", base, "{\"nickname\":\"pongHost\"}", null);
+        assertEquals(201, created.statusCode());
+        String code = field(created.body(), "code");
+        String token = field(created.body(), "token");
+        var joined = call(
+            guestDevice,
+            "POST",
+            base + "/" + code + "/players",
+            "{\"nickname\":\"pongGuest\"}",
+            null
+        );
+        assertEquals(201, joined.statusCode());
+        Runnable hostConnection = rooms.subscribe(code, token, ignored -> {});
+        Runnable guestConnection = rooms.subscribe(
+            code,
+            field(joined.body(), "token"),
+            ignored -> {}
+        );
+        String path = base + "/" + code + "/paddle";
+        try {
+            assertEquals(
+                401,
+                call(
+                    hostDevice,
+                    "PUT",
+                    path,
+                    "{\"gameNumber\":1,\"targetX\":600}",
+                    null
+                ).statusCode()
+            );
+            assertEquals(400, call(hostDevice, "PUT", path, "{}", token).statusCode());
+            assertEquals(
+                400,
+                call(
+                    hostDevice,
+                    "PUT",
+                    path,
+                    "{\"gameNumber\":1,\"targetX\":801}",
+                    token
+                ).statusCode()
+            );
+            assertEquals(
+                409,
+                call(
+                    hostDevice,
+                    "PUT",
+                    path,
+                    "{\"gameNumber\":2,\"targetX\":600}",
+                    token
+                ).statusCode()
+            );
+            var moved = call(hostDevice, "PUT", path, "{\"gameNumber\":1,\"targetX\":600}", token);
+            assertEquals(200, moved.statusCode());
+            var state = json.readTree(moved.body());
+            assertEquals("pong", state.path("gameType").asString());
+            assertEquals(2, state.path("pong").path("paddles").size());
+            assertEquals(420, state.path("pong").path("speed").asDouble());
+            assertFalse(moved.body().contains("token"));
+            assertTrue(state.path("game").isNull());
+            assertEquals(
+                404,
+                call(
+                    hostDevice,
+                    "PUT",
+                    "/api/games/othello/rooms/" + code + "/paddle",
+                    "{\"gameNumber\":1,\"targetX\":600}",
+                    token
+                ).statusCode()
+            );
+        } finally {
+            hostConnection.run();
+            guestConnection.run();
+        }
+    }
+
     private HttpResponse<String> call(
         HttpClient client,
         String method,

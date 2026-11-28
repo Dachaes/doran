@@ -31,11 +31,13 @@ interface RecoveryNoticeProps {
 // 본인 연결, 상대 연결, 복구 기한 종료를 구분해 사용자가 현재 입력이 막힌 이유를 알 수 있게 합니다.
 export function RecoveryNotice({ room, status, serverOffset, onLobby }: RecoveryNoticeProps) {
   const finished =
-    room.gameType === 'timing-bell'
-      ? room.bell?.finished
-      : room.gameType === 'whack-a-mole'
-        ? room.mole?.finished
-        : room.game?.status === 'finished'
+    room.gameType === 'pong'
+      ? room.pong?.finished
+      : room.gameType === 'timing-bell'
+        ? room.bell?.finished
+        : room.gameType === 'whack-a-mole'
+          ? room.mole?.finished
+          : room.game?.status === 'finished'
   if (room.status === 'closed') {
     return (
       <section className={styles.notice} aria-label="방 종료 안내">
@@ -58,11 +60,13 @@ export function RecoveryNotice({ room, status, serverOffset, onLobby }: Recovery
       <section className={styles.notice} aria-label="게임 복구 안내">
         <p>마지막으로 확인한 보드를 보여드리고 있어요.</p>
         <p className={styles.help}>
-          {room.gameType === 'timing-bell'
-            ? '두 사람이 다시 연결되면 멈춘 시간과 종 기록을 이어갑니다.'
-            : room.gameType === 'whack-a-mole'
-              ? '두 사람이 다시 연결되면 남은 시간과 점수를 이어갑니다.'
-              : '연결을 확인한 뒤 같은 참가자와 차례로 이어갑니다.'}
+          {room.gameType === 'pong'
+            ? '두 사람이 다시 연결되면 멈춘 공과 패들, 점수에서 이어갑니다.'
+            : room.gameType === 'timing-bell'
+              ? '두 사람이 다시 연결되면 멈춘 시간과 종 기록을 이어갑니다.'
+              : room.gameType === 'whack-a-mole'
+                ? '두 사람이 다시 연결되면 남은 시간과 점수를 이어갑니다.'
+                : '연결을 확인한 뒤 같은 참가자와 차례로 이어갑니다.'}
         </p>
       </section>
     )
@@ -82,6 +86,8 @@ export function RecoveryNotice({ room, status, serverOffset, onLobby }: Recovery
   let waitingMessage = '게임을 잠시 멈췄어요. 돌아오면 같은 보드와 차례로 이어갑니다.'
   if (room.status === 'finished') {
     waitingMessage = '다시 연결되면 재대결할 수 있어요.'
+  } else if (room.gameType === 'pong') {
+    waitingMessage = '경기를 잠시 멈췄어요. 돌아오면 멈춘 공과 패들, 점수에서 이어갑니다.'
   } else if (room.gameType === 'timing-bell') {
     waitingMessage = '시간을 잠시 멈췄어요. 돌아오면 멈춘 시간과 종 기록을 이어갑니다.'
   } else if (room.gameType === 'whack-a-mole') {

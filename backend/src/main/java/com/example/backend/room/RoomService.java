@@ -4,9 +4,11 @@ import com.example.backend.bell.BellMatch;
 import com.example.backend.mole.MoleMatch;
 import com.example.backend.othello.GameState;
 import com.example.backend.othello.OthelloRules;
+import com.example.backend.pong.PongMatch;
 import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
+import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomDtos.Player;
 import com.example.backend.room.RoomDtos.Preview;
 import com.example.backend.room.RoomDtos.RematchRequest;
@@ -50,7 +52,8 @@ public class RoomService {
     private static final List<String> SUPPORTED_GAMES = List.of(
         "othello",
         "whack-a-mole",
-        "timing-bell"
+        "timing-bell",
+        "pong"
     );
     // 방 코드 → 서버 내부 방 객체. 접근은 아래의 동기화된 메서드를 통해서만 합니다.
     private final Map<String, Room> rooms = new HashMap<>();
@@ -168,6 +171,14 @@ public class RoomService {
         room.presence.admit(guest.player.playerId(), clock.instant(), recovery.gracePeriod());
         // 두 명이 모였으므로 게임을 시작합니다. revision 증가를 통해 클라이언트도 변경을 구분합니다.
         room.status = "playing";
+        if ("pong".equals(room.gameType)) {
+            room.pong = new PongMatch(
+                room.members
+                    .stream()
+                    .map(value -> value.player.playerId())
+                    .toList()
+            );
+        }
         if ("timing-bell".equals(room.gameType)) {
             room.bell = new BellMatch(
                 room.members
@@ -214,6 +225,7 @@ public class RoomService {
         if (room.presence.connect(playerId, connectionId)) {
             advanceMoles(room);
             advanceBell(room, clock.instant());
+            advancePong(room, clock.instant());
             room.revision++;
             updates.publish(view(room));
         } else {
@@ -243,6 +255,7 @@ public class RoomService {
         ) {
             advanceMoles(room);
             advanceBell(room, clock.instant());
+            advancePong(room, clock.instant());
             room.revision++;
             updates.publish(view(room));
         }
@@ -381,6 +394,55 @@ public class RoomService {
         return view(room);
     }
 
+    // 입력은 목표만 바꿉니다. 요청을 많이 보내도 물리 시간이 추가로 흐르지 않습니다.
+    public synchronized RoomView paddle(String code, String token, PaddleRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        if (!"pong".equals(room.gameType)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "WRONG_GAME",
+                "퐁 방에서만 패들을 움직일 수 있습니다."
+            );
+        }
+        if (
+            request == null ||
+            request.targetX() == null ||
+            !Double.isFinite(request.targetX()) ||
+            request.targetX() < 0 ||
+            request.targetX() > PongMatch.WIDTH ||
+            request.gameNumber() == null ||
+            request.gameNumber() < 1
+        ) {
+            throw error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_PADDLE",
+                "패들 위치와 게임 번호를 확인해 주세요."
+            );
+        }
+        if (request.gameNumber() != room.gameNumber) {
+            throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
+        }
+        if (!"playing".equals(room.status) || room.pong == null) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "NOT_PLAYING",
+                "진행 중인 퐁에서만 움직일 수 있습니다."
+            );
+        }
+        requireConnected(room);
+        // 새 목표가 지난 프레임에 소급 적용되지 않도록 먼저 현재 시각까지 진행합니다.
+        boolean changed = advancePong(room, clock.instant());
+        if (!room.pong.finished()) {
+            room.pong.target(member.player.playerId(), request.targetX());
+        }
+        if (changed) {
+            room.revision++;
+            updates.publish(view(room));
+        }
+        return view(room);
+    }
+
     // 두 기기가 같은 게임 번호로 동시에 동의해도 잠금 안에서 순서대로 반영되므로 한 번만 시작합니다.
     // revision을 입력으로 받으면 첫 동의가 버전을 올려 두 번째 정상 동의까지 거절되므로 gameNumber를 씁니다.
     public synchronized RoomView rematch(String code, String token, RematchRequest request) {
@@ -447,6 +509,15 @@ public class RoomService {
         }
         room.game = "othello".equals(room.gameType) ? OthelloRules.initial() : null;
         room.status = "playing";
+        if ("pong".equals(room.gameType)) {
+            room.pong = new PongMatch(
+                room.members
+                    .stream()
+                    .map(value -> value.player.playerId())
+                    .toList()
+            );
+            advancePong(room, clock.instant());
+        }
         if ("timing-bell".equals(room.gameType)) {
             room.bell = new BellMatch(
                 room.members
@@ -588,6 +659,29 @@ public class RoomService {
         }
     }
 
+    private boolean advancePong(Room room, Instant now) {
+        if (room.pong == null || !"playing".equals(room.status)) {
+            return false;
+        }
+        boolean changed = room.pong.tick(now, room.presence.allConnected());
+        if (room.pong.finished()) {
+            room.status = "finished";
+        }
+        return changed;
+    }
+
+    public synchronized void tickPongRooms() {
+        // 복구/방 만료 경계에서 타이머가 추가 득점을 만들지 않게 기한부터 처리합니다.
+        expireDisconnectedRooms();
+        Instant now = clock.instant();
+        for (Room room : rooms.values()) {
+            if (advancePong(room, now)) {
+                room.revision++;
+                updates.publish(view(room));
+            }
+        }
+    }
+
     // 서버가 시간을 결정합니다. 브라우저의 카운트다운은 안내용이며 종료 여부를 결정하지 않습니다.
     public synchronized void expireDisconnectedRooms() {
         var iterator = rooms.values().iterator();
@@ -684,7 +778,8 @@ public class RoomService {
             clock.instant(),
             room.gameType,
             room.mole == null ? null : room.mole.snapshot(),
-            room.bell == null ? null : room.bell.snapshot()
+            room.bell == null ? null : room.bell.snapshot(),
+            room.pong == null ? null : room.pong.snapshot()
         );
     }
 
@@ -704,6 +799,7 @@ public class RoomService {
         final String gameType;
         MoleMatch mole;
         BellMatch bell;
+        PongMatch pong;
         final List<Member> members = new ArrayList<>();
         String status = "waiting";
         // 대기 중에도 초기 보드는 준비해 두지만, move는 방 상태가 playing일 때만 허용합니다.

@@ -3,6 +3,7 @@ import { navigate } from '../../room/model/navigation'
 import styles from '../HomePage.module.scss'
 import { MoleIcon } from '../../mole/MoleIcon'
 import { BellIcon } from '../../bell/BellIcon'
+import { PongIcon } from '../../pong/PongIcon'
 
 // 게임 목록 데이터를 카드로 표시하고, 선택한 게임의 방 생성 화면으로 이동합니다.
 export function GameCards() {
@@ -20,7 +21,9 @@ export function GameCards() {
             }
           }}
         >
-          {game.id === 'timing-bell' ? (
+          {game.id === 'pong' ? (
+            <PongIcon className={styles.mole} />
+          ) : game.id === 'timing-bell' ? (
             <BellIcon className={styles.mole} />
           ) : game.id === 'whack-a-mole' ? (
             <MoleIcon className={styles.mole} />

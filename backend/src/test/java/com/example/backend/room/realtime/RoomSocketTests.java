@@ -255,6 +255,46 @@ class RoomSocketTests {
         }
     }
 
+    @Test
+    void pongTickerPushesMatchingFramesToBothPlayersAndClosedRoomCanBeRecovered() throws Exception {
+        Admission host = rooms.create("pongHost", "pong");
+        String code = host.room().code();
+        Admission guest = rooms.join(code, "pongGuest");
+        try (
+            Peer first = connectPath("/ws/games/pong/rooms/" + code);
+            Peer second = connectPath("/ws/games/pong/rooms/" + code)
+        ) {
+            first.authenticate(host.token());
+            assertTrue(first.next().path("room").path("pong").path("paused").asBoolean());
+            second.authenticate(guest.token());
+            var initial = second.next().path("room");
+            assertFalse(initial.path("pong").path("paused").asBoolean());
+            assertEquals(initial, first.next().path("room"));
+            rooms.paddle(code, host.token(), new PaddleRequest(700.0, 1));
+            JsonNode moved;
+            do {
+                moved = first.next().path("room");
+            } while (moved.path("pong").path("paddles").get(0).path("x").asDouble() <= 400);
+            JsonNode matching;
+            do {
+                matching = second.next().path("room");
+            } while (matching.path("revision").asInt() < moved.path("revision").asInt());
+            assertEquals(moved, matching);
+            assertFalse(moved.toString().contains("token"));
+            rooms.leave(code, guest.token());
+            try (Peer recovered = connectPath("/ws/games/pong/rooms/" + code)) {
+                recovered.authenticate(host.token());
+                var closed = recovered.next().path("room");
+                assertEquals("closed", closed.path("status").asString());
+                assertEquals("left", closed.path("closeReason").asString());
+                assertEquals(
+                    json.valueToTree(rooms.state(code, host.token()).pong()),
+                    closed.path("pong")
+                );
+            }
+        }
+    }
+
     private Peer connect(String code) throws Exception {
         return connectPath("/ws/rooms/" + code);
     }
