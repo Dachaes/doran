@@ -1,0 +1,142 @@
+package com.example.backend.memory;
+
+import com.example.backend.game.GameMatch;
+import com.example.backend.memory.MemoryState.Card;
+import com.example.backend.memory.MemoryState.Score;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.random.RandomGenerator;
+
+/** 카드 배치·공개·득점·차례를 관리합니다. 원본 덱은 공개 상태로 반환하지 않습니다. */
+public final class MemoryMatch implements GameMatch<MemoryState> {
+
+    private static final List<String> FRUITS = List.of(
+        "apple",
+        "lemon",
+        "grape",
+        "strawberry",
+        "watermelon",
+        "cherry",
+        "peach",
+        "pineapple"
+    );
+    private final List<String> playerIds;
+    private final List<String> deck = new ArrayList<>();
+    private final boolean[] matched = new boolean[16];
+    private final int[] scores = new int[2];
+    private final int startingPlayer;
+    private int currentPlayer;
+    private int first = -1;
+    private int second = -1;
+    private Instant hideAt;
+    private Instant pausedAt;
+    private int remainingPairs = 8;
+
+    public MemoryMatch(List<String> playerIds, RandomGenerator random) {
+        this(playerIds, random, random.nextInt(2));
+    }
+
+    private MemoryMatch(List<String> playerIds, RandomGenerator random, int startingPlayer) {
+        this.playerIds = List.copyOf(playerIds);
+        this.startingPlayer = startingPlayer;
+        currentPlayer = startingPlayer;
+        deck.addAll(FRUITS);
+        deck.addAll(FRUITS);
+        // Fisher–Yates 셔플로 매 판 8쌍을 새로 배치합니다. 난수 생성기는 서버가 제공합니다.
+        for (int i = deck.size() - 1; i > 0; i--) {
+            int j = random.nextInt(i + 1);
+            String fruit = deck.get(i);
+            deck.set(i, deck.get(j));
+            deck.set(j, fruit);
+        }
+    }
+
+    public MemoryMatch rematch(RandomGenerator random) {
+        // 마지막으로 카드를 고른 사람이 아니라 직전 판의 후공이 다음 판의 선공입니다.
+        return new MemoryMatch(playerIds, random, 1 - startingPlayer);
+    }
+
+    public String currentPlayerId() {
+        return playerIds.get(currentPlayer);
+    }
+
+    public boolean resolving() {
+        return hideAt != null;
+    }
+
+    public void select(String playerId, int index, Instant now) {
+        if (finished() || pausedAt != null || resolving()) {
+            throw new IllegalArgumentException("지금은 카드를 고를 수 없습니다.");
+        }
+        if (!currentPlayerId().equals(playerId)) {
+            throw new IllegalArgumentException("상대방의 차례입니다.");
+        }
+        if (index < 0 || index >= deck.size() || matched[index] || index == first) {
+            throw new IllegalArgumentException("아직 공개되지 않은 카드를 골라 주세요.");
+        }
+        if (first < 0) {
+            first = index;
+            return;
+        }
+        second = index;
+        if (deck.get(first).equals(deck.get(second))) {
+            matched[first] = true;
+            matched[second] = true;
+            scores[currentPlayer]++;
+            remainingPairs--;
+            first = second = -1;
+        } else {
+            // 두 번째 카드도 전체 상태로 전송한 뒤 서버 타이머가 1초 후 두 장을 덮습니다.
+            hideAt = now.plusSeconds(1);
+        }
+    }
+
+    @Override
+    public boolean tick(Instant now, boolean connected) {
+        if (finished()) return false;
+        if (!connected) {
+            if (pausedAt == null) pausedAt = now;
+            return false;
+        }
+        if (pausedAt != null) {
+            if (hideAt != null) hideAt = hideAt.plus(Duration.between(pausedAt, now));
+            pausedAt = null;
+        }
+        if (hideAt == null || now.isBefore(hideAt)) return false;
+        first = second = -1;
+        hideAt = null;
+        currentPlayer = 1 - currentPlayer;
+        return true;
+    }
+
+    @Override
+    public boolean finished() {
+        return remainingPairs == 0;
+    }
+
+    @Override
+    public MemoryState snapshot() {
+        List<Card> cards = new ArrayList<>();
+        for (int i = 0; i < deck.size(); i++) {
+            // 응답을 만드는 이 지점에서 숨겨 클라이언트나 전송 방식에 관계없이 비노출을 보장합니다.
+            String fruit = matched[i] || i == first || i == second ? deck.get(i) : null;
+            cards.add(new Card(i, fruit, matched[i]));
+        }
+        String winner =
+            finished() && scores[0] != scores[1]
+                ? playerIds.get(scores[0] > scores[1] ? 0 : 1)
+                : null;
+        return new MemoryState(
+            List.copyOf(cards),
+            List.of(new Score(playerIds.get(0), scores[0]), new Score(playerIds.get(1), scores[1])),
+            playerIds.get(startingPlayer),
+            currentPlayerId(),
+            remainingPairs,
+            resolving(),
+            finished(),
+            winner
+        );
+    }
+}

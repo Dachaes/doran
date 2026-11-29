@@ -4,7 +4,7 @@ import java.time.Instant;
 
 /** 한 판의 공통 수명입니다. 방 인증·잠금·알림은 RoomService가, 규칙과 상태는 각 게임이 맡습니다. */
 public interface GameMatch<S> {
-    // 실시간 게임은 경과 시간과 연결 상태를 반영합니다. 턴제 게임은 입력이 있을 때만 바뀝니다.
+    // 경과 시간과 연결 상태를 반영합니다. 시간에 따른 처리가 없는 게임은 기본 구현을 씁니다.
     default boolean tick(Instant now, boolean connected) {
         return false;
     }

@@ -3,10 +3,12 @@ package com.example.backend.room;
 import com.example.backend.bell.BellMatch;
 import com.example.backend.game.GameMatch;
 import com.example.backend.game.GameType;
+import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
 import com.example.backend.othello.OthelloMatch;
 import com.example.backend.pong.PongMatch;
 import com.example.backend.room.RoomDtos.Admission;
+import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.PaddleRequest;
@@ -33,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.random.RandomGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -53,6 +56,7 @@ public class RoomService {
     // 방 코드 → 서버 내부 방 객체. 접근은 아래의 동기화된 메서드를 통해서만 합니다.
     private final Map<String, Room> rooms = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
+    private final RandomGenerator gameRandom;
     private final Clock clock;
     private final RoomUpdates updates;
     private final RecoveryPolicy recovery;
@@ -73,9 +77,20 @@ public class RoomService {
     }
 
     RoomService(Clock clock, RoomUpdates updates, RecoveryPolicy recovery) {
+        this(clock, updates, recovery, new SecureRandom());
+    }
+
+    // 규칙 테스트는 배치를 재현할 수 있습니다. 방 코드와 인증 토큰은 항상 별도의 보안 난수를 씁니다.
+    RoomService(
+        Clock clock,
+        RoomUpdates updates,
+        RecoveryPolicy recovery,
+        RandomGenerator gameRandom
+    ) {
         this.clock = clock;
         this.updates = updates;
         this.recovery = recovery;
+        this.gameRandom = gameRandom;
     }
 
     // 닉네임 검증 → 만료 방 정리 → 고유 코드 발급 → 흑 참가자 등록 순으로 방을 생성합니다.
@@ -408,6 +423,69 @@ public class RoomService {
         return view(room);
     }
 
+    // 인증·판 번호·버전을 먼저 확인해 중복 클릭이나 지연 요청이 다음 선택으로 처리되지 않게 합니다.
+    public synchronized RoomView selectCard(String code, String token, CardRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        if (!"card-match".equals(room.gameType)) {
+            throw error(HttpStatus.CONFLICT, "WRONG_GAME", "카드 짝 맞추기 방이 아닙니다.");
+        }
+        if (
+            request == null ||
+            request.index() == null ||
+            request.index() < 0 ||
+            request.index() >= 16 ||
+            request.gameNumber() == null ||
+            request.gameNumber() < 1 ||
+            request.revision() == null ||
+            request.revision() < 0
+        ) {
+            throw error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_CARD",
+                "카드 위치와 게임 번호, 방 버전을 확인해 주세요."
+            );
+        }
+        if (request.gameNumber() != room.gameNumber) {
+            throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
+        }
+        if (!"playing".equals(room.status)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "NOT_PLAYING",
+                "진행 중인 게임에서만 카드를 고를 수 있습니다."
+            );
+        }
+        requireConnected(room);
+        Instant now = clock.instant();
+        if (advanceGame(room, now)) publishChange(room);
+        if (request.revision() != room.revision) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "STALE_ROOM",
+                "방 상태가 변경되었습니다. 최신 카드에서 다시 골라 주세요."
+            );
+        }
+        MemoryMatch match = (MemoryMatch) room.match;
+        if (!member.player.playerId().equals(match.currentPlayerId())) {
+            throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
+        }
+        if (match.resolving()) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "CARDS_REVEALED",
+                "두 카드가 다시 뒤집힐 때까지 기다려 주세요."
+            );
+        }
+        try {
+            match.select(member.player.playerId(), request.index(), now);
+        } catch (IllegalArgumentException exception) {
+            throw error(HttpStatus.BAD_REQUEST, "INVALID_CARD", exception.getMessage());
+        }
+        room.status = match.finished() ? "finished" : "playing";
+        return publishChange(room);
+    }
+
     // 두 기기가 같은 게임 번호로 동시에 동의해도 잠금 안에서 순서대로 반영되므로 한 번만 시작합니다.
     // revision을 입력으로 받으면 첫 동의가 버전을 올려 두 번째 정상 동의까지 거절되므로 gameNumber를 씁니다.
     public synchronized RoomView rematch(String code, String token, RematchRequest request) {
@@ -482,7 +560,7 @@ public class RoomService {
             .stream()
             .map(member -> member.player.playerId())
             .toList();
-        room.match = GameType.fromId(room.gameType).createMatch(playerIds, random);
+        room.match = GameType.fromId(room.gameType).createMatch(playerIds, gameRandom, room.match);
     }
 
     // 명시적 퇴장 시 남은 참가자에게도 즉시 종료 상태를 전달합니다. 최종 보드는 그대로 보존합니다.
@@ -559,7 +637,7 @@ public class RoomService {
         }
     }
 
-    // 모든 게임의 연결·시간·종료 처리를 같은 경로로 진행합니다. 턴제 게임의 tick은 상태를 바꾸지 않습니다.
+    // 모든 게임의 연결·시간·종료 처리를 같은 경로로 진행합니다. 카드의 공개 대기도 서버가 처리합니다.
     private boolean advanceGame(Room room, Instant now) {
         if (room.match == null || !"playing".equals(room.status)) {
             return false;
@@ -687,7 +765,8 @@ public class RoomService {
             room.gameType,
             room.match instanceof MoleMatch match ? match.snapshot() : null,
             room.match instanceof BellMatch match ? match.snapshot() : null,
-            room.match instanceof PongMatch match ? match.snapshot() : null
+            room.match instanceof PongMatch match ? match.snapshot() : null,
+            room.match instanceof MemoryMatch match ? match.snapshot() : null
         );
     }
 

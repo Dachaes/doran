@@ -14,11 +14,12 @@ public class RoomGameTicker {
         this.rooms = rooms;
     }
 
-    // 두더지 등장과 종 마감은 기존 80ms 주기를 유지합니다.
+    // 두더지 등장, 종 마감, 카드 공개 대기는 80ms 주기로 확인합니다.
     @Scheduled(fixedDelay = 80)
     public void tickTimedGames() {
         rooms.tickRooms(GameType.MOLE);
         rooms.tickRooms(GameType.BELL);
+        rooms.tickRooms(GameType.MEMORY);
     }
 
     // 퐁은 부드러운 움직임을 위해 더 짧은 주기로 진행하되 같은 서비스 잠금을 사용합니다.

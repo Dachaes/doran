@@ -31,6 +31,59 @@ class RoomHttpTests {
     private final HttpClient guestDevice = HttpClient.newHttpClient();
 
     @Test
+    void memoryHttpOnlyExposesSelectedFruitAndValidatesRequests() throws Exception {
+        String base = "/api/games/card-match/rooms";
+        var created = call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null);
+        assertEquals(201, created.statusCode());
+        var admission = json.readTree(created.body());
+        String code = admission.path("room").path("code").asString();
+        String hostToken = admission.path("token").asString();
+        base += "/" + code;
+        var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
+        assertEquals(201, joined.statusCode());
+        var guest = json.readTree(joined.body());
+        String guestToken = guest.path("token").asString();
+        assertEquals(16, guest.path("room").path("memory").path("cards").size());
+        for (var card : guest.path("room").path("memory").path("cards"))
+            assertTrue(card.path("fruitId").isNull());
+        var preview = json.readTree(call(hostDevice, "GET", base, null, null).body());
+        assertFalse(preview.has("memory"));
+        assertFalse(preview.has("cards"));
+        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        try {
+            var state = rooms.state(code, hostToken);
+            String active = state
+                .memory()
+                .currentPlayerId()
+                .equals(admission.path("playerId").asString())
+                ? hostToken
+                : guestToken;
+            String body = "{\"index\":0,\"gameNumber\":1,\"revision\":" + state.revision() + "}";
+            assertEquals(401, call(hostDevice, "POST", base + "/cards", body, null).statusCode());
+            assertEquals(400, call(hostDevice, "POST", base + "/cards", "{}", active).statusCode());
+            var selected = call(hostDevice, "POST", base + "/cards", body, active);
+            assertEquals(200, selected.statusCode());
+            assertEquals("no-store", selected.headers().firstValue("Cache-Control").orElseThrow());
+            var visible = json.readTree(selected.body());
+            assertTrue(visible.path("memory").path("cards").get(0).path("fruitId").isString());
+            for (int i = 1; i < 16; i++) assertTrue(
+                visible.path("memory").path("cards").get(i).path("fruitId").isNull()
+            );
+            assertFalse(visible.toString().contains("deck"));
+            assertFalse(visible.toString().contains("token"));
+            assertEquals(409, call(hostDevice, "POST", base + "/cards", body, active).statusCode());
+            var recovered = json.readTree(
+                call(guestDevice, "GET", base + "/state", null, guestToken).body()
+            );
+            assertEquals(visible.path("memory"), recovered.path("memory"));
+        } finally {
+            first.run();
+            second.run();
+        }
+    }
+
+    @Test
     // 서로 다른 HTTP 클라이언트와 토큰으로 생성 → 입장 → 착수 → 퇴장을 실제 요청합니다.
     void twoIndependentClientsCreateJoinPlayAndLeaveOverHttp() throws Exception {
         var created = call(hostDevice, "POST", "", "{\"nickname\":\"민서\"}", null);

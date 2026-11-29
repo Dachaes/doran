@@ -28,4 +28,11 @@ export const games = [
     path: '/games/pong',
     detail: '2명 · 7점 선취 · 순발력',
   },
+  {
+    id: 'card-match',
+    name: '카드 짝 맞추기',
+    description: '같은 과일을 찾아 짝을 맞춰요!',
+    path: '/games/card-match',
+    detail: '2명 · 4×4 카드 · 기억력',
+  },
 ]

@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-// 게임 종류마다 다른 생성·연결 분기가 다시 생기지 않도록 같은 방 수명을 네 게임에 적용합니다.
+// 게임 종류마다 다른 생성·연결 분기가 다시 생기지 않도록 같은 방 수명을 모든 게임에 적용합니다.
 class RoomGameLifecycleTests {
 
     @ParameterizedTest
@@ -32,6 +32,7 @@ class RoomGameLifecycleTests {
         assertEquals(type == GameType.MOLE, started.mole() != null);
         assertEquals(type == GameType.BELL, started.bell() != null);
         assertEquals(type == GameType.PONG, started.pong() != null);
+        assertEquals(type == GameType.MEMORY, started.memory() != null);
 
         disconnect.run();
         RoomView paused = rooms.state(code, host.token());
@@ -54,7 +55,7 @@ class RoomGameLifecycleTests {
     }
 
     @ParameterizedTest
-    @EnumSource(value = GameType.class, names = { "MOLE", "BELL", "PONG" })
+    @EnumSource(value = GameType.class, names = { "MOLE", "BELL", "PONG", "MEMORY" })
     void tickerClosesExpiredRoomsBeforeAdvancingOrScoring(GameType type) {
         MutableClock clock = new MutableClock();
         RoomService rooms = new RoomService(clock);
@@ -73,6 +74,7 @@ class RoomGameLifecycleTests {
         if (closed.mole() != null) assertFalse(closed.mole().finished());
         if (closed.bell() != null) assertFalse(closed.bell().finished());
         if (closed.pong() != null) assertFalse(closed.pong().finished());
+        if (closed.memory() != null) assertFalse(closed.memory().finished());
         int count = frames.size();
         rooms.tickRooms(type);
         assertEquals(count, frames.size());

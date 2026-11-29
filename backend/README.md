@@ -71,6 +71,17 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - 20ms 간격의 서버 타이머가 경과 시간을 최대 1/240초 단위로 나누어 패들을 이동하고 충돌 지점까지 공을 이동시킵니다. 한 번의 긴 서버 지연은 최대 100ms만 진행합니다. 입력 횟수는 이동 속도를 늘리지 않습니다. 프레임을 `revision`과 함께 기존 방 소켓으로 전송하며 프런트엔드는 위치를 예측하지 않습니다.
 - 마지막 연결이 끊기면 공·패들·서브 대기를 멈추고 목표 입력도 취소합니다. 복귀하면 남은 상태에서 이어가며 단절 중 경과 시간을 따라잡지 않습니다. 복구 기한 초과와 퇴장은 승패 없이 방을 닫습니다. 두 사람이 재대결에 동의하면 점수·속도·패들을 초기화하고 방장이 다시 먼저 서브합니다.
 
+## 카드 짝 맞추기 API와 규칙
+
+- 방 생성은 `POST /api/games/card-match/rooms`, 입장·조회·재대결·퇴장은 같은 게임별 공통 경로를 사용합니다. 소켓은 `/ws/games/card-match/rooms/{code}`입니다.
+- 인증한 참가자는 `POST /api/games/card-match/rooms/{code}/cards`에 `{ "index": 0, "gameNumber": 1, "revision": 3 }`을 보냅니다. 카드 위치는 행 우선 0~15이며 과일·점수·참가자 ID·시간은 입력으로 받지 않습니다.
+- `memory/MemoryMatch`가 `apple`, `lemon`, `grape`, `strawberry`, `watermelon`, `cherry`, `peach`, `pineapple`을 두 장씩 섞습니다. 첫 선공은 무작위이고, 재대결마다 직전 판의 후공이 먼저 시작하며 덱을 새로 섞습니다.
+- 같은 과일이면 공개를 유지하고 1점을 얻으며 차례를 유지합니다. 다르면 1초 동안 공개한 뒤 서버 타이머가 두 장을 덮고 차례를 넘깁니다. 80ms 주기로 마감 시각을 확인하므로 실제 알림에는 스케줄러 지연이 더해질 수 있습니다. 모든 8쌍을 찾으면 높은 점수가 승리하고 동점은 `winnerPlayerId=null`입니다.
+- `RoomView.memory`는 `cards: [{ index, fruitId, matched }]`, `scores: [{ playerId, score }]`, `startingPlayerId`, `currentPlayerId`, `remainingPairs`, `resolving`, `finished`, `winnerPlayerId`입니다. 대기 중과 다른 게임에서는 `memory=null`입니다. 내부 덱은 직렬화하지 않으며 뒷면의 `fruitId`는 HTTP와 WebSocket 모두 `null`입니다. 불일치 카드를 다시 덮으면 ID도 다시 숨깁니다.
+- 상대 차례는 `NOT_YOUR_TURN`, 이미 맞힌 카드·같은 카드 중복·잘못된 위치는 `INVALID_CARD`, 불일치 공개 대기는 `CARDS_REVEALED`, 지난 판은 `STALE_GAME`, 오래된 버전·중복 요청은 `STALE_ROOM`으로 거절합니다. 한 서비스 잠금 안에서 검사와 선택을 처리합니다.
+- 단절 중에는 입력을 거절하고 공개 대기의 남은 시간을 보존합니다. 재접속하면 같은 공개 상태·점수·차례에서 이어가며 기존 방 종료·복구 기한 정책을 따릅니다. 미완료 게임을 나가거나 복구 기한이 지나도 숨겨진 덱을 공개하지 않습니다.
+- `MemoryMatchTests`, `MemoryRoomTests`에서 배치·규칙·1초 경계·재접속·동시 입력·종료·재대결을 검사하고, `RoomHttpTests`, `RoomSocketTests`에서 실제 응답의 과일 ID 비노출을 검사합니다.
+
 ## 실시간 통신
 
 `/ws/rooms/{code}`는 같은 출처에서 연결하는 WebSocket 주소입니다. 토큰을 URL에 넣지 않고 연결 후 첫 JSON 메시지로 전달합니다.
@@ -148,13 +159,13 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## 게임 코드 구조
 
-`othello/`, `mole/`, `bell/`, `pong/`은 각 게임의 독립된 규칙 모듈입니다. 네 모듈 모두 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로는 보드 계산을 `OthelloRules`에 추가로 분리합니다.
+`othello/`, `mole/`, `bell/`, `pong/`, `memory/`는 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로는 보드 계산을 `OthelloRules`에 추가로 분리합니다.
 
 `game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오셀로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다.
 
-방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨 80ms, 퐁 20ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
+방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨/카드 80ms, 퐁 20ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
 
-내부 클래스 이름을 통일해도 기존 JSON 계약은 유지합니다. `RoomView.game`은 오셀로, `mole`, `bell`, `pong`은 각 게임의 상태이며 선택하지 않은 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
+내부 클래스 이름을 통일해도 기존 JSON 계약은 유지합니다. `RoomView.game`은 오셀로, `mole`, `bell`, `pong`, `memory`는 각 게임의 상태이며 선택하지 않은 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
 
 ## 폴더
 
@@ -167,7 +178,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `room/realtime/RoomSocketConnection`: 기기별 전송 큐와 순차 전송.
 - `room/realtime/RoomSocketConfig`, `RoomSocketMessage`: 접속 경로와 전송 형식.
 - `game/`: 공통 경기 수명 인터페이스와 게임별 생성 방법.
-- `othello/`, `mole/`, `bell/`, `pong/`: 게임별 경기 모델과 공개 상태, 필요한 순수 규칙 계산.
+- `othello/`, `mole/`, `bell/`, `pong/`, `memory/`: 게임별 경기 모델과 공개 상태, 필요한 순수 규칙 계산.
 - `room/RoomGameTicker`: 게임별 진행 주기를 관리하는 공통 스케줄러.
 - `src/test/.../room/`: 방 서비스, 동시 입장, 두 HTTP 클라이언트 통합 테스트.
 - `src/test/.../room/RoomRecoveryTests`: 조작 가능한 시계로 복귀 직전/경계, 중복 소켓 종료, 양쪽 단절과 종료 후 조회 검증.
@@ -175,8 +186,8 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `src/test/.../room/realtime/`: 실제 WebSocket 인증·출처 검사, 방 격리, 입장·착수·퇴장 전송, 재접속, 한 판 전체의 양쪽 보드 일치 검사.
 - `src/test/.../room/rematch/`: 인증·종료 상태 검사, 중복/취소 요청, 동시 동의, 흑백 교대, 지난 판 요청 거절, 수락과 퇴장 경합 검사.
 - `src/test/.../othello/`: 규칙 및 100판 시뮬레이션 테스트.
-- `src/test/.../{othello,mole,bell,pong}/`: 게임별 경기 모델과 스냅샷 독립성 테스트.
-- `src/test/.../room/RoomGameLifecycleTests`: 네 게임의 상태 분리, 연결 복귀, 만료 후 추가 진행 방지 검증.
+- `src/test/.../{othello,mole,bell,pong,memory}/`: 게임별 경기 모델과 스냅샷 독립성 테스트.
+- `src/test/.../room/RoomGameLifecycleTests`: 모든 게임의 상태 분리, 연결 복귀, 만료 후 추가 진행 방지 검증.
 
 ## 테스트
 

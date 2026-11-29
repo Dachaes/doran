@@ -1,6 +1,7 @@
 package com.example.backend.room;
 
 import com.example.backend.room.RoomDtos.Admission;
+import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.CreateRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
@@ -136,6 +137,15 @@ public class RoomController {
         @RequestBody PaddleRequest request
     ) {
         return rooms.paddle(code, bearer(authorization), request);
+    }
+
+    @PostMapping("/{code}/cards")
+    public RoomView selectCard(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody CardRequest request
+    ) {
+        return rooms.selectCard(code, bearer(authorization), request);
     }
 
     // 본인의 재대결 동의를 설정/취소합니다. 클라이언트가 다른 참가자의 ID를 지정할 수 없습니다.

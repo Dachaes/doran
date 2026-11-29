@@ -17,7 +17,7 @@ export function RoomRouter() {
   const [created, setCreated] = useState<Admission | null>(null)
   // 서버가 생성하는 6자리 코드만 허용합니다. I/O/0/1처럼 헷갈리는 문자는 제외합니다.
   const match =
-    /^\/games\/(othello|whack-a-mole|timing-bell|pong)\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(
+    /^\/games\/(othello|whack-a-mole|timing-bell|pong|card-match)\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(
       pathname,
     )
   const legacy = /^\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(pathname)
@@ -50,6 +50,9 @@ export function RoomRouter() {
   }
   if (pathname === '/games/pong') {
     return <RoomEntry key="pong" gameType="pong" onAdmitted={admitted} />
+  }
+  if (pathname === '/games/card-match') {
+    return <RoomEntry key="card-match" gameType="card-match" onAdmitted={admitted} />
   }
   if (match) {
     const gameType = match[1].toLowerCase() as GameType

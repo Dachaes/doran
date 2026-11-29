@@ -1,6 +1,7 @@
 package com.example.backend.room;
 
 import com.example.backend.bell.BellState;
+import com.example.backend.memory.MemoryState;
 import com.example.backend.mole.MoleState;
 import com.example.backend.othello.OthelloState;
 import com.example.backend.pong.PongState;
@@ -32,6 +33,9 @@ public final class RoomDtos {
 
     // Integer는 누락된 필드를 null로 구분할 수 있습니다. int로 받으면 기본값 0과 구분하기 어렵습니다.
     public record MoveRequest(Integer row, Integer col, Integer revision) {}
+
+    // 카드 위치와 화면에서 본 판/버전만 받습니다. 과일·점수·참가자는 서버가 결정합니다.
+    public record CardRequest(Integer index, Integer gameNumber, Integer revision) {}
 
     // 게임 번호로 지난 판에서 늦게 도착한 재대결 요청을 구분합니다. ready=false는 본인의 동의 취소입니다.
     public record RematchRequest(Integer gameNumber, Boolean ready) {}
@@ -67,7 +71,8 @@ public final class RoomDtos {
         String gameType,
         MoleState mole,
         BellState bell,
-        PongState pong
+        PongState pong,
+        MemoryState memory
     ) {}
 
     // 생성/입장 요청자에게만 반환하는 비밀 토큰 포함 응답입니다.

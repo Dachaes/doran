@@ -1,6 +1,7 @@
 package com.example.backend.game;
 
 import com.example.backend.bell.BellMatch;
+import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
 import com.example.backend.othello.OthelloMatch;
 import com.example.backend.pong.PongMatch;
@@ -12,7 +13,8 @@ public enum GameType {
     OTHELLO("othello"),
     MOLE("whack-a-mole"),
     BELL("timing-bell"),
-    PONG("pong");
+    PONG("pong"),
+    MEMORY("card-match");
 
     private final String id;
 
@@ -36,11 +38,22 @@ public enum GameType {
 
     // 첫 입장과 재대결 모두 같은 생성 경로를 거쳐 초기 상태가 달라지지 않게 합니다.
     public GameMatch<?> createMatch(List<String> playerIds, RandomGenerator random) {
+        return createMatch(playerIds, random, null);
+    }
+
+    public GameMatch<?> createMatch(
+        List<String> playerIds,
+        RandomGenerator random,
+        GameMatch<?> previous
+    ) {
         return switch (this) {
             case OTHELLO -> new OthelloMatch();
             case MOLE -> new MoleMatch(playerIds, random);
             case BELL -> new BellMatch(playerIds, random);
             case PONG -> new PongMatch(playerIds);
+            case MEMORY -> previous instanceof MemoryMatch match
+                ? match.rematch(random)
+                : new MemoryMatch(playerIds, random);
         };
     }
 }

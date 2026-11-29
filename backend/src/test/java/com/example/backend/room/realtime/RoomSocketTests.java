@@ -295,6 +295,41 @@ class RoomSocketTests {
         }
     }
 
+    @Test
+    void memorySocketsOnlyExposePublicCardsAndRestoreSelectionOnReconnect() throws Exception {
+        Admission host = rooms.create("host", "card-match");
+        String code = host.room().code();
+        Admission guest = rooms.join(code, "guest");
+        String path = "/ws/games/card-match/rooms/" + code;
+        try (Peer first = connectPath(path); Peer second = connectPath(path)) {
+            first.authenticate(host.token());
+            var initial = first.next().path("room").path("memory");
+            for (var card : initial.path("cards")) assertTrue(card.path("fruitId").isNull());
+            second.authenticate(guest.token());
+            second.next();
+            first.next();
+            var state = rooms.state(code, host.token());
+            String active = state.memory().currentPlayerId().equals(host.playerId())
+                ? host.token()
+                : guest.token();
+            rooms.selectCard(code, active, new CardRequest(0, 1, state.revision()));
+            var changed = first.next().path("room");
+            assertEquals(changed, second.next().path("room"));
+            assertTrue(changed.path("memory").path("cards").get(0).path("fruitId").isString());
+            for (int i = 1; i < 16; i++) assertTrue(
+                changed.path("memory").path("cards").get(i).path("fruitId").isNull()
+            );
+            assertFalse(changed.toString().contains("deck"));
+            assertFalse(changed.toString().contains("token"));
+            second.close();
+            first.next();
+            try (Peer recovered = connectPath(path)) {
+                recovered.authenticate(guest.token());
+                assertEquals(changed.path("memory"), recovered.next().path("room").path("memory"));
+            }
+        }
+    }
+
     private Peer connect(String code) throws Exception {
         return connectPath("/ws/rooms/" + code);
     }

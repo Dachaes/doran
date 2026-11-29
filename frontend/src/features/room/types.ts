@@ -3,6 +3,7 @@ import type { PlayerPresence, CloseReason } from './recovery/types'
 import type { MoleState } from '../mole/types'
 import type { BellState } from '../bell/types'
 import type { PongState } from '../pong/types'
+import type { MemoryState } from '../memory/types'
 
 // 참가자 식별자와 표시 이름을 분리합니다. 닉네임은 인증에 사용하지 않습니다.
 export interface Player {
@@ -14,7 +15,7 @@ export interface Player {
   color: DiscColor
 }
 
-export type GameType = 'othello' | 'whack-a-mole' | 'timing-bell' | 'pong'
+export type GameType = 'othello' | 'whack-a-mole' | 'timing-bell' | 'pong' | 'card-match'
 
 // 참가 대기 → 게임 진행 → 정상 종료, 또는 참가자 퇴장에 의한 방 폐쇄를 구분합니다.
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'closed'
@@ -35,6 +36,7 @@ export interface Room {
   mole?: MoleState | null
   bell?: BellState | null
   pong?: PongState | null
+  memory?: MemoryState | null
   code: string
   status: RoomStatus
   players: Player[]

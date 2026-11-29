@@ -15,6 +15,7 @@ export function HomePage() {
           <ResumeRoom gameType="othello" />
           <ResumeRoom gameType="whack-a-mole" />
           <ResumeRoom gameType="timing-bell" />
+          <ResumeRoom gameType="card-match" />
         </div>
         <GameCards />
       </main>

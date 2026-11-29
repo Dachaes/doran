@@ -8,6 +8,7 @@ import type { Admission, GameType } from '../types'
 import { MoleIcon } from '../../mole/components/MoleIcon'
 import { BellIcon } from '../../bell/components/BellIcon'
 import { PongIcon } from '../../pong/components/PongIcon'
+import { MemoryIcon } from '../../memory/components/MemoryIcon'
 import { gameName } from '../model/gameType'
 import { NicknameForm } from './NicknameForm'
 import styles from './RoomEntry.module.scss'
@@ -38,6 +39,7 @@ export function RoomEntry({
   const mole = gameType === 'whack-a-mole'
   const bell = gameType === 'timing-bell'
   const pong = gameType === 'pong'
+  const memory = gameType === 'card-match'
   const name = gameName(gameType)
 
   // API의 성공 응답은 부모에게 넘깁니다. 예외는 NicknameForm이 받아 입력 오류로 표시합니다.
@@ -54,7 +56,9 @@ export function RoomEntry({
       <RoomHeader code={code} />
       <main className={styles.card}>
         <div className={styles.discs} aria-hidden="true">
-          {pong ? (
+          {memory ? (
+            <MemoryIcon className={styles.moleIcon} />
+          ) : pong ? (
             <PongIcon className={styles.moleIcon} />
           ) : bell ? (
             <BellIcon className={styles.moleIcon} />
@@ -71,13 +75,15 @@ export function RoomEntry({
         <h2>{code ? '친구가 기다리고 있어요' : '우리, 한 판 놀까요?'}</h2>
         {!code && (
           <p className={styles.code}>
-            {pong
-              ? '패들로 공을 받아쳐요 · 7점 선취 · 방장부터 서브!'
-              : bell
-                ? '3~15초 · 목표 시간에 가장 가깝게 종을 쳐요!'
-                : mole
-                  ? '4×4 구멍 · 30초 · 먼저 잡으면 내 점수!'
-                  : '방을 만든 사람은 흑돌 · 흑이 먼저 둡니다'}
+            {memory
+              ? '4×4 카드 · 과일 8쌍 · 맞히면 한 번 더!'
+              : pong
+                ? '패들로 공을 받아쳐요 · 7점 선취 · 방장부터 서브!'
+                : bell
+                  ? '3~15초 · 목표 시간에 가장 가깝게 종을 쳐요!'
+                  : mole
+                    ? '4×4 구멍 · 30초 · 먼저 잡으면 내 점수!'
+                    : '방을 만든 사람은 흑돌 · 흑이 먼저 둡니다'}
           </p>
         )}
         <p className={styles.description}>
@@ -86,13 +92,15 @@ export function RoomEntry({
         {code && (
           <p className={styles.code}>
             방 코드 <strong>{code}</strong> ·{' '}
-            {pong
-              ? '아래가 내 패들이에요'
-              : bell
-                ? '함께 시간 감각을 겨뤄요'
-                : mole
-                  ? '함께 두더지를 잡아요'
-                  : '나는 백돌'}
+            {memory
+              ? '함께 과일 짝을 찾아요'
+              : pong
+                ? '아래가 내 패들이에요'
+                : bell
+                  ? '함께 시간 감각을 겨뤄요'
+                  : mole
+                    ? '함께 두더지를 잡아요'
+                    : '나는 백돌'}
           </p>
         )}
 

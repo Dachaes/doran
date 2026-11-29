@@ -79,13 +79,15 @@ export function RematchPanel({
       </p>
       {!closed && (
         <p className={styles.help}>
-          {room.gameType === 'pong'
-            ? '점수와 패들을 초기화하고 방장 서브로 다시 시작해요.'
-            : room.gameType === 'timing-bell'
-              ? '새 목표 시간을 뽑고 카운트다운부터 다시 시작해요.'
-              : room.gameType === 'whack-a-mole'
-                ? '점수와 콤보를 초기화하고 30초 동안 다시 겨뤄요.'
-                : '재대결은 흑백을 바꿔 시작해요.'}
+          {room.gameType === 'card-match'
+            ? '카드를 새로 섞고, 직전 판의 후공부터 시작해요.'
+            : room.gameType === 'pong'
+              ? '점수와 패들을 초기화하고 방장 서브로 다시 시작해요.'
+              : room.gameType === 'timing-bell'
+                ? '새 목표 시간을 뽑고 카운트다운부터 다시 시작해요.'
+                : room.gameType === 'whack-a-mole'
+                  ? '점수와 콤보를 초기화하고 30초 동안 다시 겨뤄요.'
+                  : '재대결은 흑백을 바꿔 시작해요.'}
         </p>
       )}
       {rematch.error && !closed && (
