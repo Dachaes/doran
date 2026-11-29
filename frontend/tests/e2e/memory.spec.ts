@@ -63,7 +63,7 @@ test('two devices reveal cards, recover, score, finish and alternate the rematch
       expect(room.memory!.cards[index].revealedByPlayerId).toBe(selectedBy)
       const fruit = room.memory!.cards[index].fruitId!
       const playerIndex = room.memory!.scores.findIndex(score => score.playerId === selectedBy)
-      const color = playerIndex === 0 ? 'rgb(29, 78, 216)' : 'rgb(194, 65, 12)'
+      const color = playerIndex === 0 ? 'rgb(168, 114, 76)' : 'rgb(129, 105, 154)'
       const nickname = room.players.find(player => player.playerId === selectedBy)!.nickname
       for (const device of [host, guest]) {
         await expect(card(device, index)).toContainText(fruits[fruit].emoji)

@@ -158,17 +158,25 @@
   flex-shrink: 0;
 }
 
+// 로비 아이콘의 외곽선만 숨기고 그림 안쪽의 장식 선은 유지합니다.
+.borderlessCards rect,
+.borderlessBell path:nth-of-type(2) {
+  stroke: none;
+}
+
 // 카드의 작은 보드와 돌에도 실제 오셀로 보드와 같은 색상 토큰을 사용합니다.
 .board {
-  width: 64px;
+  // 퐁의 64px SVG 안에 그린 72/80 크기 경기장과 보이는 너비를 맞춥니다.
+  width: 57.6px;
   aspect-ratio: 1;
+  margin: 3.2px;
   flex-shrink: 0;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 4px;
   padding: 10px;
-  border: 1px solid var(--color-grid);
-  border-radius: 9px;
+  border: 0;
+  border-radius: 11.2px;
   background: linear-gradient(
     135deg,
     var(--color-board-light),
@@ -187,7 +195,6 @@
 }
 .board i:first-child,
 .board i:last-child {
-  border: 1px solid rgb(from var(--color-black) r g b / 28%);
   background: radial-gradient(circle at 35% 25%, var(--color-white) 35%, var(--color-white-shadow));
 }
 

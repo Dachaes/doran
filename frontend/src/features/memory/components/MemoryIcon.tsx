@@ -8,8 +8,8 @@ export function MemoryIcon({ className }: { className?: string }) {
         width="40"
         height="54"
         rx="8"
-        fill="#bdf4e5"
-        stroke="#598f7e"
+        fill="var(--color-board-light)"
+        stroke="var(--color-grid)"
         transform="rotate(-9 28 39)"
       />
       <rect
@@ -19,7 +19,7 @@ export function MemoryIcon({ className }: { className?: string }) {
         height="54"
         rx="8"
         fill="#fff6e5"
-        stroke="#598f7e"
+        stroke="var(--color-grid)"
         transform="rotate(9 52 45)"
       />
       <text x="51" y="53" textAnchor="middle" fontSize="27">

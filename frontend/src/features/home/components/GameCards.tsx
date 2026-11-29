@@ -24,11 +24,11 @@ export function GameCards() {
           }}
         >
           {game.id === 'card-match' ? (
-            <MemoryIcon className={styles.mole} />
+            <MemoryIcon className={`${styles.mole} ${styles.borderlessCards}`} />
           ) : game.id === 'pong' ? (
             <PongIcon className={styles.mole} />
           ) : game.id === 'timing-bell' ? (
-            <BellIcon className={styles.mole} />
+            <BellIcon className={`${styles.mole} ${styles.borderlessBell}`} />
           ) : game.id === 'whack-a-mole' ? (
             <MoleIcon className={styles.mole} />
           ) : (
