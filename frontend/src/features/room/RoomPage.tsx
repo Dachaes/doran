@@ -1,23 +1,18 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { RoomHeader } from './components/RoomHeader'
-import { OthelloGame } from '../othello/OthelloGame'
-import type { Position } from '../othello/types'
-import { isTerminalError } from './api/roomApi'
+import { isTerminalError } from './api/request'
 import { RoomEntry } from './components/RoomEntry'
 import { WaitingRoom } from './components/WaitingRoom'
 import { ConnectionStatus } from './components/ConnectionStatus'
 import { useRoom } from './hooks/useRoom'
 import { readSession, saveSession } from './model/session'
 import { useReturnToLobby } from './lobby/useReturnToLobby'
-import { RematchPanel } from './rematch/RematchPanel'
+import { RoomGame } from './game/RoomGame'
 import { RecoveryNotice } from './recovery/RecoveryNotice'
 import { allPlayersConnected } from './recovery/recoveryState'
 import type { Admission, GameType, RoomSession } from './types'
 import { admissionSession } from './model/gameType'
 import styles from './RoomPage.module.scss'
-import { MoleGame } from '../mole/MoleGame'
-import { BellGame } from '../bell/BellGame'
-import { PongGame } from '../pong/PongGame'
 
 // 방 코드와 기존 참가 정보를 받아, 입장 전/후 화면을 결정하는 페이지의 입력값입니다.
 interface RoomPageProps {
@@ -58,53 +53,13 @@ function ConnectedRoom({
   session: RoomSession
   onHome: () => void
 }) {
-  const { query, move, connection, room } = useRoom(code, session)
-  // state가 다음 렌더에 반영되기 전 연속 클릭까지 막기 위한 즉시 변경 가능한 잠금입니다.
-  const acting = useRef(false)
+  const { query, connection, room } = useRoom(code, session)
   const lobby = useReturnToLobby(code, session, room, onHome)
   // 닉네임이 아닌 서버 발급 playerId로 자신의 참가 정보를 찾습니다.
   const me = room?.players.find(player => player.playerId === session.playerId)
   const roomError = connection.error ?? query.error
   const terminal = isTerminalError(roomError) || (connection.status === 'closed' && !!roomError)
   const bothConnected = !!room && allPlayersConnected(room)
-  // 화면에서도 입력을 제한하지만 최종 권한과 차례 검사는 서버가 다시 수행합니다.
-  // 연결 오류나 다른 요청 처리 중에는 오래된 보드에 착수하지 못하게 합니다.
-  const canPlay =
-    !!room &&
-    room.gameType === 'othello' &&
-    room.status === 'playing' &&
-    room.game?.currentTurn === me?.color &&
-    connection.status === 'connected' &&
-    bothConnected &&
-    !terminal &&
-    !move.isPending &&
-    !lobby.pending
-  let activityLabel: string | undefined
-  if (room?.status === 'closed') {
-    activityLabel = '게임 종료'
-  } else if (connection.status !== 'connected') {
-    activityLabel = '연결 복구 중'
-  } else if (!bothConnected) {
-    activityLabel = '게임 일시정지'
-  }
-  // 이미 더 최신 상태로 복구했다면 이전 보드에서 발생한 착수 오류를 계속 표시하지 않습니다.
-  const moveError = move.error && room?.revision === move.variables?.revision ? move.error : null
-
-  // 현재 보고 있는 방 버전을 함께 보내 중복 요청이나 오래된 화면의 착수를 막습니다.
-  async function placeDisc(position: Position) {
-    if (!canPlay || !room || acting.current) {
-      return
-    }
-    acting.current = true
-    try {
-      await move.mutateAsync({ position, revision: room.revision })
-    } catch {
-      /* 오류는 아래 안내에 표시하고, 실패한 요청은 일회성 조회로 상태를 확인합니다. */
-    } finally {
-      acting.current = false
-    }
-  }
-
   // 대기실과 게임 종류에 맞는 화면을 선택합니다. 연결·퇴장 로직은 모든 게임이 공유합니다.
   function renderGame() {
     if (!room || !me) {
@@ -124,85 +79,16 @@ function ConnectedRoom({
       )
     }
 
-    if (room.gameType === 'pong') {
-      if (!room.pong) {
-        return null
-      }
-      return (
-        <PongGame
-          key={room.gameNumber}
-          room={room}
-          session={session}
-          connected={connection.status === 'connected' && !terminal}
-          bothConnected={bothConnected}
-          leaving={lobby.pending}
-          onLeave={onLeave}
-        />
-      )
-    }
-
-    if (room.gameType === 'timing-bell') {
-      if (!room.bell) {
-        return null
-      }
-      return (
-        <BellGame
-          key={room.gameNumber}
-          room={room}
-          session={session}
-          connected={connection.status === 'connected' && !terminal}
-          bothConnected={bothConnected}
-          serverOffset={connection.serverOffset}
-          leaving={lobby.pending}
-          onLeave={onLeave}
-        />
-      )
-    }
-
-    if (room.gameType === 'whack-a-mole') {
-      if (!room.mole) {
-        return null
-      }
-      return (
-        <MoleGame
-          key={room.gameNumber}
-          room={room}
-          session={session}
-          connected={connection.status === 'connected' && !terminal}
-          bothConnected={bothConnected}
-          serverOffset={connection.serverOffset}
-          leaving={lobby.pending}
-          onLeave={onLeave}
-        />
-      )
-    }
-
-    if (!room.game) {
-      return null
-    }
     return (
-      <OthelloGame
-        game={room.game}
-        players={room.players}
-        me={me}
-        canPlay={canPlay}
-        gameNumber={room.gameNumber}
-        roomClosed={room.status === 'closed'}
-        activityLabel={activityLabel}
-        onPlay={position => void placeDisc(position)}
-        onLeave={onLeave}
+      <RoomGame
+        key={room.gameNumber}
+        room={room}
+        session={session}
+        connected={connection.status === 'connected' && !terminal}
+        bothConnected={bothConnected}
+        serverOffset={connection.serverOffset}
         leaving={lobby.pending}
-        finishedActions={
-          <RematchPanel
-            key={room.gameNumber}
-            room={room}
-            session={session}
-            connected={connection.status === 'connected'}
-            closed={room.status === 'closed'}
-            leaving={lobby.pending}
-            onLobby={onLeave}
-          />
-        }
+        onLeave={onLeave}
       />
     )
   }
@@ -230,9 +116,9 @@ function ConnectedRoom({
               onLobby={lobby.goToLobby}
             />
           )}
-          {(moveError || lobby.error) && (
+          {lobby.error && (
             <p className={styles.notice} role="alert">
-              {(lobby.error ?? moveError)?.message}
+              {lobby.error.message}
             </p>
           )}
           {!room && !query.isError && (

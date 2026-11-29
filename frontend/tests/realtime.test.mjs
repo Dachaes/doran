@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createInitialGame } from '../src/features/othello/rules.ts'
+import { createInitialGame } from './fixtures/othello.ts'
 import { keepNewestRoom } from '../src/features/room/model/roomCache.ts'
 import { decodeRoomMessage, roomSocketUrl } from '../src/features/room/realtime/protocol.ts'
 

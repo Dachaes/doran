@@ -13,15 +13,15 @@ class PongMatchTests {
     private final PongMatch game = new PongMatch(List.of("host", "guest"));
     private Instant now = Instant.parse("2026-11-28T00:00:00Z");
 
-    private View step() {
+    private PongState step() {
         now = now.plusMillis(10);
         game.tick(now, true);
         return game.snapshot();
     }
 
-    private View until(Predicate<View> condition) {
+    private PongState until(Predicate<PongState> condition) {
         for (int i = 0; i < 30000; i++) {
-            View view = step();
+            PongState view = step();
             if (condition.test(view)) return view;
         }
         fail("지정한 경기 상태에 도달하지 못했습니다.");
@@ -37,12 +37,12 @@ class PongMatchTests {
         assertEquals(1200, game.snapshot().serveRemainingMillis());
         game.tick(now, true);
         game.target("host", 600);
-        View ready = step();
+        PongState ready = step();
         assertEquals("host", ready.servingPlayerId());
         assertEquals(ready.paddles().getFirst().x(), ready.ball().x());
         assertEquals(INITIAL_SPEED, ready.speed());
-        View served = until(view -> view.serveRemainingMillis() == 0);
-        View moving = step();
+        PongState served = until(view -> view.serveRemainingMillis() == 0);
+        PongState moving = step();
         assertTrue(moving.ball().y() < served.ball().y());
         assertEquals(600, moving.ball().x(), 1e-6);
     }
@@ -56,7 +56,7 @@ class PongMatchTests {
         }
         assertEquals(WIDTH / 2, game.snapshot().paddles().getFirst().x());
         assertEquals(WIDTH / 2 + PADDLE_SPEED * 0.01, step().paddles().getFirst().x(), 1e-6);
-        View edge = until(view -> view.paddles().getFirst().x() == WIDTH - PADDLE_WIDTH / 2);
+        PongState edge = until(view -> view.paddles().getFirst().x() == WIDTH - PADDLE_WIDTH / 2);
         assertEquals(WIDTH / 2, edge.paddles().getLast().x());
         game.target("host", -100);
         assertEquals(
@@ -75,7 +75,7 @@ class PongMatchTests {
         double previousSpeed = INITIAL_SPEED;
         int hits = 0;
         for (int i = 0; i < 22000; i++) {
-            View view = step();
+            PongState view = step();
             if (view.speed() != previousSpeed) {
                 assertEquals(Math.min(MAX_SPEED, previousSpeed * 1.02), view.speed(), 1e-8);
                 previousSpeed = view.speed();
@@ -102,8 +102,8 @@ class PongMatchTests {
     void offCenterHitChangesAngleAndWallBounceKeepsTheSameSpeed() {
         game.tick(now, true);
         game.target("guest", WIDTH / 2 - 60);
-        View bounced = until(view -> view.speed() > INITIAL_SPEED);
-        View next = step();
+        PongState bounced = until(view -> view.speed() > INITIAL_SPEED);
+        PongState next = step();
         assertTrue(next.ball().x() > bounced.ball().x());
         assertTrue(next.ball().y() > bounced.ball().y());
         assertEquals(
@@ -111,7 +111,7 @@ class PongMatchTests {
             (next.ball().x() - bounced.ball().x()) / (next.ball().y() - bounced.ball().y()),
             1e-6
         );
-        View previous = next;
+        PongState previous = next;
         boolean wall = false;
         for (int i = 0; i < 300; i++) {
             next = step();
@@ -130,10 +130,10 @@ class PongMatchTests {
     void leftEdgeHitReflectsLeftAndScorerGetsNextServeAtInitialSpeed() {
         game.tick(now, true);
         game.target("guest", WIDTH / 2 + 80);
-        View bounced = until(view -> view.speed() > INITIAL_SPEED);
+        PongState bounced = until(view -> view.speed() > INITIAL_SPEED);
         assertTrue(step().ball().x() < bounced.ball().x());
         // 공과 먼 쪽으로 아래 패들을 보내 실제 실점과 다음 서브를 검증합니다.
-        View scored = game.snapshot();
+        PongState scored = game.snapshot();
         for (int i = 0; i < 1000 && scored.paddles().getLast().score() == 0; i++) {
             game.target("host", scored.ball().x() < WIDTH / 2 ? WIDTH : 0);
             scored = step();
@@ -143,7 +143,7 @@ class PongMatchTests {
         assertEquals(INITIAL_SPEED, scored.speed());
         assertTrue(scored.serveRemainingMillis() > 0);
         assertEquals(scored.paddles().getLast().x(), scored.ball().x());
-        View served = until(view -> view.serveRemainingMillis() == 0);
+        PongState served = until(view -> view.serveRemainingMillis() == 0);
         assertTrue(step().ball().y() > served.ball().y());
     }
 
@@ -153,7 +153,7 @@ class PongMatchTests {
         game.target("host", WIDTH);
         step();
         game.tick(now, false);
-        View paused = game.snapshot();
+        PongState paused = game.snapshot();
         now = now.plusSeconds(30);
         game.tick(now, false);
         assertEquals(paused, game.snapshot());
@@ -163,13 +163,13 @@ class PongMatchTests {
         step();
         assertEquals(paused.paddles(), game.snapshot().paddles());
         until(view -> view.serveRemainingMillis() == 0);
-        View before = game.snapshot();
+        PongState before = game.snapshot();
         now = now.plusSeconds(20);
         game.tick(now, true);
         assertTrue(
             Math.abs(before.ball().y() - game.snapshot().ball().y()) <= INITIAL_SPEED * 0.1 + 1e-6
         );
-        View after = game.snapshot();
+        PongState after = game.snapshot();
         game.tick(now.minusSeconds(5), true);
         assertEquals(after, game.snapshot());
     }
@@ -178,7 +178,7 @@ class PongMatchTests {
     void sevenPointsFinishExactlyOnceAndSnapshotIsImmutable() {
         game.tick(now, true);
         game.target("guest", 0);
-        View ended = until(View::finished);
+        PongState ended = until(PongState::finished);
         assertEquals("host", ended.winnerPlayerId());
         assertEquals(WINNING_SCORE, ended.paddles().getFirst().score());
         assertEquals(0, ended.paddles().getLast().score());

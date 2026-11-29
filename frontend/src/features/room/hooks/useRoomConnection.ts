@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { isTerminalError, type RoomApiError } from '../api/roomApi'
+import { isTerminalError, type RoomApiError } from '../api/request'
 import { receiveRoom } from '../model/roomCache'
 import { connectRoom } from '../realtime/connectRoom'
 import type { ConnectionStatus } from '../realtime/protocol'

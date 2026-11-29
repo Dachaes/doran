@@ -1,5 +1,5 @@
 import { Disc } from '../../othello/components/Disc'
-import type { Player } from '../../othello/types'
+import type { Player } from '../types'
 import { InviteLink } from './InviteLink'
 import styles from './WaitingRoom.module.scss'
 import type { GameType } from '../types'

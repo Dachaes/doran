@@ -2,6 +2,25 @@
 
 React + TypeScript + Vite로 구성되어 있습니다.
 
+## 게임 코드 구조
+
+`src/features/othello`, `mole`, `bell`, `pong`은 같은 역할별 구조를 사용합니다. 폴더 이름은 내부 약칭이며 URL의 `whack-a-mole`, `timing-bell`은 유지합니다.
+
+| 위치 | 역할 |
+| --- | --- |
+| `<Game>Game.tsx`, `<Game>Game.module.scss` | 게임 화면과 스타일, 입력 훅 조합 |
+| `components/` | 보드·경기장·점수·아이콘 등 UI 조각 |
+| `hooks/use<Game>Input.ts` | 입력 중복 방지, 전송과 오류 표시 상태 |
+| `api.ts` | 해당 게임의 HTTP 입력 계약 |
+| `types.ts` | `<Game>State` 등 서버 상태 타입 |
+| `model.ts` | 상태 형식 검증, 좌표·시간·힌트·결과 표시용 순수 함수 |
+
+공통 방 연결·복구·재대결은 `features/room`이 담당합니다. `room/game/RoomGame.tsx`가 게임 종류를 확인하고, 모든 게임에 `GameProps<State>`와 재대결 UI를 전달합니다. 게임 화면은 다른 게임의 구현을 참조하지 않습니다. 게임마다 필요한 컴포넌트만 추가하며 빈 폴더나 동작 없는 훅은 만들지 않습니다.
+
+`room/api/request.ts`는 인증·시간 제한·통신 오류를 처리하고, `roomApi.ts`의 `requestRoom`은 게임별 응답도 같은 기준으로 검증합니다. 일회성 입력은 `useGameMutation`을 사용하며, 퐁은 연속 입력을 순서대로 전송하는 전용 훅을 사용합니다. 서버의 `revision`으로 오래된 응답을 걸러냅니다.
+
+프런트엔드는 서버 상태를 표시합니다. 오셀로의 로컬 함수도 힌트와 결과 표시만 계산하며, 착수 적용·자동 패스·종료 판정은 백엔드에 있습니다. 테스트용 초기 보드는 `tests/fixtures/othello.ts`에 둡니다. 홈 게임 목록은 개발 순서인 오셀로 → 두더지 잡기 → 타이밍 벨 → 퐁을 유지하고, 새 게임은 뒤에 추가합니다.
+
 ## 로컬 실행
 
 Node.js 24 설치 후 `frontend`에서 실행합니다.

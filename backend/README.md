@@ -146,6 +146,16 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - 서버 재시작 시 방·게임이 사라집니다. 현재는 단일 서버 메모리로 운영합니다.
 - 탭을 닫는 것은 명시적인 방 나가기와 다릅니다. 참가 정보를 유지한 재접속은 유예 기한 안에 가능하며, 돌아오지 않으면 승패 판정 없이 방을 종료합니다.
 
+## 게임 코드 구조
+
+`othello/`, `mole/`, `bell/`, `pong/`은 각 게임의 독립된 규칙 모듈입니다. 네 모듈 모두 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로는 보드 계산을 `OthelloRules`에 추가로 분리합니다.
+
+`game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오셀로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다.
+
+방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨 80ms, 퐁 20ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
+
+내부 클래스 이름을 통일해도 기존 JSON 계약은 유지합니다. `RoomView.game`은 오셀로, `mole`, `bell`, `pong`은 각 게임의 상태이며 선택하지 않은 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
+
 ## 폴더
 
 - `room/`: 방 컨트롤러, 서비스, API DTO, 오류 응답.
@@ -156,13 +166,17 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `room/realtime/RoomSocketHandler`: 최초 인증, 메시지 분기, 연결 정리.
 - `room/realtime/RoomSocketConnection`: 기기별 전송 큐와 순차 전송.
 - `room/realtime/RoomSocketConfig`, `RoomSocketMessage`: 접속 경로와 전송 형식.
-- `othello/`: 서버의 게임 상태와 순수 규칙 엔진.
+- `game/`: 공통 경기 수명 인터페이스와 게임별 생성 방법.
+- `othello/`, `mole/`, `bell/`, `pong/`: 게임별 경기 모델과 공개 상태, 필요한 순수 규칙 계산.
+- `room/RoomGameTicker`: 게임별 진행 주기를 관리하는 공통 스케줄러.
 - `src/test/.../room/`: 방 서비스, 동시 입장, 두 HTTP 클라이언트 통합 테스트.
 - `src/test/.../room/RoomRecoveryTests`: 조작 가능한 시계로 복귀 직전/경계, 중복 소켓 종료, 양쪽 단절과 종료 후 조회 검증.
 - `src/test/.../room/realtime/RoomHeartbeatTests`: 실제 소켓의 무응답 감지, 복귀 기한 자동 종료와 최종 상태 재전송 검증.
 - `src/test/.../room/realtime/`: 실제 WebSocket 인증·출처 검사, 방 격리, 입장·착수·퇴장 전송, 재접속, 한 판 전체의 양쪽 보드 일치 검사.
 - `src/test/.../room/rematch/`: 인증·종료 상태 검사, 중복/취소 요청, 동시 동의, 흑백 교대, 지난 판 요청 거절, 수락과 퇴장 경합 검사.
 - `src/test/.../othello/`: 규칙 및 100판 시뮬레이션 테스트.
+- `src/test/.../{othello,mole,bell,pong}/`: 게임별 경기 모델과 스냅샷 독립성 테스트.
+- `src/test/.../room/RoomGameLifecycleTests`: 네 게임의 상태 분리, 연결 복귀, 만료 후 추가 진행 방지 검증.
 
 ## 테스트
 

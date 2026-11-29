@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test, beforeEach, afterEach } from 'node:test'
-import { createInitialGame } from '../src/features/othello/rules.ts'
+import { createInitialGame } from './fixtures/othello.ts'
 import {
   readRoomSnapshot,
   saveRoomSnapshot,

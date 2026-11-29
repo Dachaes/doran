@@ -1,25 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { Room, RoomSession } from '../room/types'
-import { roomApi } from '../room/api/roomApi'
-import { receiveRoom } from '../room/model/roomCache'
-import { RematchPanel } from '../room/rematch/RematchPanel'
-import { BellIcon } from './BellIcon'
+import type { GameProps } from '../room/game/types'
+import type { BellState } from './types'
+import { BellIcon } from './components/BellIcon'
 import { bellClock, secondsLabel } from './model'
-import { playBellSound } from './sound'
+import { useBellInput } from './hooks/useBellInput'
+import { useServerClock } from '../room/hooks/useServerClock'
 import styles from './BellGame.module.scss'
 
-interface BellGameProps {
-  room: Room
-  session: RoomSession
-  connected: boolean
-  bothConnected: boolean
-  serverOffset: number
-  leaving: boolean
-  onLeave: () => void
-}
-
+// 목표·카운트다운·기록은 서버 상태로 표시하고 입력은 전용 훅에 위임합니다.
 export function BellGame({
+  game,
+  finishedActions,
   room,
   session,
   connected,
@@ -27,36 +17,14 @@ export function BellGame({
   serverOffset,
   leaving,
   onLeave,
-}: BellGameProps) {
-  const game = room.bell!
-  const client = useQueryClient()
-  const submitting = useRef(false)
-  const [now, setNow] = useState(Date.now)
-  const ring = useMutation({
-    mutationFn: () => roomApi.ring(room.code, session, room.gameNumber),
-    onSuccess: updated => {
-      receiveRoom(client, session, updated)
-    },
-    // 응답이 유실됐을 때는 먼저 서버를 조회해 이미 확정된 기록이 있는지 확인합니다.
-    onError: async () => {
-      try {
-        receiveRoom(client, session, await roomApi.state(room.code, session))
-      } catch {
-        /* 연결 복구는 공통 훅이 담당합니다. */
-      }
-    },
-    retry: false,
-  })
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 40)
-    return () => clearInterval(timer)
-  }, [])
-
-  const { phase, countdown, active } = bellClock(game, now + serverOffset)
+}: GameProps<BellState>) {
+  const { serverNow } = useServerClock(serverOffset, 40)
+  const { phase, countdown, active } = bellClock(game, serverNow)
   const closed = room.status === 'closed'
   const me = game.results.find(result => result.playerId === session.playerId)!
-  const canRing =
-    active && connected && bothConnected && !closed && !leaving && !me.rang && !ring.isPending
+  const enabled = active && connected && bothConnected && !closed && !leaving && !me.rang
+  const { ring, error, pending } = useBellInput(room, session, enabled)
+  const canRing = enabled && !pending
   const nickname = (id: string) =>
     room.players.find(player => player.playerId === id)?.nickname ?? '친구'
   const resultTitle =
@@ -85,23 +53,6 @@ export function BellGame({
     message = '종을 쳤어요! 친구의 도전을 기다려요'
   } else if (phase === 'start') {
     message = '시작!'
-  }
-
-  async function ringBell() {
-    if (!canRing || submitting.current) {
-      return
-    }
-    submitting.current = true
-    try {
-      // 요청을 먼저 보내고 효과음을 재생해 소리 준비 시간이 기록을 늦추지 않게 합니다.
-      const response = ring.mutateAsync()
-      playBellSound()
-      await response
-    } catch {
-      /* 오류 안내와 상태 재조회는 mutation이 담당합니다. */
-    } finally {
-      submitting.current = false
-    }
   }
 
   return (
@@ -139,25 +90,25 @@ export function BellGame({
             onPointerDown={event => {
               // 누르는 순간 전송해 터치/마우스를 떼는 속도가 기록에 영향을 주지 않게 합니다.
               if (event.button === 0) {
-                void ringBell()
+                void ring()
               }
             }}
             onClick={event => {
               // 키보드와 보조 기술의 클릭도 지원하고 포인터의 후속 클릭은 중복 전송하지 않습니다.
               if (event.detail === 0) {
-                void ringBell()
+                void ring()
               }
             }}
           >
             <BellIcon />
-            <span>{me.rang ? '딩! 입력 완료' : ring.isPending ? '기록 확인 중…' : '종 치기'}</span>
+            <span>{me.rang ? '딩! 입력 완료' : pending ? '기록 확인 중…' : '종 치기'}</span>
           </button>
           <p className={styles.hint}>한 번의 기회 · 시계 없이 내 감각으로</p>
         </div>
       )}
-      {ring.error && !me.rang && !game.finished && !closed && (
+      {error && !me.rang && !game.finished && !closed && (
         <p className={styles.error} role="alert">
-          {ring.error.message}
+          {error.message}
         </p>
       )}
       {game.finished && (
@@ -186,14 +137,7 @@ export function BellGame({
               </section>
             ))}
           </div>
-          <RematchPanel
-            room={room}
-            session={session}
-            connected={connected}
-            closed={closed}
-            leaving={leaving}
-            onLobby={onLeave}
-          />
+          {finishedActions}
         </section>
       )}
       <details className={styles.rules}>

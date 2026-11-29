@@ -1,44 +1,47 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Board } from './components/Board'
 import { GameActions } from './components/GameActions'
-import { GameResult } from './result/GameResult'
+import { OthelloResult } from './components/OthelloResult'
 import { PlayerPanel } from './components/PlayerPanel'
 import { RulesHelp } from './components/RulesHelp'
 import { ScoreBoard } from './components/ScoreBoard'
-import { COLOR_LABEL, getLegalMoves, getScore, getWinner } from './rules'
-import type { GameState, Player, Position } from './types'
+import { COLOR_LABEL, getLegalMoves, getScore, getWinner } from './model'
+import type { OthelloState } from './types'
+import type { GameProps } from '../room/game/types'
+import { useOthelloInput } from './hooks/useOthelloInput'
 import styles from './OthelloGame.module.scss'
 
-// 게임 상태와 내 참가 정보는 부모가 서버에서 받아 전달합니다.
-// 이 컴포넌트는 화면 구성과 힌트 표시만 맡으며 API를 직접 호출하지 않습니다.
-interface OthelloGameProps {
-  game: GameState
-  players: Player[]
-  me: Player
-  canPlay: boolean
-  onPlay: (position: Position) => void
-  onLeave: () => void
-  leaving: boolean
-  gameNumber: number
-  finishedActions: ReactNode
-  roomClosed: boolean
-  activityLabel?: string
-}
-
-// 서버 보드에서 점수·가능한 수·결과를 계산하여 기능별 컴포넌트에 나눠 전달합니다.
+// 다른 게임과 같은 방 문맥을 받아 화면과 입력 훅을 조합합니다.
 export function OthelloGame({
   game,
-  players,
-  me,
-  canPlay,
-  onPlay,
+  room,
+  session,
+  connected,
+  bothConnected,
   onLeave,
   leaving,
-  gameNumber,
   finishedActions,
-  roomClosed,
-  activityLabel,
-}: OthelloGameProps) {
+}: GameProps<OthelloState>) {
+  const players = room.players
+  const me = players.find(player => player.playerId === session.playerId)!
+  const roomClosed = room.status === 'closed'
+  const enabled =
+    room.status === 'playing' &&
+    game.currentTurn === me.color &&
+    connected &&
+    bothConnected &&
+    !leaving
+  const { play, pending, error } = useOthelloInput(room, session, enabled)
+  const canPlay = enabled && !pending
+  const gameNumber = room.gameNumber
+  let activityLabel: string | undefined
+  if (roomClosed) {
+    activityLabel = '게임 종료'
+  } else if (!connected) {
+    activityLabel = '연결 복구 중'
+  } else if (!bothConnected) {
+    activityLabel = '게임 일시정지'
+  }
   const [showHints, setShowHints] = useState(true)
   const score = getScore(game.board)
   // 내 차례가 아니면 가능한 수를 빈 배열로 전달해 보드 클릭도 함께 비활성화합니다.
@@ -68,7 +71,7 @@ export function OthelloGame({
       </div>
       {passMessage && <p className={styles.notice}>{passMessage}</p>}
       {game.status === 'finished' && (
-        <GameResult
+        <OthelloResult
           board={game.board}
           players={players}
           me={me}
@@ -76,12 +79,17 @@ export function OthelloGame({
           actions={finishedActions}
         />
       )}
+      {error && (
+        <p className={styles.notice} role="alert">
+          {error.message}
+        </p>
+      )}
       <Board
         board={game.board}
         legalMoves={legalMoves}
         lastMove={game.lastMove}
         showHints={showHints}
-        onPlay={onPlay}
+        onPlay={position => void play(position)}
       />
       {/* 종료 후의 로비/재대결 버튼은 결과 카드에 모아 중복된 퇴장 버튼을 만들지 않습니다. */}
       {game.status === 'playing' && !roomClosed && (

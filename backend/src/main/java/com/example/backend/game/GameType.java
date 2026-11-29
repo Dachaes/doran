@@ -1,0 +1,46 @@
+package com.example.backend.game;
+
+import com.example.backend.bell.BellMatch;
+import com.example.backend.mole.MoleMatch;
+import com.example.backend.othello.OthelloMatch;
+import com.example.backend.pong.PongMatch;
+import java.util.List;
+import java.util.random.RandomGenerator;
+
+// URL의 게임 이름과 한 판 생성 방법을 한곳에 모읍니다. 선언 순서는 개발 순서입니다.
+public enum GameType {
+    OTHELLO("othello"),
+    MOLE("whack-a-mole"),
+    BELL("timing-bell"),
+    PONG("pong");
+
+    private final String id;
+
+    GameType(String id) {
+        this.id = id;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    // 외부 문자열을 내부 종류로 바꿉니다. HTTP 오류로 바꾸는 일은 방 서비스가 담당합니다.
+    public static GameType fromId(String id) {
+        for (GameType type : values()) {
+            if (type.id.equals(id)) {
+                return type;
+            }
+        }
+        throw new IllegalArgumentException("지원하지 않는 게임입니다.");
+    }
+
+    // 첫 입장과 재대결 모두 같은 생성 경로를 거쳐 초기 상태가 달라지지 않게 합니다.
+    public GameMatch<?> createMatch(List<String> playerIds, RandomGenerator random) {
+        return switch (this) {
+            case OTHELLO -> new OthelloMatch();
+            case MOLE -> new MoleMatch(playerIds, random);
+            case BELL -> new BellMatch(playerIds, random);
+            case PONG -> new PongMatch(playerIds);
+        };
+    }
+}

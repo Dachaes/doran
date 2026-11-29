@@ -19,7 +19,7 @@ test('two devices race for shared moles, recover, finish and rematch', async ({ 
   const connection = await controlRoomConnection(guest)
   try {
     await host.goto('/')
-    await host.getByRole('button', { name: /두더지잡기/ }).click()
+    await host.getByRole('button', { name: /두더지 잡기/ }).click()
     await expect(host.getByText('두더지잡기 로비', { exact: true })).toBeVisible()
     await host.getByLabel('닉네임', { exact: true }).fill('민서')
     await host.getByRole('button', { name: '방 만들기', exact: true }).click()

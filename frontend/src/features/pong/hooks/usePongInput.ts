@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { roomApi } from '../room/api/roomApi'
-import { receiveRoom } from '../room/model/roomCache'
-import type { RoomSession } from '../room/types'
+import { pongApi } from '../api'
+import { roomApi } from '../../room/api/roomApi'
+import { receiveRoom } from '../../room/model/roomCache'
+import type { RoomSession } from '../../room/types'
 
 // 최신 목표만 최대 초당 30번 전송합니다. 한 요청씩 처리해 느린 통신에서도 입력 순서가 뒤집히지 않습니다.
 export function usePongInput(
@@ -31,7 +32,7 @@ export function usePongInput(
       target.current = null
       busy = true
       try {
-        const updated = await roomApi.paddle(code, currentSession, gameNumber, x, controller.signal)
+        const updated = await pongApi.paddle(code, currentSession, gameNumber, x, controller.signal)
         if (!controller.signal.aborted) {
           receiveRoom(client, currentSession, updated)
           setError(null)

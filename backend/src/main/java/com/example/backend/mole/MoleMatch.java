@@ -1,5 +1,8 @@
 package com.example.backend.mole;
 
+import com.example.backend.game.GameMatch;
+import com.example.backend.mole.MoleState.Score;
+import com.example.backend.mole.MoleState.Target;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,43 +19,13 @@ import java.util.random.RandomGenerator;
  * 브라우저가 보낸 점수를 믿지 않고 이 클래스가 직접 계산합니다.
  * RoomService가 한 번에 하나의 작업만 실행하게 하므로 같은 두더지가 중복 득점되지 않습니다.
  */
-public final class MoleMatch {
+public final class MoleMatch implements GameMatch<MoleState> {
 
     // 숫자의 의미를 이름으로 표현해 규칙을 확인하거나 바꾸기 쉽게 합니다.
     private static final int HOLE_COUNT = 16;
     private static final int COUNTDOWN_SECONDS = 3;
     private static final int GAME_SECONDS = 30;
     private static final int BASE_POINTS = 100;
-
-    // record는 값을 묶는 자료형입니다. 예를 들어 target.id()로 두더지의 고유 번호를 읽습니다.
-    public record Target(
-        int id,
-        int hole,
-        Instant appearedAt,
-        Instant expiresAt,
-        String claimedBy,
-        int points
-    ) {}
-
-    // score: 총점, hits/misses: 성공/실패 횟수, combo/bestCombo: 현재/최고 연속 성공 횟수입니다.
-    public record Score(
-        String playerId,
-        int score,
-        int hits,
-        int misses,
-        int combo,
-        int bestCombo
-    ) {}
-
-    // 브라우저에 보낼 현재 게임 상태입니다. 빈 구멍은 holes 목록의 null로 표시합니다.
-    public record View(
-        Instant startsAt,
-        Instant endsAt,
-        Instant pausedAt,
-        boolean finished,
-        List<Target> holes,
-        List<Score> scores
-    ) {}
 
     private final Target[] holes = new Target[HOLE_COUNT];
     // 참가 순서를 유지해 상태를 보낼 때 점수 목록의 순서도 일정하게 합니다.
@@ -75,6 +48,7 @@ public final class MoleMatch {
     }
 
     // 서버가 주기적으로 호출합니다. 반환값이 true일 때만 바뀐 상태를 참가자에게 전송합니다.
+    @Override
     public boolean tick(Instant now, boolean connected) {
         if (finished) {
             return false;
@@ -254,14 +228,16 @@ public final class MoleMatch {
     }
 
     // 방 서비스가 게임 종료 여부를 읽을 때 사용합니다.
+    @Override
     public boolean finished() {
         return finished;
     }
 
     // 내부 배열을 그대로 주면 외부 코드가 서버 상태를 바꿀 수 있으므로 복사본을 반환합니다.
-    public View snapshot() {
+    @Override
+    public MoleState snapshot() {
         // List.copyOf는 null을 허용하지 않습니다. 빈 구멍을 유지하도록 배열을 복사한 뒤 읽기 전용으로 감쌉니다.
-        return new View(
+        return new MoleState(
             startsAt,
             endsAt,
             pausedAt,

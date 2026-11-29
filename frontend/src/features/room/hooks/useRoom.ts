@@ -1,13 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import type { Position } from '../../othello/types'
 import { roomApi } from '../api/roomApi'
 import { keepNewestRoom, receiveRoom, roomQueryKey } from '../model/roomCache'
 import type { Room, RoomSession } from '../types'
 import { useRoomConnection } from './useRoomConnection'
 import { readRoomSnapshot } from '../recovery/recoveryStorage'
 
-// 연결 수명과 업무 요청을 조합합니다. 착수는 HTTP로 검증하고, 상대 변화는 WebSocket으로 받습니다.
+// 방 조회와 연결 수명만 관리합니다. 각 게임의 입력은 해당 게임의 훅이 담당합니다.
 export function useRoom(code: string, session: RoomSession) {
   const client = useQueryClient()
   const queryKey = roomQueryKey(code, session.playerId, session.gameType)
@@ -27,18 +26,5 @@ export function useRoom(code: string, session: RoomSession) {
       keepNewestRoom(previous as Room | undefined, incoming as Room),
   })
 
-  const move = useMutation({
-    mutationFn: ({ position, revision }: { position: Position; revision: number }) =>
-      roomApi.move(code, session, position, revision),
-    onSuccess: room => {
-      receiveRoom(client, session, room)
-    },
-    // 응답 유실/오래된 버전 같은 실패 때만 일회성 재조회합니다. 정상 게임에서는 폴링하지 않습니다.
-    onError: () => {
-      void query.refetch()
-    },
-    retry: false,
-  })
-
-  return { query, move, connection, room: query.data ?? recoveredRoom }
+  return { query, connection, room: query.data ?? recoveredRoom }
 }

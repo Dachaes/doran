@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { getScore, getWinner } from '../../src/features/othello/rules'
+import { getScore, getWinner } from '../../src/features/othello/model'
 import { enterGame, finishGame } from './helpers/game'
 
 test('both devices see results, cancel and accept rematches, then return to the lobby', async ({

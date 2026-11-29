@@ -1,9 +1,10 @@
 package com.example.backend.room;
 
 import com.example.backend.bell.BellMatch;
+import com.example.backend.game.GameMatch;
+import com.example.backend.game.GameType;
 import com.example.backend.mole.MoleMatch;
-import com.example.backend.othello.GameState;
-import com.example.backend.othello.OthelloRules;
+import com.example.backend.othello.OthelloMatch;
 import com.example.backend.pong.PongMatch;
 import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.HitRequest;
@@ -49,12 +50,6 @@ public class RoomService {
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final Duration LIFETIME = Duration.ofHours(6);
     private static final int MAX_ROOMS = 1000;
-    private static final List<String> SUPPORTED_GAMES = List.of(
-        "othello",
-        "whack-a-mole",
-        "timing-bell",
-        "pong"
-    );
     // 방 코드 → 서버 내부 방 객체. 접근은 아래의 동기화된 메서드를 통해서만 합니다.
     private final Map<String, Room> rooms = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
@@ -129,7 +124,9 @@ public class RoomService {
 
     // 지원 게임 목록은 한곳에서 관리해 방 생성과 조회의 검사 기준이 달라지지 않게 합니다.
     private void validateGameType(String gameType) {
-        if (!SUPPORTED_GAMES.contains(gameType)) {
+        try {
+            GameType.fromId(gameType);
+        } catch (IllegalArgumentException exception) {
             throw error(HttpStatus.BAD_REQUEST, "INVALID_GAME", "지원하지 않는 게임입니다.");
         }
     }
@@ -171,34 +168,8 @@ public class RoomService {
         room.presence.admit(guest.player.playerId(), clock.instant(), recovery.gracePeriod());
         // 두 명이 모였으므로 게임을 시작합니다. revision 증가를 통해 클라이언트도 변경을 구분합니다.
         room.status = "playing";
-        if ("pong".equals(room.gameType)) {
-            room.pong = new PongMatch(
-                room.members
-                    .stream()
-                    .map(value -> value.player.playerId())
-                    .toList()
-            );
-        }
-        if ("timing-bell".equals(room.gameType)) {
-            room.bell = new BellMatch(
-                room.members
-                    .stream()
-                    .map(value -> value.player.playerId())
-                    .toList(),
-                random
-            );
-        }
-        if ("whack-a-mole".equals(room.gameType)) {
-            room.mole = new MoleMatch(
-                room.members
-                    .stream()
-                    .map(value -> value.player.playerId())
-                    .toList(),
-                random
-            );
-        }
-        room.revision++;
-        updates.publish(view(room));
+        initializeMatch(room);
+        publishChange(room);
         return new Admission(view(room), guest.player.playerId(), guest.token);
     }
 
@@ -223,11 +194,8 @@ public class RoomService {
         String connectionId = UUID.randomUUID().toString();
         Runnable unsubscribe = updates.subscribe(code, listener);
         if (room.presence.connect(playerId, connectionId)) {
-            advanceMoles(room);
-            advanceBell(room, clock.instant());
-            advancePong(room, clock.instant());
-            room.revision++;
-            updates.publish(view(room));
+            advanceGame(room, clock.instant());
+            publishChange(room);
         } else {
             listener.accept(view(room));
         }
@@ -253,11 +221,8 @@ public class RoomService {
                 recovery.gracePeriod()
             )
         ) {
-            advanceMoles(room);
-            advanceBell(room, clock.instant());
-            advancePong(room, clock.instant());
-            room.revision++;
-            updates.publish(view(room));
+            advanceGame(room, clock.instant());
+            publishChange(room);
         }
     }
 
@@ -296,21 +261,20 @@ public class RoomService {
                 "방 상태가 변경되었습니다. 최신 보드에서 다시 두어 주세요."
             );
         }
-        if (!member.player.color().equals(room.game.currentTurn())) {
+        OthelloMatch match = (OthelloMatch) room.match;
+        if (!member.player.color().equals(match.currentTurn())) {
             throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
         }
         try {
             // 순수 규칙 엔진이 좌표 유효성, 뒤집기, 패스, 종료를 계산합니다.
-            room.game = OthelloRules.play(room.game, request.row(), request.col());
+            match.play(request.row(), request.col());
         } catch (IllegalArgumentException exception) {
             throw error(HttpStatus.BAD_REQUEST, "INVALID_MOVE", exception.getMessage());
         }
         // 게임이 끝났다면 방도 finished로 바꾸고 성공한 변경에 대해서만 버전을 증가시킵니다.
-        room.status = room.game.status();
-        room.revision++;
+        room.status = match.finished() ? "finished" : "playing";
         // 패스와 종료도 새 보드에 포함되므로 같은 상태 메시지 하나로 두 화면을 동기화합니다.
-        updates.publish(view(room));
-        return view(room);
+        return publishChange(room);
     }
 
     // 본인 인증 → 입력 검사 → 현재 시각 반영 → 득점 계산 순으로 두더지 입력을 처리합니다.
@@ -338,20 +302,21 @@ public class RoomService {
             throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
         }
         requireConnected(room);
-        boolean changed = advanceMoles(room);
+        Instant now = clock.instant();
+        boolean changed = advanceGame(room, now);
         if ("playing".equals(room.status)) {
             // 앞에서 시간이 갱신됐어도 클릭 처리는 반드시 실행해야 합니다.
-            boolean hitChanged = room.mole.hit(
+            MoleMatch match = (MoleMatch) room.match;
+            boolean hitChanged = match.hit(
                 member.player.playerId(),
                 request.hole(),
                 request.moleId(),
-                clock.instant()
+                now
             );
             changed = changed || hitChanged;
         }
         if (changed) {
-            room.revision++;
-            updates.publish(view(room));
+            publishChange(room);
         }
         return view(room);
     }
@@ -369,27 +334,27 @@ public class RoomService {
         if (request.gameNumber() != room.gameNumber) {
             throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
         }
-        if (room.bell == null) {
+        if (room.match == null) {
             throw error(HttpStatus.CONFLICT, "NOT_PLAYING", "두 사람이 입장한 뒤 시작합니다.");
         }
         requireConnected(room);
         // 마감 직전에도 기한 검사와 입력 기록에 정확히 같은 시각을 사용합니다.
         Instant now = clock.instant();
-        boolean changed = advanceBell(room, now);
-        if (!room.bell.finished() && !room.bell.canRing(now)) {
+        BellMatch match = (BellMatch) room.match;
+        boolean changed = advanceGame(room, now);
+        if (!match.finished() && !match.canRing(now)) {
             throw error(
                 HttpStatus.CONFLICT,
                 "BELL_NOT_STARTED",
                 "시작! 안내 뒤에 종을 눌러 주세요."
             );
         }
-        boolean rang = room.bell.ring(member.player.playerId(), now);
-        if (room.bell.finished()) {
+        boolean rang = match.ring(member.player.playerId(), now);
+        if (match.finished()) {
             room.status = "finished";
         }
         if (changed || rang) {
-            room.revision++;
-            updates.publish(view(room));
+            publishChange(room);
         }
         return view(room);
     }
@@ -423,7 +388,7 @@ public class RoomService {
         if (request.gameNumber() != room.gameNumber) {
             throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
         }
-        if (!"playing".equals(room.status) || room.pong == null) {
+        if (!"playing".equals(room.status) || room.match == null) {
             throw error(
                 HttpStatus.CONFLICT,
                 "NOT_PLAYING",
@@ -432,13 +397,13 @@ public class RoomService {
         }
         requireConnected(room);
         // 새 목표가 지난 프레임에 소급 적용되지 않도록 먼저 현재 시각까지 진행합니다.
-        boolean changed = advancePong(room, clock.instant());
-        if (!room.pong.finished()) {
-            room.pong.target(member.player.playerId(), request.targetX());
+        PongMatch match = (PongMatch) room.match;
+        boolean changed = advanceGame(room, clock.instant());
+        if (!match.finished()) {
+            match.target(member.player.playerId(), request.targetX());
         }
         if (changed) {
-            room.revision++;
-            updates.publish(view(room));
+            publishChange(room);
         }
         return view(room);
     }
@@ -488,10 +453,7 @@ public class RoomService {
         if (room.rematch.everyoneReady(playerIds)) {
             startNextGame(room);
         }
-        room.revision++;
-        RoomView updated = view(room);
-        updates.publish(updated);
-        return updated;
+        return publishChange(room);
     }
 
     // 참가 ID·닉네임·토큰은 유지하고 돌 색상과 게임 상태만 초기화합니다.
@@ -507,39 +469,20 @@ public class RoomService {
                 );
             });
         }
-        room.game = "othello".equals(room.gameType) ? OthelloRules.initial() : null;
         room.status = "playing";
-        if ("pong".equals(room.gameType)) {
-            room.pong = new PongMatch(
-                room.members
-                    .stream()
-                    .map(value -> value.player.playerId())
-                    .toList()
-            );
-            advancePong(room, clock.instant());
-        }
-        if ("timing-bell".equals(room.gameType)) {
-            room.bell = new BellMatch(
-                room.members
-                    .stream()
-                    .map(value -> value.player.playerId())
-                    .toList(),
-                random
-            );
-            advanceBell(room, clock.instant());
-        }
-        if ("whack-a-mole".equals(room.gameType)) {
-            room.mole = new MoleMatch(
-                room.members
-                    .stream()
-                    .map(value -> value.player.playerId())
-                    .toList(),
-                random
-            );
-            advanceMoles(room);
-        }
+        initializeMatch(room);
+        advanceGame(room, clock.instant());
         room.gameNumber++;
         room.rematch.clear();
+    }
+
+    // 참가 순서를 유지해 퐁의 첫 서브와 각 게임의 결과 표시 순서가 같게 합니다.
+    private void initializeMatch(Room room) {
+        List<String> playerIds = room.members
+            .stream()
+            .map(member -> member.player.playerId())
+            .toList();
+        room.match = GameType.fromId(room.gameType).createMatch(playerIds, random);
     }
 
     // 명시적 퇴장 시 남은 참가자에게도 즉시 종료 상태를 전달합니다. 최종 보드는 그대로 보존합니다.
@@ -602,8 +545,7 @@ public class RoomService {
         room.closeReason = reason;
         room.rematch.clear();
         room.presence.close();
-        room.revision++;
-        updates.publish(view(room));
+        publishChange(room);
     }
 
     // 연결이 끊긴 상대가 불리해지지 않도록 두 참가자 모두 연결된 경우에만 입력을 허용합니다.
@@ -617,69 +559,35 @@ public class RoomService {
         }
     }
 
-    // 두더지 게임만 시간을 진행시킵니다. 오셀로 방이나 이미 종료된 방은 건드리지 않습니다.
-    private boolean advanceMoles(Room room) {
-        if (room.mole == null || !"playing".equals(room.status)) {
+    // 모든 게임의 연결·시간·종료 처리를 같은 경로로 진행합니다. 턴제 게임의 tick은 상태를 바꾸지 않습니다.
+    private boolean advanceGame(Room room, Instant now) {
+        if (room.match == null || !"playing".equals(room.status)) {
             return false;
         }
-        boolean changed = room.mole.tick(clock.instant(), room.presence.allConnected());
-        if (room.mole.finished()) {
+        boolean changed = room.match.tick(now, room.presence.allConnected());
+        if (room.match.finished()) {
             room.status = "finished";
         }
         return changed;
     }
 
-    // 두더지/점수에 변화가 있을 때만 알립니다. 브라우저의 시계는 서버 시각을 기준으로 표시합니다.
-    public synchronized void tickMoleRooms() {
-        for (Room room : rooms.values()) {
-            if (advanceMoles(room)) {
-                room.revision++;
-                updates.publish(view(room));
-            }
-        }
-    }
-
-    private boolean advanceBell(Room room, Instant now) {
-        if (room.bell == null || !"playing".equals(room.status)) {
-            return false;
-        }
-        boolean changed = room.bell.tick(now, room.presence.allConnected());
-        if (room.bell.finished()) {
-            room.status = "finished";
-        }
-        return changed;
-    }
-
-    public synchronized void tickBellRooms() {
-        for (Room room : rooms.values()) {
-            if (advanceBell(room, clock.instant())) {
-                room.revision++;
-                updates.publish(view(room));
-            }
-        }
-    }
-
-    private boolean advancePong(Room room, Instant now) {
-        if (room.pong == null || !"playing".equals(room.status)) {
-            return false;
-        }
-        boolean changed = room.pong.tick(now, room.presence.allConnected());
-        if (room.pong.finished()) {
-            room.status = "finished";
-        }
-        return changed;
-    }
-
-    public synchronized void tickPongRooms() {
-        // 복구/방 만료 경계에서 타이머가 추가 득점을 만들지 않게 기한부터 처리합니다.
+    // 공통 스케줄러는 게임별 주기만 정합니다. 만료 검사와 변경 알림은 모든 게임에 동일하게 적용합니다.
+    public synchronized void tickRooms(GameType gameType) {
         expireDisconnectedRooms();
         Instant now = clock.instant();
         for (Room room : rooms.values()) {
-            if (advancePong(room, now)) {
-                room.revision++;
-                updates.publish(view(room));
+            if (gameType.id().equals(room.gameType) && advanceGame(room, now)) {
+                publishChange(room);
             }
         }
+    }
+
+    // 버전 증가와 알림을 묶고 같은 스냅샷을 응답에도 사용합니다.
+    private RoomView publishChange(Room room) {
+        room.revision++;
+        RoomView updated = view(room);
+        updates.publish(updated);
+        return updated;
     }
 
     // 서버가 시간을 결정합니다. 브라우저의 카운트다운은 안내용이며 종료 여부를 결정하지 않습니다.
@@ -768,7 +676,7 @@ public class RoomService {
                 .stream()
                 .map(member -> member.player)
                 .toList(),
-            room.game == null ? null : OthelloRules.copy(room.game),
+            room.match instanceof OthelloMatch match ? match.snapshot() : null,
             room.revision,
             room.expiresAt,
             room.gameNumber,
@@ -777,9 +685,9 @@ public class RoomService {
             room.closeReason,
             clock.instant(),
             room.gameType,
-            room.mole == null ? null : room.mole.snapshot(),
-            room.bell == null ? null : room.bell.snapshot(),
-            room.pong == null ? null : room.pong.snapshot()
+            room.match instanceof MoleMatch match ? match.snapshot() : null,
+            room.match instanceof BellMatch match ? match.snapshot() : null,
+            room.match instanceof PongMatch match ? match.snapshot() : null
         );
     }
 
@@ -797,13 +705,10 @@ public class RoomService {
         final String code;
         final Instant expiresAt;
         final String gameType;
-        MoleMatch mole;
-        BellMatch bell;
-        PongMatch pong;
+        // 한 방에는 선택한 게임 한 판만 보관합니다. 다른 게임의 상태가 섞일 수 없습니다.
+        GameMatch<?> match;
         final List<Member> members = new ArrayList<>();
         String status = "waiting";
-        // 대기 중에도 초기 보드는 준비해 두지만, move는 방 상태가 playing일 때만 허용합니다.
-        GameState game = OthelloRules.initial();
         // revision은 방의 변경 횟수, gameNumber는 같은 방에서 진행한 판 번호입니다.
         int revision = 0;
         int gameNumber = 1;
@@ -815,8 +720,9 @@ public class RoomService {
             this.code = code;
             this.expiresAt = expiresAt;
             this.gameType = gameType;
-            if (!"othello".equals(gameType)) {
-                this.game = null;
+            // 기존 API는 오셀로 대기실에도 초기 보드를 제공합니다. 착수는 playing일 때만 허용합니다.
+            if ("othello".equals(gameType)) {
+                this.match = new OthelloMatch();
             }
         }
     }

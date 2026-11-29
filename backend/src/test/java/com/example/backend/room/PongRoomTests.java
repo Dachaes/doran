@@ -2,6 +2,7 @@ package com.example.backend.room;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.example.backend.game.GameType;
 import com.example.backend.room.RoomDtos.*;
 import java.time.Clock;
 import java.time.Instant;
@@ -24,7 +25,7 @@ class PongRoomTests {
 
     private void tick(long millis) {
         clock.now = clock.now.plusMillis(millis);
-        rooms.tickPongRooms();
+        rooms.tickRooms(GameType.PONG);
     }
 
     private void connect() {

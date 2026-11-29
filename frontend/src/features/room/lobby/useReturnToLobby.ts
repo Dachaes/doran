@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { isTerminalError, roomApi } from '../api/roomApi'
+import { roomApi } from '../api/roomApi'
+import { isTerminalError } from '../api/request'
 import { roomQueryKey } from '../model/roomCache'
 import { clearSession } from '../model/session'
 import type { Room, RoomSession } from '../types'

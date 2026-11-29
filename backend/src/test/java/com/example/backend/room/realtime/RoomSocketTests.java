@@ -2,8 +2,8 @@ package com.example.backend.room.realtime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.othello.GameState.Position;
 import com.example.backend.othello.OthelloRules;
+import com.example.backend.othello.OthelloState.Position;
 import com.example.backend.room.RoomDtos.*;
 import com.example.backend.room.RoomService;
 import java.net.URI;

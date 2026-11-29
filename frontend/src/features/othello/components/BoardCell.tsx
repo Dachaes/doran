@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import type { Cell, Position } from '../types'
-import { COLOR_LABEL } from '../rules'
+import { COLOR_LABEL } from '../model'
 import { Disc } from './Disc'
 import styles from './Board.module.scss'
 

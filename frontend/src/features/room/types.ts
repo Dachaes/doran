@@ -1,8 +1,18 @@
-import type { GameState, Player } from '../othello/types'
+import type { OthelloState, DiscColor } from '../othello/types'
 import type { PlayerPresence, CloseReason } from './recovery/types'
 import type { MoleState } from '../mole/types'
 import type { BellState } from '../bell/types'
 import type { PongState } from '../pong/types'
+
+// 참가자 식별자와 표시 이름을 분리합니다. 닉네임은 인증에 사용하지 않습니다.
+export interface Player {
+  // 서버가 방 참가 시 발급합니다. 닉네임 대신 비교 및 React key에 사용합니다.
+  playerId: string
+  nickname: string
+  // 기존 방 데이터와의 호환용 필드이며 현재 서버는 항상 null을 반환합니다.
+  userId?: string | null
+  color: DiscColor
+}
 
 export type GameType = 'othello' | 'whack-a-mole' | 'timing-bell' | 'pong'
 
@@ -28,7 +38,7 @@ export interface Room {
   code: string
   status: RoomStatus
   players: Player[]
-  game: GameState | null
+  game: OthelloState | null
   // 입장·착수 등 상태가 바뀔 때 증가합니다. 숫자가 클수록 최신 상태입니다.
   revision: number
   // 재대결이 시작될 때 증가합니다. 지난 판에서 보낸 요청을 새 판에 적용하지 않기 위한 번호입니다.

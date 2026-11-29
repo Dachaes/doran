@@ -1,11 +1,14 @@
 package com.example.backend.pong;
 
+import com.example.backend.game.GameMatch;
+import com.example.backend.pong.PongState.Ball;
+import com.example.backend.pong.PongState.Paddle;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
 /** 서버 전용 퐁 규칙입니다. 클라이언트는 목표 x만 보내며 위치·충돌·점수는 여기서 계산합니다. */
-public final class PongMatch {
+public final class PongMatch implements GameMatch<PongState> {
 
     public static final double WIDTH = 800;
     public static final double HEIGHT = 1000;
@@ -47,6 +50,7 @@ public final class PongMatch {
         attachBall();
     }
 
+    // 참가자별 목표만 교체합니다. 실제 패들 이동은 다음 tick에서 시간에 비례해 적용합니다.
     public void target(String playerId, double x) {
         int index = playerIds.indexOf(playerId);
         if (index < 0 || !Double.isFinite(x)) {
@@ -56,6 +60,8 @@ public final class PongMatch {
         targets[index] = Math.clamp(x, PADDLE_WIDTH / 2, WIDTH - PADDLE_WIDTH / 2);
     }
 
+    // 연결 변화부터 처리한 뒤 경과 시간을 작은 단위로 나누어 이동과 충돌을 계산합니다.
+    @Override
     public boolean tick(Instant now, boolean connected) {
         if (finished) {
             return false;
@@ -149,17 +155,20 @@ public final class PongMatch {
         }
     }
 
+    // 패들 표면에서 공 반지름만큼 떨어진 충돌 중심 좌표입니다.
     private double paddleFace(int index) {
         return index == 0
             ? HEIGHT - PADDLE_INSET - PADDLE_HEIGHT / 2 - BALL_RADIUS
             : PADDLE_INSET + PADDLE_HEIGHT / 2 + BALL_RADIUS;
     }
 
+    // 서브 준비 중에는 공이 서브할 참가자의 패들을 따라갑니다.
     private void attachBall() {
         ballX = paddles[server];
         ballY = paddleFace(server);
     }
 
+    // 목표 점수면 종료하고, 계속할 때는 득점자 서브와 초기 공 속도를 준비합니다.
     private void score(int scorer) {
         scores[scorer]++;
         velocityX = 0;
@@ -175,12 +184,15 @@ public final class PongMatch {
         attachBall();
     }
 
+    @Override
     public boolean finished() {
         return finished;
     }
 
-    public View snapshot() {
-        return new View(
+    // 내부 배열 대신 새 값 객체를 반환해 조회자가 위치나 점수를 수정하지 못하게 합니다.
+    @Override
+    public PongState snapshot() {
+        return new PongState(
             WIDTH,
             HEIGHT,
             PADDLE_WIDTH,
@@ -200,25 +212,4 @@ public final class PongMatch {
             winnerPlayerId
         );
     }
-
-    public record Paddle(String playerId, double x, double y, int score) {}
-
-    public record Ball(double x, double y) {}
-
-    public record View(
-        double width,
-        double height,
-        double paddleWidth,
-        double paddleHeight,
-        double ballRadius,
-        int winningScore,
-        List<Paddle> paddles,
-        Ball ball,
-        double speed,
-        String servingPlayerId,
-        int serveRemainingMillis,
-        boolean paused,
-        boolean finished,
-        String winnerPlayerId
-    ) {}
 }

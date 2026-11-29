@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
-import { Disc } from '../components/Disc'
-import { COLOR_LABEL } from '../rules'
-import type { Board, Player } from '../types'
-import { getGameResult } from './result'
-import styles from './GameResult.module.scss'
+import { Disc } from './Disc'
+import { COLOR_LABEL, getGameResult } from '../model'
+import type { Player } from '../../room/types'
+import type { Board } from '../types'
+import styles from './OthelloResult.module.scss'
 
-interface GameResultProps {
+interface OthelloResultProps {
   board: Board
   players: Player[]
   me: Player
@@ -14,7 +14,7 @@ interface GameResultProps {
 }
 
 // 최종 점수와 본인 기준 승패를 표시합니다. 방의 재대결/로비 동작은 actions로 받아 분리합니다.
-export function GameResult({ board, players, me, gameNumber, actions }: GameResultProps) {
+export function OthelloResult({ board, players, me, gameNumber, actions }: OthelloResultProps) {
   const { score, winner, title } = getGameResult(board, me.color)
   const winningPlayer = players.find(player => player.color === winner)
   return (

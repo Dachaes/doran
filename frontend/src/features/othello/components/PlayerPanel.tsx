@@ -1,4 +1,5 @@
-import type { DiscColor, Player } from '../types'
+import type { Player } from '../../room/types'
+import type { DiscColor } from '../types'
 import { Disc } from './Disc'
 import styles from './PlayerPanel.module.scss'
 

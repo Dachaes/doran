@@ -1,4 +1,4 @@
-import { COLOR_LABEL } from '../rules'
+import { COLOR_LABEL } from '../model'
 import type { DiscColor } from '../types'
 import { Disc } from './Disc'
 import styles from './ScoreBoard.module.scss'

@@ -1,0 +1,29 @@
+package com.example.backend.room;
+
+import com.example.backend.game.GameType;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+// 스케줄링은 방 계층이 담당해 각 게임의 규칙 모델이 Spring이나 RoomService에 의존하지 않게 합니다.
+@Component
+public class RoomGameTicker {
+
+    private final RoomService rooms;
+
+    public RoomGameTicker(RoomService rooms) {
+        this.rooms = rooms;
+    }
+
+    // 두더지 등장과 종 마감은 기존 80ms 주기를 유지합니다.
+    @Scheduled(fixedDelay = 80)
+    public void tickTimedGames() {
+        rooms.tickRooms(GameType.MOLE);
+        rooms.tickRooms(GameType.BELL);
+    }
+
+    // 퐁은 부드러운 움직임을 위해 더 짧은 주기로 진행하되 같은 서비스 잠금을 사용합니다.
+    @Scheduled(fixedDelay = 20)
+    public void tickPong() {
+        rooms.tickRooms(GameType.PONG);
+    }
+}

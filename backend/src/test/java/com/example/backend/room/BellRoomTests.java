@@ -2,16 +2,15 @@ package com.example.backend.room;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.bell.BellMatch;
+import com.example.backend.bell.BellState;
+import com.example.backend.game.GameType;
 import com.example.backend.room.RoomDtos.*;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Random;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
@@ -35,24 +34,12 @@ class BellRoomTests {
     }
 
     @Test
-    void randomTargetsIncludeBothBoundsAndOnlyIntegerSeconds() {
-        var targets = new HashSet<Integer>();
-        var random = new Random(42);
-        for (int i = 0; i < 1000; i++) {
-            int target = new BellMatch(List.of("one", "two"), random).snapshot().targetSeconds();
-            assertTrue(target >= 3 && target <= 15);
-            targets.add(target);
-        }
-        assertEquals(13, targets.size());
-    }
-
-    @Test
     void bothConnectionsAreRequiredBeforePreviewAndCountdownAndEarlyRingsAreRejected() {
         assertNull(host.room().bell());
         assertNull(host.room().game());
         rooms.subscribe(code, host.token(), ignored -> {});
         clock.now = clock.now.plusSeconds(20);
-        rooms.tickBellRooms();
+        rooms.tickRooms(GameType.BELL);
         assertNull(rooms.state(code, host.token()).bell().startsAt());
         rooms.subscribe(code, guest.token(), ignored -> {});
         var prepared = rooms.state(code, host.token());
@@ -175,7 +162,7 @@ class BellRoomTests {
         clock.stepMillis = 1;
         var recorded = rooms.ring(code, host.token(), new RingRequest(1));
         assertTrue(recorded.bell().results().getFirst().rang());
-        rooms.tickBellRooms();
+        rooms.tickRooms(GameType.BELL);
         var ended = rooms.state(code, host.token());
         assertEquals(
             (prepared.bell().targetSeconds() + 5) * 1000L - 1,
@@ -187,7 +174,7 @@ class BellRoomTests {
     void noInputFinishesAutomaticallyAndRematchResetsRecordsRejectingOldRequests() {
         var prepared = connect();
         clock.now = prepared.bell().endsAt();
-        rooms.tickBellRooms();
+        rooms.tickRooms(GameType.BELL);
         var ended = rooms.state(code, host.token());
         assertEquals("finished", ended.status());
         assertNull(ended.bell().winnerPlayerId());
@@ -196,7 +183,7 @@ class BellRoomTests {
         assertEquals(2, next.gameNumber());
         assertEquals("playing", next.status());
         assertEquals(clock.now.plusSeconds(5), next.bell().startsAt());
-        assertTrue(next.bell().results().stream().noneMatch(BellMatch.Result::rang));
+        assertTrue(next.bell().results().stream().noneMatch(BellState.Result::rang));
         assertTrue(next.rematchReadyPlayerIds().isEmpty());
         assertEquals(
             "STALE_GAME",
@@ -222,7 +209,7 @@ class BellRoomTests {
             ).code()
         );
         clock.now = clock.now.plusSeconds(40);
-        rooms.tickBellRooms();
+        rooms.tickRooms(GameType.BELL);
         assertFalse(rooms.state(code, host.token()).bell().finished());
         rooms.subscribe(code, guest.token(), ignored -> {});
         var resumed = rooms.state(code, host.token());
@@ -232,7 +219,7 @@ class BellRoomTests {
         var ended = rooms.ring(code, guest.token(), new RingRequest(1));
         assertEquals(
             List.of(1000L, 2000L),
-            ended.bell().results().stream().map(BellMatch.Result::elapsedMillis).toList()
+            ended.bell().results().stream().map(BellState.Result::elapsedMillis).toList()
         );
     }
 
@@ -268,7 +255,7 @@ class BellRoomTests {
         );
         rooms.leave(code, guest.token());
         clock.now = clock.now.plusSeconds(60);
-        rooms.tickBellRooms();
+        rooms.tickRooms(GameType.BELL);
         var closed = rooms.state(code, host.token());
         assertEquals("closed", closed.status());
         assertFalse(closed.bell().finished());

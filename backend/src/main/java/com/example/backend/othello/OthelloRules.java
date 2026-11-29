@@ -1,6 +1,6 @@
 package com.example.backend.othello;
 
-import com.example.backend.othello.GameState.Position;
+import com.example.backend.othello.OthelloState.Position;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -15,19 +15,19 @@ public final class OthelloRules {
     private OthelloRules() {}
 
     // 8×8 빈 보드 중앙에 네 개의 돌을 교차 배치하고 흑이 먼저 시작합니다.
-    public static GameState initial() {
+    public static OthelloState initial() {
         String[][] board = new String[8][8];
         board[3][3] = board[4][4] = "white";
         board[3][4] = board[4][3] = "black";
-        return new GameState(board, "black", "playing", null, null, 0);
+        return new OthelloState(board, "black", "playing", null, null, 0);
     }
 
     // 바깥 배열과 각 행 배열을 모두 복사합니다. 문자열과 Position은 수정 불가능한 값이라 공유합니다.
-    public static GameState copy(GameState game) {
+    public static OthelloState copy(OthelloState game) {
         String[][] board = Arrays.stream(game.board())
             .map(String[]::clone)
             .toArray(String[][]::new);
-        return new GameState(
+        return new OthelloState(
             board,
             game.currentTurn(),
             game.status(),
@@ -81,7 +81,7 @@ public final class OthelloRules {
     }
 
     // 기존 상태를 보존하면서 한 수를 적용한 새 상태를 만듭니다. 잘못된 수는 예외로 알립니다.
-    public static GameState play(GameState game, int row, int col) {
+    public static OthelloState play(OthelloState game, int row, int col) {
         if (!"playing".equals(game.status())) {
             throw new IllegalArgumentException("이미 끝난 게임입니다.");
         }
@@ -108,7 +108,7 @@ public final class OthelloRules {
                 passedPlayer = opponent;
             }
         }
-        return new GameState(
+        return new OthelloState(
             board,
             currentTurn,
             playing ? "playing" : "finished",

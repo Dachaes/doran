@@ -1,0 +1,19 @@
+import type { ReactNode } from 'react'
+import type { Room, RoomSession } from '../types'
+
+// 방 화면이 모든 게임에 전달하는 공통 연결·참가·퇴장 정보입니다.
+export interface GameContext {
+  room: Room
+  session: RoomSession
+  connected: boolean
+  bothConnected: boolean
+  serverOffset: number
+  leaving: boolean
+  onLeave: () => void
+}
+
+// 종류를 확인한 게임 상태와 재대결 UI를 받아 각 게임이 공통 방 기능을 직접 구성하지 않게 합니다.
+export interface GameProps<State> extends GameContext {
+  game: State
+  finishedActions: ReactNode
+}

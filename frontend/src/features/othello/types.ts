@@ -9,18 +9,8 @@ export interface Position {
   col: number
 }
 
-// 참가자 식별자와 표시 이름을 분리합니다. 닉네임은 인증에 사용하지 않습니다.
-export interface Player {
-  // 서버가 방 참가 시 발급합니다. 닉네임 대신 비교 및 React key에 사용합니다.
-  playerId: string
-  nickname: string
-  // 기존 방 데이터와의 호환용 필드이며 현재 서버는 항상 null을 반환합니다.
-  userId?: string | null
-  color: DiscColor
-}
-
 // 오셀로 규칙에 관한 상태입니다. 상대 입장 대기 여부는 별도의 Room.status가 관리합니다.
-export interface GameState {
+export interface OthelloState {
   board: Board
   // 종료되면 다음 차례가 없으므로 null입니다.
   currentTurn: DiscColor | null

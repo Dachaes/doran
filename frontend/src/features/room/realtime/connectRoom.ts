@@ -1,4 +1,4 @@
-import { isTerminalError, RoomApiError } from '../api/roomApi'
+import { isTerminalError, RoomApiError } from '../api/request'
 import { backendOrigin } from '../../../config/backend'
 import type { Room, RoomSession } from '../types'
 import { decodeRoomMessage, roomSocketUrl, type ConnectionStatus } from './protocol'

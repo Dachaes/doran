@@ -1,3 +1,4 @@
+// 홈 카드와 방 입장 화면에서 공유하는 퐁 경기장 아이콘입니다.
 export function PongIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 80 80" fill="none" aria-hidden="true">

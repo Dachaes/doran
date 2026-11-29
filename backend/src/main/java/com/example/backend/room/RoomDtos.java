@@ -1,9 +1,9 @@
 package com.example.backend.room;
 
-import com.example.backend.bell.BellMatch;
-import com.example.backend.mole.MoleMatch;
-import com.example.backend.othello.GameState;
-import com.example.backend.pong.PongMatch;
+import com.example.backend.bell.BellState;
+import com.example.backend.mole.MoleState;
+import com.example.backend.othello.OthelloState;
+import com.example.backend.pong.PongState;
 import com.example.backend.room.recovery.RoomPresence.PresenceView;
 import java.time.Instant;
 import java.util.List;
@@ -56,7 +56,7 @@ public final class RoomDtos {
         String code,
         String status,
         List<Player> players,
-        GameState game,
+        OthelloState game,
         int revision,
         Instant expiresAt,
         int gameNumber,
@@ -65,9 +65,9 @@ public final class RoomDtos {
         String closeReason,
         Instant serverTime,
         String gameType,
-        MoleMatch.View mole,
-        BellMatch.View bell,
-        PongMatch.View pong
+        MoleState mole,
+        BellState bell,
+        PongState pong
     ) {}
 
     // 생성/입장 요청자에게만 반환하는 비밀 토큰 포함 응답입니다.

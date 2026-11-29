@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent } from 'react'
 import type { Board as BoardState, Position } from '../types'
-import { BOARD_SIZE } from '../rules'
+import { BOARD_SIZE } from '../model'
 import { BoardCell } from './BoardCell'
 import styles from './Board.module.scss'
 

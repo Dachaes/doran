@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getGameResult } from '../src/features/othello/result/result.ts'
+import { getGameResult } from '../src/features/othello/model.ts'
 
 // 보드가 다 차지 않고 끝난 게임도 실제 돌 수만 점수로 계산해야 합니다.
 test('the same final board gives opposite outcomes to the two players', () => {

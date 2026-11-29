@@ -2,7 +2,8 @@ package com.example.backend.room;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.mole.MoleMatch;
+import com.example.backend.game.GameType;
+import com.example.backend.mole.MoleState;
 import com.example.backend.room.RoomDtos.*;
 import java.time.Clock;
 import java.time.Instant;
@@ -25,11 +26,11 @@ class MoleRoomTests {
         rooms.subscribe(code, host.token(), ignored -> {});
         rooms.subscribe(code, guest.token(), ignored -> {});
         clock.advance(3000);
-        rooms.tickMoleRooms();
+        rooms.tickRooms(GameType.MOLE);
         return rooms.state(code, host.token());
     }
 
-    private List<MoleMatch.Target> active(RoomView room) {
+    private List<MoleState.Target> active(RoomView room) {
         return room
             .mole()
             .holes()
@@ -61,9 +62,9 @@ class MoleRoomTests {
             two.get();
         }
         var result = rooms.state(code, host.token());
-        assertEquals(100, result.mole().scores().stream().mapToInt(MoleMatch.Score::score).sum());
-        assertEquals(1, result.mole().scores().stream().mapToInt(MoleMatch.Score::hits).sum());
-        assertEquals(0, result.mole().scores().stream().mapToInt(MoleMatch.Score::misses).sum());
+        assertEquals(100, result.mole().scores().stream().mapToInt(MoleState.Score::score).sum());
+        assertEquals(1, result.mole().scores().stream().mapToInt(MoleState.Score::hits).sum());
+        assertEquals(0, result.mole().scores().stream().mapToInt(MoleState.Score::misses).sum());
         assertEquals(started.revision() + 1, result.revision());
         assertThrows(UnsupportedOperationException.class, () -> result.mole().holes().set(0, null));
         assertNull(target.claimedBy()); // Earlier snapshots remain unchanged.
@@ -73,7 +74,7 @@ class MoleRoomTests {
     void countdownWaitsForBothConnectionsAndRejectsPrematureScoring() {
         rooms.subscribe(code, host.token(), ignored -> {});
         clock.advance(10000);
-        rooms.tickMoleRooms();
+        rooms.tickRooms(GameType.MOLE);
         assertNull(rooms.state(code, host.token()).mole().startsAt());
         rooms.subscribe(code, guest.token(), ignored -> {});
         RoomView countdown = rooms.state(code, host.token());
@@ -128,7 +129,7 @@ class MoleRoomTests {
         var result = rooms.state(code, host.token());
         assertEquals(
             List.of(100, 100),
-            result.mole().scores().stream().map(MoleMatch.Score::score).toList()
+            result.mole().scores().stream().map(MoleState.Score::score).toList()
         );
         assertEquals(1, result.mole().scores().getFirst().combo());
     }
@@ -138,7 +139,7 @@ class MoleRoomTests {
         rooms.subscribe(code, host.token(), ignored -> {});
         Runnable guestConnection = rooms.subscribe(code, guest.token(), ignored -> {});
         clock.advance(3000);
-        rooms.tickMoleRooms();
+        rooms.tickRooms(GameType.MOLE);
         var before = rooms.state(code, host.token());
         var target = active(before).getFirst();
         rooms.hit(code, host.token(), new HitRequest(target.hole(), target.id(), 1));
@@ -153,7 +154,7 @@ class MoleRoomTests {
             ).code()
         );
         clock.advance(40000);
-        rooms.tickMoleRooms();
+        rooms.tickRooms(GameType.MOLE);
         assertEquals("playing", rooms.state(code, host.token()).status());
         rooms.subscribe(code, guest.token(), ignored -> {});
         var resumed = rooms.state(code, host.token());
@@ -161,7 +162,7 @@ class MoleRoomTests {
         assertEquals(paused.mole().endsAt().plusSeconds(40), resumed.mole().endsAt());
         assertEquals(paused.mole().scores(), resumed.mole().scores());
         clock.now = resumed.mole().endsAt();
-        rooms.tickMoleRooms();
+        rooms.tickRooms(GameType.MOLE);
         assertEquals("finished", rooms.state(code, host.token()).status());
     }
 
@@ -222,7 +223,7 @@ class MoleRoomTests {
         );
         rooms.leave(code, guest.token());
         clock.advance(60000);
-        rooms.tickMoleRooms();
+        rooms.tickRooms(GameType.MOLE);
         assertEquals("closed", rooms.state(code, host.token()).status());
         assertFalse(rooms.state(code, host.token()).mole().finished());
     }

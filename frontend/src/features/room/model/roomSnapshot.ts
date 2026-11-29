@@ -1,3 +1,4 @@
+import { isOthelloState } from '../../othello/model.ts'
 import type { Room } from '../types.ts'
 import { isMoleState } from '../../mole/model.ts'
 import { isBellState } from '../../bell/model.ts'
@@ -108,30 +109,5 @@ export function isRoomSnapshot(value: unknown): value is Room {
   if (room.gameType !== 'othello') {
     return false
   }
-  const game = room.game
-  const isColor = (color: unknown) => color === null || color === 'black' || color === 'white'
-  if (
-    !game ||
-    !['playing', 'finished'].includes(game.status) ||
-    !isColor(game.currentTurn) ||
-    !isColor(game.passedPlayer) ||
-    !Number.isInteger(game.moveCount) ||
-    !Array.isArray(game.board) ||
-    game.board.length !== 8 ||
-    !game.board.every(row => Array.isArray(row) && row.length === 8 && row.every(isColor))
-  ) {
-    return false
-  }
-  if (
-    game.lastMove !== null &&
-    (!Number.isInteger(game.lastMove?.row) ||
-      !Number.isInteger(game.lastMove?.col) ||
-      game.lastMove.row < 0 ||
-      game.lastMove.row > 7 ||
-      game.lastMove.col < 0 ||
-      game.lastMove.col > 7)
-  ) {
-    return false
-  }
-  return true
+  return isOthelloState(room.game)
 }

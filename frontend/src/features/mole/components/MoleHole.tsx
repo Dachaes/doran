@@ -1,6 +1,6 @@
-import type { MoleTarget } from './types'
+import type { MoleTarget } from '../types'
 import { MoleIcon } from './MoleIcon'
-import styles from './MoleGame.module.scss'
+import styles from '../MoleGame.module.scss'
 
 interface MoleHoleProps {
   hole: number

@@ -118,6 +118,7 @@ public class RoomController {
         return rooms.hit(code, bearer(authorization), request);
     }
 
+    // 서버 시계로 첫 입력을 기록하므로 요청에는 현재 판 번호만 필요합니다.
     @PostMapping("/{code}/rings")
     public RoomView ring(
         @PathVariable String code,
@@ -127,6 +128,7 @@ public class RoomController {
         return rooms.ring(code, bearer(authorization), request);
     }
 
+    // 목표 좌표만 받고 실제 이동 거리와 충돌은 서버 경기 모델이 계산합니다.
     @PutMapping("/{code}/paddle")
     public RoomView paddle(
         @PathVariable String code,

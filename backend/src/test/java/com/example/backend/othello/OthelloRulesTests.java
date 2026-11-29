@@ -18,7 +18,7 @@ class OthelloRulesTests {
             board[3 + dr][3 + dc] = "white";
             board[3 + 2 * dr][3 + 2 * dc] = "black";
         }
-        var game = new GameState(board, "black", "playing", null, null, 0);
+        var game = new OthelloState(board, "black", "playing", null, null, 0);
         assertEquals(8, OthelloRules.flips(board, "black", 3, 3).size());
         var next = OthelloRules.play(game, 3, 3);
         assertEquals("white", board[2][2]);
@@ -33,13 +33,17 @@ class OthelloRulesTests {
         for (var row : board) Arrays.fill(row, "black");
         board[0][1] = board[7][6] = "white";
         board[0][2] = board[7][7] = null;
-        var next = OthelloRules.play(new GameState(board, "black", "playing", null, null, 0), 0, 2);
+        var next = OthelloRules.play(
+            new OthelloState(board, "black", "playing", null, null, 0),
+            0,
+            2
+        );
         assertEquals("white", next.passedPlayer());
         assertEquals("black", next.currentTurn());
         assertEquals("finished", OthelloRules.play(next, 7, 7).status());
         board[7][6] = "black";
         var early = OthelloRules.play(
-            new GameState(board, "black", "playing", null, null, 0),
+            new OthelloState(board, "black", "playing", null, null, 0),
             0,
             2
         );
@@ -56,11 +60,11 @@ class OthelloRulesTests {
             var game = OthelloRules.initial();
             while ("playing".equals(game.status())) {
                 assertTrue(game.moveCount() < 60);
-                var moves = new java.util.ArrayList<GameState.Position>();
+                var moves = new java.util.ArrayList<OthelloState.Position>();
                 for (int row = 0; row < 8; row++) for (int col = 0; col < 8; col++) {
                     if (
                         !OthelloRules.flips(game.board(), game.currentTurn(), row, col).isEmpty()
-                    ) moves.add(new GameState.Position(row, col));
+                    ) moves.add(new OthelloState.Position(row, col));
                 }
                 assertFalse(moves.isEmpty());
                 var move = moves.get(random.nextInt(moves.size()));

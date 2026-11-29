@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { getLegalMoves } from '../../../src/features/othello/rules'
+import { getLegalMoves } from '../../../src/features/othello/model'
 import type { Room, RoomSession } from '../../../src/features/room/types'
 
 // 실제 폼으로 두 기기를 입장시킵니다. 테스트별로 독립된 브라우저 context를 만들어 호출합니다.

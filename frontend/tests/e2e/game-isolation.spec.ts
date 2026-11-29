@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { createInitialGame } from '../../src/features/othello/rules'
+import { createInitialGame } from '../fixtures/othello'
 
 test('home shows games in development order', async ({ page }) => {
   await page.goto('/')
   const names = page.getByRole('region', { name: '게임 목록' }).locator('button strong')
-  await expect(names).toHaveText(['오셀로', '두더지잡기', '타이밍 벨', '퐁'])
+  await expect(names).toHaveText(['오셀로', '두더지 잡기', '타이밍 벨', '퐁'])
 })
 
 test('one tab keeps separate game lobbies, invites, tokens and recovery', async ({ page }) => {

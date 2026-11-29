@@ -1,49 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { Room, RoomSession } from '../room/types'
-import { roomApi } from '../room/api/roomApi'
-import { receiveRoom } from '../room/model/roomCache'
-import { RematchPanel } from '../room/rematch/RematchPanel'
-import { MoleHole } from './MoleHole'
+import type { GameProps } from '../room/game/types'
+import type { MoleState } from './types'
+import { MoleHole } from './components/MoleHole'
 import { moleClock } from './model'
-import type { MoleScore } from './types'
+import { MoleScoreCard } from './components/MoleScoreCard'
+import { useMoleInput } from './hooks/useMoleInput'
+import { useServerClock } from '../room/hooks/useServerClock'
 import styles from './MoleGame.module.scss'
-
-interface MoleGameProps {
-  room: Room
-  session: RoomSession
-  connected: boolean
-  bothConnected: boolean
-  serverOffset: number
-  leaving: boolean
-  onLeave: () => void
-}
-
-// 두 참가자의 점수 카드는 같은 구조를 사용하고 본인 여부에 따라 색상만 바꿉니다.
-function ScoreCard({ name, score, mine }: { name: string; score: MoleScore; mine: boolean }) {
-  return (
-    <section
-      className={`${styles.scoreCard} ${mine ? styles.mine : styles.theirs}`}
-      aria-label={`${name} 점수`}
-    >
-      <span className={styles.playerName}>
-        <i />
-        {name}
-        {mine && ' (나)'}
-      </span>
-      <strong key={score.score} className={styles.score}>
-        {score.score.toLocaleString()}
-        <small>점</small>
-      </strong>
-      <span className={styles.combo}>
-        {score.combo >= 3 ? `${score.combo} COMBO!` : `연속 ${score.combo}회`}
-      </span>
-    </section>
-  )
-}
 
 // 점수와 두더지는 서버 상태를 그대로 표시하고, 화면용 시계와 클릭 효과만 로컬에서 관리합니다.
 export function MoleGame({
+  game,
+  finishedActions,
   room,
   session,
   connected,
@@ -51,34 +18,13 @@ export function MoleGame({
   serverOffset,
   leaving,
   onLeave,
-}: MoleGameProps) {
-  const game = room.mole!
-  const client = useQueryClient()
-  // 같은 두더지에 대한 중복 클릭만 막습니다. 다른 구멍은 응답을 기다리지 않고 누를 수 있습니다.
-  const pending = useRef(new Set<string>())
-  const [now, setNow] = useState(Date.now)
-  const [miss, setMiss] = useState<{ hole: number; at: number } | null>(null)
-  const hit = useMutation({
-    mutationFn: ({ hole, moleId }: { hole: number; moleId: number | null }) =>
-      roomApi.hit(room.code, session, hole, moleId, room.gameNumber),
-    onSuccess: updated => {
-      receiveRoom(client, session, updated)
-    },
-    retry: false,
-  })
-
-  // 화면의 남은 시간과 효과만 갱신합니다. 서버에 주기적으로 조회하는 타이머가 아닙니다.
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 80)
-    return () => clearInterval(timer)
-  }, [])
-
-  // 기기마다 시계가 달라도 서버와 같은 기준으로 카운트다운을 표시합니다.
-  const serverNow = now + serverOffset
+}: GameProps<MoleState>) {
+  const { now, serverNow } = useServerClock(serverOffset, 80)
   const { countdown, remaining, active } = moleClock(game, serverNow)
   const closed = room.status === 'closed'
   const finished = game.finished
   const canPlay = active && connected && bothConnected && !closed && !leaving
+  const { whack, miss, error } = useMoleInput(room, session, game, canPlay)
   const me = game.scores.find(score => score.playerId === session.playerId)!
   const opponent = game.scores.find(score => score.playerId !== session.playerId)!
   const nickname = (id: string) =>
@@ -104,31 +50,6 @@ export function MoleGame({
     message = '점수를 확인하고 있어요'
   }
 
-  async function whack(hole: number, clickedAt: number) {
-    if (!canPlay) {
-      return
-    }
-    const target = game.holes[hole]
-    if (target?.claimedBy) {
-      return
-    }
-    const key = `${room.gameNumber}:${hole}:${target?.id ?? 'empty'}`
-    if (pending.current.has(key)) {
-      return
-    }
-    pending.current.add(key)
-    if (!target) {
-      setMiss({ hole, at: clickedAt })
-    }
-    try {
-      await hit.mutateAsync({ hole, moleId: target?.id ?? null })
-    } catch {
-      /* 오류는 화면에 표시합니다. 점수는 임의로 바꾸지 않고 서버의 최신 상태를 유지합니다. */
-    } finally {
-      pending.current.delete(key)
-    }
-  }
-
   return (
     <main className={styles.game}>
       <div className={styles.heading}>
@@ -139,11 +60,11 @@ export function MoleGame({
         <span>{room.gameNumber}번째 대결</span>
       </div>
       <div className={styles.scores}>
-        <ScoreCard name={nickname(me.playerId)} score={me} mine />
+        <MoleScoreCard name={nickname(me.playerId)} score={me} mine />
         <span className={styles.versus} aria-hidden="true">
           VS
         </span>
-        <ScoreCard name={nickname(opponent.playerId)} score={opponent} mine={false} />
+        <MoleScoreCard name={nickname(opponent.playerId)} score={opponent} mine={false} />
       </div>
       <div className={`${styles.timer} ${remaining <= 5 && active ? styles.urgent : ''}`}>
         <div>
@@ -158,9 +79,9 @@ export function MoleGame({
       <p className={styles.message} role="status">
         {message}
       </p>
-      {hit.error && !closed && (
+      {error && !closed && (
         <p className={styles.error} role="alert">
-          {hit.error.message}
+          {error.message}
         </p>
       )}
       <div className={styles.field}>
@@ -201,14 +122,7 @@ export function MoleGame({
               최고 콤보 <strong>{me.bestCombo}회</strong>
             </span>
           </div>
-          <RematchPanel
-            room={room}
-            session={session}
-            connected={connected}
-            closed={closed}
-            leaving={leaving}
-            onLobby={onLeave}
-          />
+          {finishedActions}
         </section>
       )}
       <details className={styles.rules}>
