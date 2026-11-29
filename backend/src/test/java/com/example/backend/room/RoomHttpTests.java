@@ -45,7 +45,7 @@ class RoomHttpTests {
         String guestToken = guest.path("token").asString();
         assertEquals(16, guest.path("room").path("memory").path("cards").size());
         for (var card : guest.path("room").path("memory").path("cards"))
-            assertTrue(card.path("fruitId").isNull());
+            assertTrue(card.path("fruitId").isNull() && card.path("revealedByPlayerId").isNull());
         var preview = json.readTree(call(hostDevice, "GET", base, null, null).body());
         assertFalse(preview.has("memory"));
         assertFalse(preview.has("cards"));
@@ -67,8 +67,12 @@ class RoomHttpTests {
             assertEquals("no-store", selected.headers().firstValue("Cache-Control").orElseThrow());
             var visible = json.readTree(selected.body());
             assertTrue(visible.path("memory").path("cards").get(0).path("fruitId").isString());
+            assertEquals(
+                state.memory().currentPlayerId(),
+                visible.path("memory").path("cards").get(0).path("revealedByPlayerId").asString()
+            );
             for (int i = 1; i < 16; i++) assertTrue(
-                visible.path("memory").path("cards").get(i).path("fruitId").isNull()
+                visible.path("memory").path("cards").get(i).path("fruitId").isNull() && visible.path("memory").path("cards").get(i).path("revealedByPlayerId").isNull()
             );
             assertFalse(visible.toString().contains("deck"));
             assertFalse(visible.toString().contains("token"));

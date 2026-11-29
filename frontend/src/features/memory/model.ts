@@ -11,8 +11,12 @@ export const fruits: Record<FruitId, { emoji: string; name: string }> = {
   pineapple: { emoji: '🍍', name: '파인애플' },
 }
 
-export const cardLabel = (card: MemoryCard) =>
-  `${card.index + 1}번 카드, ${card.fruitId === null ? '뒷면' : fruits[card.fruitId].name}${card.matched ? ', 짝 찾음' : ''}`
+export const cardLabel = (card: MemoryCard, revealedByName?: string) => {
+  const face = card.fruitId === null ? '뒷면' : fruits[card.fruitId].name
+  const match = card.matched ? ', 짝 찾음' : ''
+  const owner = revealedByName ? `, ${revealedByName}님이 뒤집음` : ''
+  return `${card.index + 1}번 카드, ${face}${match}${owner}`
+}
 
 // 선택 가능 여부는 표시용입니다. 같은 조건을 서버가 다시 검증합니다.
 export const canSelectCard = (
@@ -43,6 +47,10 @@ export function isMemoryState(value: unknown, playerIds: Set<string>): value is 
         typeof card.matched === 'boolean' &&
         (card.fruitId === null ||
           (typeof card.fruitId === 'string' && Object.hasOwn(fruits, card.fruitId))) &&
+        (card.fruitId === null
+          ? card.revealedByPlayerId === null
+          : typeof card.revealedByPlayerId === 'string' &&
+            playerIds.has(card.revealedByPlayerId)) &&
         (!card.matched || card.fruitId !== null),
     ) ||
     !Array.isArray(game.scores) ||
@@ -69,6 +77,23 @@ export function isMemoryState(value: unknown, playerIds: Set<string>): value is 
 
   const matched = game.cards.filter(card => card.matched)
   const revealed = game.cards.filter(card => !card.matched && card.fruitId !== null)
+  // 한 번에 공개되는 두 장은 같은 차례에서 선택되며, 찾은 짝도 같은 사람이 소유합니다.
+  if (
+    revealed.some(card => card.revealedByPlayerId !== game.currentPlayerId) ||
+    game.scores.some(
+      score =>
+        matched.filter(card => card.revealedByPlayerId === score.playerId).length !== score.score * 2,
+    ) ||
+    game.cards.some(
+      card =>
+        card.matched &&
+        game.cards.filter(other => other.matched && other.fruitId === card.fruitId).some(
+          other => other.revealedByPlayerId !== card.revealedByPlayerId,
+        ),
+    )
+  ) {
+    return false
+  }
   const scoreTotal = game.scores.reduce((total, score) => total + score.score, 0)
   // 완료된 짝·점수·남은 짝 수가 일치해야 잘못된 상태를 복구 캐시에 저장하지 않습니다.
   if (

@@ -8,7 +8,12 @@ import { games } from '../src/features/home/catalog/games.ts'
 
 const ids = new Set(['one', 'two'])
 const game = {
-  cards: Array.from({ length: 16 }, (_, index) => ({ index, fruitId: null, matched: false })),
+  cards: Array.from({ length: 16 }, (_, index) => ({
+    index,
+    fruitId: null,
+    matched: false,
+    revealedByPlayerId: null,
+  })),
   scores: [...ids].map(playerId => ({ playerId, score: 0 })),
   startingPlayerId: 'one',
   currentPlayerId: 'one',
@@ -23,13 +28,16 @@ const revealed = {
   cards: game.cards.map((card, i) => ({
     ...card,
     fruitId: i === 0 ? 'apple' : i === 1 ? 'lemon' : null,
+    revealedByPlayerId: i < 2 ? 'one' : null,
   })),
 }
 const matched = {
   ...game,
   remainingPairs: 7,
   scores: [{ playerId: 'one', score: 1 }, game.scores[1]],
-  cards: game.cards.map((card, i) => (i < 2 ? { ...card, fruitId: 'apple', matched: true } : card)),
+  cards: game.cards.map((card, i) =>
+    i < 2 ? { ...card, fruitId: 'apple', matched: true, revealedByPlayerId: 'one' } : card,
+  ),
 }
 const room = {
   code: 'ABCDEF',
@@ -59,6 +67,7 @@ test('fruit IDs display the requested emoji and hidden cards have no fruit label
   assert.equal(cardLabel(game.cards[0]), '1번 카드, 뒷면')
   assert.equal(cardLabel(revealed.cards[0]), '1번 카드, 사과')
   assert.equal(cardLabel(matched.cards[0]), '1번 카드, 사과, 짝 찾음')
+  assert.equal(cardLabel(matched.cards[0], '민서'), '1번 카드, 사과, 짝 찾음, 민서님이 뒤집음')
 })
 
 test('only hidden cards in my active turn can be selected', () => {
@@ -82,6 +91,25 @@ test('snapshots validate card indices, IDs, scores, turns and revealing phases',
     { ...game, cards: [{ ...game.cards[0], fruitId: 'banana' }, ...game.cards.slice(1)] },
     { ...game, cards: [game.cards[1], ...game.cards.slice(1)] },
     { ...game, cards: [{ ...game.cards[0], matched: true }, ...game.cards.slice(1)] },
+    { ...game, cards: [{ ...game.cards[0], revealedByPlayerId: 'one' }, ...game.cards.slice(1)] },
+    {
+      ...revealed,
+      cards: [{ ...revealed.cards[0], revealedByPlayerId: 'outsider' }, ...revealed.cards.slice(1)],
+    },
+    {
+      ...revealed,
+      cards: [{ ...revealed.cards[0], revealedByPlayerId: 'two' }, ...revealed.cards.slice(1)],
+    },
+    {
+      ...matched,
+      cards: [{ ...matched.cards[0], revealedByPlayerId: 'two' }, ...matched.cards.slice(1)],
+    },
+    {
+      ...matched,
+      cards: matched.cards.map((card, i) =>
+        i < 2 ? { ...card, revealedByPlayerId: 'two' } : card,
+      ),
+    },
     { ...game, currentPlayerId: 'outsider' },
     { ...game, startingPlayerId: 'outsider' },
     { ...game, scores: [game.scores[0], game.scores[0]] },
@@ -109,6 +137,7 @@ test('completed scores support winner and draw, recovery uses the same protocol'
       ...card,
       fruitId: Object.keys(fruits)[i % 8],
       matched: true,
+      revealedByPlayerId: i % 8 < 3 ? 'one' : 'two',
     })),
   }
   assert.equal(isMemoryState(finished, ids), true)
@@ -118,6 +147,10 @@ test('completed scores support winner and draw, recovery uses the same protocol'
       {
         ...finished,
         scores: [...ids].map(playerId => ({ playerId, score: 4 })),
+        cards: finished.cards.map(card => ({
+          ...card,
+          revealedByPlayerId: card.index % 8 < 4 ? 'one' : 'two',
+        })),
         winnerPlayerId: null,
       },
       ids,

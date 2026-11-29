@@ -47,6 +47,7 @@ test('two devices reveal cards, recover, score, finish and alternate the rematch
     expect(room.memory!.cards.every(item => item.fruitId === null)).toBe(true)
     const activePage = () => (room.memory!.currentPlayerId === sessions[0].playerId ? host : guest)
     const choose = async (index: number) => {
+      const selectedBy = room.memory!.currentPlayerId
       const page = activePage()
       const opponent = page === host ? guest : host
       await expect(card(page, index)).toBeEnabled()
@@ -59,9 +60,19 @@ test('two devices reveal cards, recover, score, finish and alternate the rematch
       const received = await response
       expect(received.ok()).toBe(true)
       room = await received.json()
+      expect(room.memory!.cards[index].revealedByPlayerId).toBe(selectedBy)
       const fruit = room.memory!.cards[index].fruitId!
+      const playerIndex = room.memory!.scores.findIndex(score => score.playerId === selectedBy)
+      const color = playerIndex === 0 ? 'rgb(29, 78, 216)' : 'rgb(194, 65, 12)'
+      const nickname = room.players.find(player => player.playerId === selectedBy)!.nickname
       for (const device of [host, guest]) {
         await expect(card(device, index)).toContainText(fruits[fruit].emoji)
+        await expect(card(device, index)).toHaveAccessibleName(new RegExp(`${nickname}님이 뒤집음`))
+        await expect(card(device, index).locator('span').nth(2)).toHaveCSS('border-color', color)
+        await expect(device.getByRole('region', { name: `${nickname} 점수` })).toHaveCSS(
+          'border-color',
+          color,
+        )
         await expect(card(device, index)).toBeDisabled()
       }
       return fruit
@@ -89,6 +100,8 @@ test('two devices reveal cards, recover, score, finish and alternate the rematch
         await expect.poll(async () => (await state()).memory!.resolving).toBe(false)
         room = await state()
         expect(room.memory!.currentPlayerId).not.toBe(previousPlayer)
+        expect(room.memory!.cards[i].revealedByPlayerId).toBeNull()
+        expect(room.memory!.cards[i + 1].revealedByPlayerId).toBeNull()
         for (const device of [host, guest]) {
           await expect(card(device, i)).toHaveAccessibleName(`${i + 1}번 카드, 뒷면`)
           await expect(card(device, i)).not.toContainText(
@@ -137,7 +150,11 @@ test('two devices reveal cards, recover, score, finish and alternate the rematch
     room = await state()
     expect(room.memory!.startingPlayerId).not.toBe(starter)
     expect(room.memory!.scores.every(score => score.score === 0)).toBe(true)
-    expect(room.memory!.cards.every(item => item.fruitId === null && !item.matched)).toBe(true)
+    expect(
+      room.memory!.cards.every(
+        item => item.fruitId === null && !item.matched && item.revealedByPlayerId === null,
+      ),
+    ).toBe(true)
     await expect(card(activePage(), 0)).toBeEnabled()
     await card(activePage(), 0).focus()
     const keyboardResponse = activePage().waitForResponse(response =>

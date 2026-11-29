@@ -29,7 +29,7 @@ export function BoardCell({
   const label = `${coordinate}, ${cell ? `${COLOR_LABEL[cell]} 돌` : legal ? '놓을 수 있음' : '놓을 수 없음'}${lastMove ? ', 마지막 수' : ''}`
   // disabled 대신 aria-disabled를 써서 놓을 수 없는 칸도 방향키로 살펴볼 수 있게 합니다.
   // aria-disabled만으로 클릭은 차단되지 않으므로 onClick에서도 legal을 반드시 확인합니다.
-  // Disc의 key를 색상으로 두어 돌이 뒤집힐 때 등장 애니메이션이 다시 실행되게 합니다.
+  // 같은 돌 요소를 유지해야 색상 변경 시 양면 회전 효과가 이어집니다.
   return (
     <div role="gridcell" className={styles.cell}>
       <button
@@ -47,7 +47,7 @@ export function BoardCell({
         onKeyDown={event => onNavigate(event, position)}
       >
         {cell ? (
-          <Disc key={cell} color={cell} lastMove={lastMove} />
+          <Disc color={cell} lastMove={lastMove} />
         ) : legal && showHints ? (
           <span className={styles.hint} aria-hidden="true" />
         ) : null}

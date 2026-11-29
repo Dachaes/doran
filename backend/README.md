@@ -77,7 +77,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - 인증한 참가자는 `POST /api/games/card-match/rooms/{code}/cards`에 `{ "index": 0, "gameNumber": 1, "revision": 3 }`을 보냅니다. 카드 위치는 행 우선 0~15이며 과일·점수·참가자 ID·시간은 입력으로 받지 않습니다.
 - `memory/MemoryMatch`가 `apple`, `lemon`, `grape`, `strawberry`, `watermelon`, `cherry`, `peach`, `pineapple`을 두 장씩 섞습니다. 첫 선공은 무작위이고, 재대결마다 직전 판의 후공이 먼저 시작하며 덱을 새로 섞습니다.
 - 같은 과일이면 공개를 유지하고 1점을 얻으며 차례를 유지합니다. 다르면 1초 동안 공개한 뒤 서버 타이머가 두 장을 덮고 차례를 넘깁니다. 80ms 주기로 마감 시각을 확인하므로 실제 알림에는 스케줄러 지연이 더해질 수 있습니다. 모든 8쌍을 찾으면 높은 점수가 승리하고 동점은 `winnerPlayerId=null`입니다.
-- `RoomView.memory`는 `cards: [{ index, fruitId, matched }]`, `scores: [{ playerId, score }]`, `startingPlayerId`, `currentPlayerId`, `remainingPairs`, `resolving`, `finished`, `winnerPlayerId`입니다. 대기 중과 다른 게임에서는 `memory=null`입니다. 내부 덱은 직렬화하지 않으며 뒷면의 `fruitId`는 HTTP와 WebSocket 모두 `null`입니다. 불일치 카드를 다시 덮으면 ID도 다시 숨깁니다.
+- `RoomView.memory`는 `cards: [{ index, fruitId, matched, revealedByPlayerId }]`, `scores: [{ playerId, score }]`, `startingPlayerId`, `currentPlayerId`, `remainingPairs`, `resolving`, `finished`, `winnerPlayerId`입니다. 대기 중과 다른 게임에서는 `memory=null`입니다. 내부 덱은 직렬화하지 않으며 뒷면의 `fruitId`와 `revealedByPlayerId`는 HTTP와 WebSocket 모두 `null`입니다. 불일치 카드를 다시 덮으면 두 값도 다시 숨깁니다. 맞춘 카드의 `revealedByPlayerId`는 유지합니다.
 - 상대 차례는 `NOT_YOUR_TURN`, 이미 맞힌 카드·같은 카드 중복·잘못된 위치는 `INVALID_CARD`, 불일치 공개 대기는 `CARDS_REVEALED`, 지난 판은 `STALE_GAME`, 오래된 버전·중복 요청은 `STALE_ROOM`으로 거절합니다. 한 서비스 잠금 안에서 검사와 선택을 처리합니다.
 - 단절 중에는 입력을 거절하고 공개 대기의 남은 시간을 보존합니다. 재접속하면 같은 공개 상태·점수·차례에서 이어가며 기존 방 종료·복구 기한 정책을 따릅니다. 미완료 게임을 나가거나 복구 기한이 지나도 숨겨진 덱을 공개하지 않습니다.
 - `MemoryMatchTests`, `MemoryRoomTests`에서 배치·규칙·1초 경계·재접속·동시 입력·종료·재대결을 검사하고, `RoomHttpTests`, `RoomSocketTests`에서 실제 응답의 과일 ID 비노출을 검사합니다.

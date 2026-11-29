@@ -57,13 +57,14 @@ export function MemoryGame({
         <span>{room.gameNumber}번째 대결</span>
       </div>
       <div className={styles.scores}>
-        {game.scores.map(score => (
+        {game.scores.map((score, index) => (
           <section
             key={score.playerId}
             aria-label={`${nickname(score.playerId)} 점수`}
-            className={
-              !game.finished && score.playerId === game.currentPlayerId ? styles.active : ''
-            }
+            className={[
+              index === 0 ? styles.playerOne : styles.playerTwo,
+              !game.finished && score.playerId === game.currentPlayerId ? styles.active : '',
+            ].join(' ')}
           >
             <h2>
               {nickname(score.playerId)}
@@ -85,6 +86,7 @@ export function MemoryGame({
       </p>
       <MemoryBoard
         game={game}
+        players={room.players}
         playerId={session.playerId}
         enabled={enabled && !pending}
         onSelect={index => void select(index)}
@@ -104,6 +106,7 @@ export function MemoryGame({
         <summary>어떻게 하나요?</summary>
         <p>과일 8쌍이 숨어 있어요. 내 차례에 카드 두 장을 골라요.</p>
         <p>같은 과일이면 1점을 얻고 한 번 더! 다르면 1초 뒤 다시 뒤집히고 친구의 차례가 돼요.</p>
+        <p>카드와 점수판의 같은 색 테두리는 그 카드를 뒤집은 사람을 뜻해요.</p>
         <p>모든 짝을 찾으면 점수가 높은 사람이 이겨요. 점수가 같으면 무승부예요.</p>
         <p>첫 선공은 무작위예요. 재대결에서는 직전 판의 후공이 먼저 시작하고 카드를 새로 섞어요.</p>
       </details>

@@ -39,7 +39,11 @@ class MemoryMatchTests {
                 initial
                     .cards()
                     .stream()
-                    .allMatch(card -> card.fruitId() == null && !card.matched())
+                    .allMatch(card ->
+                        card.fruitId() == null &&
+                        !card.matched() &&
+                        card.revealedByPlayerId() == null
+                    )
             );
             starters.add(initial.startingPlayerId());
             var deck = revealDeck(match);
@@ -71,7 +75,9 @@ class MemoryMatchTests {
         var initial = match.snapshot();
         match.select("two", 0, now);
         assertEquals("apple", match.snapshot().cards().getFirst().fruitId());
+        assertEquals("two", match.snapshot().cards().getFirst().revealedByPlayerId());
         assertNull(initial.cards().getFirst().fruitId());
+        assertNull(initial.cards().getFirst().revealedByPlayerId());
         match.select("two", 8, now);
         var state = match.snapshot();
         assertEquals(1, state.scores().getLast().score());
@@ -79,6 +85,8 @@ class MemoryMatchTests {
         assertEquals("two", state.currentPlayerId());
         assertTrue(state.cards().get(0).matched());
         assertTrue(state.cards().get(8).matched());
+        assertEquals("two", state.cards().get(0).revealedByPlayerId());
+        assertEquals("two", state.cards().get(8).revealedByPlayerId());
         assertFalse(state.resolving());
         assertThrows(UnsupportedOperationException.class, () -> state.cards().clear());
         assertThrows(UnsupportedOperationException.class, () -> state.scores().clear());
@@ -90,6 +98,8 @@ class MemoryMatchTests {
         match.select("two", 0, now);
         match.select("two", 1, now);
         assertTrue(match.resolving());
+        assertEquals("two", match.snapshot().cards().get(0).revealedByPlayerId());
+        assertEquals("two", match.snapshot().cards().get(1).revealedByPlayerId());
         assertEquals(
             2,
             match
@@ -108,7 +118,7 @@ class MemoryMatchTests {
                 .snapshot()
                 .cards()
                 .stream()
-                .allMatch(card -> card.fruitId() == null)
+                .allMatch(card -> card.fruitId() == null && card.revealedByPlayerId() == null)
         );
         assertEquals("one", match.currentPlayerId());
         assertFalse(match.tick(now.plusSeconds(2), true));
@@ -175,7 +185,7 @@ class MemoryMatchTests {
                 .snapshot()
                 .cards()
                 .stream()
-                .allMatch(card -> card.fruitId() == null)
+                .allMatch(card -> card.fruitId() == null && card.revealedByPlayerId() == null)
         );
         assertNotEquals(
             match.snapshot().cards().stream().map(MemoryState.Card::fruitId).toList(),

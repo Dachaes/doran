@@ -1,28 +1,51 @@
 // 칸 너비에 비례하는 원형 돌입니다. 외부 그림자와 안쪽 빛으로 두께를 표현합니다.
 // rgb(from ...)은 기존 색상 토큰을 유지하면서 투명도만 바꾸는 상대 색상 문법입니다.
 .disc {
-  display: inline-grid;
-  place-items: center;
+  position: relative;
+  display: inline-block;
   width: 76%;
   aspect-ratio: 1;
   border-radius: 50%;
-  box-shadow:
-    0 1px 2px rgb(from var(--color-shadow) r g b / 24%),
-    inset 0 1px 1px rgb(from var(--color-white) r g b / 18%);
+  perspective: 500px;
   pointer-events: none;
   animation: appear 180ms ease-out;
 }
-// 원형 그라데이션의 밝은 지점을 왼쪽 위에 배치해 흑돌과 백돌의 광원 방향을 맞춥니다.
+// 돌의 앞뒤 면을 겹친 채 유지합니다. 색상이 바뀌면 몸체만 반 바퀴 돌아 반대 면을 보여줍니다.
+.body {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 420ms ease-in-out;
+}
 .black {
+  transform: rotateY(0deg);
+}
+.white {
+  transform: rotateY(180deg);
+}
+.face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  box-shadow:
+    0 1px 2px rgb(from var(--color-shadow) r g b / 24%),
+    inset 0 1px 1px rgb(from var(--color-white) r g b / 18%);
+}
+// 원형 그라데이션의 밝은 지점을 왼쪽 위에 배치해 흑돌과 백돌의 광원 방향을 맞춥니다.
+.blackFace {
   background: radial-gradient(
     circle at 35% 25%,
     var(--color-black-highlight),
     var(--color-black) 78%
   );
 }
-.white {
+.whiteFace {
   background: radial-gradient(circle at 35% 25%, var(--color-white) 35%, var(--color-white-shadow));
   border: 1px solid rgb(from var(--color-black) r g b / 28%);
+  transform: rotateY(180deg);
 }
 // 점수판과 참가자 영역에서는 보드 비율 대신 고정 크기를 사용합니다.
 .small {
@@ -36,7 +59,7 @@
   border-radius: 50%;
   background: var(--color-primary);
 }
-// 돌이 놓이거나 색상이 바뀔 때 잠깐 커지며 나타나도록 합니다.
+// 새로 놓인 돌만 잠깐 커지며 나타나도록 합니다.
 @keyframes appear {
   from {
     transform: scale(0.85);
@@ -51,5 +74,8 @@
 @media (prefers-reduced-motion: reduce) {
   .disc {
     animation: none;
+  }
+  .body {
+    transition: none;
   }
 }

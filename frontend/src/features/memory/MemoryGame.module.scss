@@ -31,7 +31,7 @@
   section {
     min-height: 116px;
     padding: 12px 8px;
-    border: 2px solid var(--color-border);
+    border: 2px solid var(--memory-player-color);
     border-radius: 14px;
     text-align: center;
     background: var(--color-surface);
@@ -56,8 +56,15 @@
     color: var(--color-primary-hover);
   }
   .active {
-    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px var(--memory-player-color);
   }
+}
+// 점수판과 공개된 카드가 같은 참여자 색을 공유합니다.
+.playerOne {
+  --memory-player-color: #1d4ed8;
+}
+.playerTwo {
+  --memory-player-color: #c2410c;
 }
 .remaining {
   margin-top: 16px;
@@ -132,8 +139,10 @@
 .revealed .flip {
   transform: rotateY(180deg);
 }
+.revealed .front {
+  border-color: var(--memory-player-color);
+}
 .matched .front {
-  border-color: var(--color-primary);
   background: var(--color-board-light);
 }
 .result {

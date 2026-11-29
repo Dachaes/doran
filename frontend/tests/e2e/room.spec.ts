@@ -73,8 +73,16 @@ test('two devices create, copy an invite, join, play only their turns, reload an
     await expect(third.getByRole('alert')).toContainText('이미 두 사람이')
     await expect(third.getByRole('button', { name: '방 입장하기' })).toHaveCount(0)
 
+    // 기존 백돌 D4가 흑돌로 바뀔 때 같은 요소에서 회전 전환이 시작되는지 확인합니다.
+    const flippedDisc = guest.locator('[data-cell="3-3"] [aria-hidden="true"] > span')
+    await flippedDisc.evaluate(element => {
+      element.addEventListener('transitionrun', event => {
+        if (event.propertyName === 'transform') element.setAttribute('data-flip-started', 'true')
+      })
+    })
     // 흑 착수 → 상대 화면 반영 → 백 착수까지 확인합니다. 단순 API 응답뿐 아니라 실제 화면 동기화를 검증합니다.
     await host.getByRole('button', { name: 'D3, 놓을 수 있음', exact: true }).click()
+    await expect(flippedDisc).toHaveAttribute('data-flip-started', 'true')
     await expect(guest.getByText('내 차례', { exact: true })).toBeVisible()
     await expect(guest.getByRole('button', { name: 'D4, 흑 돌', exact: true })).toBeVisible()
     await guest.getByRole('button', { name: 'C3, 놓을 수 있음', exact: true }).click()

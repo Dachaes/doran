@@ -25,6 +25,7 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
     private final List<String> playerIds;
     private final List<String> deck = new ArrayList<>();
     private final boolean[] matched = new boolean[16];
+    private final String[] revealedByPlayerIds = new String[16];
     private final int[] scores = new int[2];
     private final int startingPlayer;
     private int currentPlayer;
@@ -76,6 +77,8 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
         if (index < 0 || index >= deck.size() || matched[index] || index == first) {
             throw new IllegalArgumentException("아직 공개되지 않은 카드를 골라 주세요.");
         }
+        // 공개 중인 카드와 찾은 짝 모두 누가 뒤집었는지 스냅샷에 남깁니다.
+        revealedByPlayerIds[index] = playerId;
         if (first < 0) {
             first = index;
             return;
@@ -105,6 +108,9 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
             pausedAt = null;
         }
         if (hideAt == null || now.isBefore(hideAt)) return false;
+        // 틀린 두 장은 다시 뒷면이 되므로 선택자도 함께 지웁니다.
+        revealedByPlayerIds[first] = null;
+        revealedByPlayerIds[second] = null;
         first = second = -1;
         hideAt = null;
         currentPlayer = 1 - currentPlayer;
@@ -122,7 +128,7 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
         for (int i = 0; i < deck.size(); i++) {
             // 응답을 만드는 이 지점에서 숨겨 클라이언트나 전송 방식에 관계없이 비노출을 보장합니다.
             String fruit = matched[i] || i == first || i == second ? deck.get(i) : null;
-            cards.add(new Card(i, fruit, matched[i]));
+            cards.add(new Card(i, fruit, matched[i], revealedByPlayerIds[i]));
         }
         String winner =
             finished() && scores[0] != scores[1]

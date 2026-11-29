@@ -13,7 +13,7 @@ public record MemoryState(
     boolean finished,
     String winnerPlayerId
 ) {
-    public record Card(int index, String fruitId, boolean matched) {}
+    public record Card(int index, String fruitId, boolean matched, String revealedByPlayerId) {}
 
     public record Score(String playerId, int score) {}
 }

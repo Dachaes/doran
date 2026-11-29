@@ -13,11 +13,16 @@ export function Disc({
   lastMove?: boolean
 }) {
   return (
-    <span
-      aria-hidden="true"
-      className={`${styles.disc} ${styles[color]} ${small ? styles.small : ''}`}
-    >
-      {lastMove && <span className={styles.lastMove} />}
+    <span aria-hidden="true" className={`${styles.disc} ${small ? styles.small : ''}`}>
+      {/* 양면을 항상 유지하면 새 돌은 나타나고, 기존 돌은 서버가 보낸 색상에 맞춰 회전합니다. */}
+      <span className={`${styles.body} ${styles[color]}`}>
+        <span className={`${styles.face} ${styles.blackFace}`}>
+          {lastMove && <span className={styles.lastMove} />}
+        </span>
+        <span className={`${styles.face} ${styles.whiteFace}`}>
+          {lastMove && <span className={styles.lastMove} />}
+        </span>
+      </span>
     </span>
   )
 }
