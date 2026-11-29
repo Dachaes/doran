@@ -7,6 +7,21 @@ test('home shows games in development order', async ({ page }) => {
   await expect(names).toHaveText(['오셀로', '두더지 잡기', '타이밍 벨', '퐁', '카드 짝 맞추기'])
 })
 
+test('home shows three game columns on desktop and two on mobile', async ({ page }) => {
+  const games = page.getByRole('region', { name: '게임 목록' })
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  expect(
+    await games.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ')),
+  ).toHaveLength(3)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(
+    await games.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ')),
+  ).toHaveLength(2)
+})
+
 test('one tab keeps separate game lobbies, invites, tokens and recovery', async ({ page }) => {
   await page.goto('/games/othello')
   await page.getByLabel('닉네임', { exact: true }).fill('민서')

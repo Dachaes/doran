@@ -93,6 +93,18 @@
   gap: 16px;
   margin-top: 30px;
 }
+
+// 카드 세 장이 들어갈 만큼 넓은 화면에서는 홈 영역도 함께 넓혀 3열로 보여줍니다.
+@media (min-width: 700px) {
+  .home {
+    width: min(100% - 40px, 680px);
+  }
+
+  .games {
+    grid-template-columns: repeat(3, minmax(0, 200px));
+  }
+}
+
 .game {
   width: 100%;
   aspect-ratio: 1;
