@@ -52,8 +52,12 @@ test('two devices create, copy an invite, join, play only their turns, reload an
     await expect(host.getByLabel('초대 링크', { exact: true })).toHaveValue(invite)
     await host.screenshot({ path: 'test-results/waiting-desktop.png', fullPage: true })
 
-    // 상대는 같은 닉네임으로 입장할 수 없고, 이름을 바꾸면 백으로 참여할 수 있어야 합니다.
-    await guest.goto(invite)
+    // 상대는 게임을 고르지 않고 로비에서 번호만 입력해 같은 초대 화면으로 이동합니다.
+    await guest.goto('/')
+    await guest.getByLabel('초대번호로 방 입장').fill(invite.split('/').at(-1)!.toLowerCase())
+    await guest.getByRole('button', { name: '입장하기', exact: true }).click()
+    await expect(guest).toHaveURL(invite)
+    // 같은 닉네임으로 입장할 수 없고, 이름을 바꾸면 백으로 참여할 수 있어야 합니다.
     await guest.getByLabel('닉네임', { exact: true }).fill('민서')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
     await expect(guest.getByRole('alert')).toContainText('사용 중인 닉네임')
@@ -197,6 +201,12 @@ test('invalid links and nickname validation stay recoverable on a small phone', 
   await page.goto('/room/bad-link')
   await expect(page.getByRole('heading', { name: '올바른 초대 링크가 아니에요' })).toBeVisible()
   await page.getByRole('button', { name: '새 방 만들기' }).click()
+  await page.getByRole('button', { name: '입장하기', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('초대번호 6자리')
+  await expect(page).toHaveURL('/')
+  await page.getByLabel('초대번호로 방 입장').fill('ABC01!')
+  await page.getByRole('button', { name: '입장하기', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('초대번호 6자리')
   await page.getByRole('button', { name: /오셀로/ }).click()
   await page.getByRole('button', { name: '방 만들기', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('닉네임을 입력')
