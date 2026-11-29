@@ -75,6 +75,16 @@ test('one tab keeps separate game lobbies, invites, tokens and recovery', async 
     await expect(page).toHaveURL(url)
     await expect(page.getByRole('heading', { name: '친구를 기다리는 중' })).toBeVisible()
   }
+  await page.goto('/')
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const input = (await page.getByLabel('초대번호로 방 입장').boundingBox())!
+    const recovery = (
+      await page.getByRole('region', { name: '이전 방 복귀', exact: true }).first().boundingBox()
+    )!
+    expect(Math.abs(recovery.width - input.width)).toBeLessThan(1)
+    expect(Math.abs(recovery.x - input.x)).toBeLessThan(1)
+  }
   // An old unscoped invite is resolved by the server, without assuming Othello.
   await page.goto(`/room/${moleCode}`)
   await expect(page).toHaveURL(moleUrl)

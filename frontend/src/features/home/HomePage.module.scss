@@ -1,5 +1,6 @@
 // 방 만들기 화면처럼 밝은 배경 위에 가운데 정렬한 콘텐츠를 배치합니다.
 .home {
+  --invite-action-width: 96px;
   width: min(100% - 40px, 560px);
   margin: 0 auto;
   padding: 20px 0 60px;
@@ -59,6 +60,7 @@
   }
 
   button {
+    flex: 0 0 var(--invite-action-width);
     min-height: 48px;
     padding: 0 18px;
     border: 0;
@@ -80,9 +82,10 @@
   line-height: 1.6;
 }
 
-// 같은 탭의 참가 정보로 방 복귀 안내를 표시합니다.
+// 복귀 카드가 초대번호 입력칸과 같은 너비 및 왼쪽 시작점을 갖도록 버튼 영역을 비웁니다.
 .recovery {
-  width: min(100%, 360px);
+  width: min(100%, 416px);
+  padding-right: calc(var(--invite-action-width) + 8px);
   margin: 26px auto 0;
 }
 
@@ -102,6 +105,10 @@
   }
 
   .invite {
+    width: min(100%, 632px);
+  }
+
+  .recovery {
     width: min(100%, 632px);
   }
 
