@@ -39,7 +39,7 @@ export function InviteLink({ code, gameType }: { code: string; gameType: GameTyp
             transform="translate(1 1)"
           />
         </svg>
-        초대 링크 복사
+        초대 링크 복사 ({code})
       </button>
       <p className={styles.feedback} role="status">
         {feedback || '친구에게 링크를 보내 함께 시작하세요.'}

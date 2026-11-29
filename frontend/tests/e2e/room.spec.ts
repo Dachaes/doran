@@ -43,6 +43,8 @@ test('two devices create, copy an invite, join, play only their turns, reload an
     await expect(host.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     const invite = host.url()
     expect(invite).toMatch(/\/room\/[A-HJ-NP-Z2-9]{6}$/)
+    const code = invite.split('/').at(-1)!
+    await expect(host.getByRole('button', { name: `초대 링크 복사 (${code})` })).toBeVisible()
     await expect(host.getByRole('grid')).toHaveCount(0)
     // 일반 HTTP 환경에서 Clipboard API가 없을 때를 재현해 수동 복사가 가능한지 확인합니다.
     await host.evaluate(() =>

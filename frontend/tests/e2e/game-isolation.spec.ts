@@ -60,7 +60,7 @@ test('one tab keeps separate game lobbies, invites, tokens and recovery', async 
   await page.evaluate(() =>
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true }),
   )
-  await page.getByRole('button', { name: '초대 링크 복사', exact: true }).click()
+  await page.getByRole('button', { name: `초대 링크 복사 (${moleCode})`, exact: true }).click()
   await expect(page.getByLabel('초대 링크', { exact: true })).toHaveValue(moleUrl)
 
   for (const [gameType, url, code, otherCode] of [
