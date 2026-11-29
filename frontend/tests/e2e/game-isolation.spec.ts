@@ -7,19 +7,33 @@ test('home shows games in development order', async ({ page }) => {
   await expect(names).toHaveText(['오셀로', '두더지 잡기', '타이밍 벨', '퐁', '카드 짝 맞추기'])
 })
 
-test('home shows three game columns on desktop and two on mobile', async ({ page }) => {
+test('home aligns the invite fields with three game columns on desktop and two on mobile', async ({
+  page,
+}) => {
   const games = page.getByRole('region', { name: '게임 목록' })
+  const inviteFields = page.getByLabel('초대번호로 방 입장').locator('..')
 
-  await page.setViewportSize({ width: 1280, height: 900 })
   await page.goto('/')
-  expect(
-    await games.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ')),
-  ).toHaveLength(3)
+  for (const { width, height, columns } of [
+    { width: 1280, height: 900, columns: 3 },
+    { width: 390, height: 844, columns: 2 },
+  ]) {
+    await page.setViewportSize({ width, height })
+    expect(
+      await games.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ')),
+    ).toHaveLength(columns)
 
-  await page.setViewportSize({ width: 390, height: 844 })
-  expect(
-    await games.evaluate(element => getComputedStyle(element).gridTemplateColumns.split(' ')),
-  ).toHaveLength(2)
+    // The input and button together follow the visible card edges at each viewport width.
+    const firstCard = (await games.getByRole('button').first().boundingBox())!
+    const lastCardInRow = (await games.getByRole('button').nth(columns - 1).boundingBox())!
+    const fields = (await inviteFields.boundingBox())!
+    expect(Math.abs(fields.x - firstCard.x)).toBeLessThan(1)
+    expect(Math.abs(fields.x + fields.width - lastCardInRow.x - lastCardInRow.width)).toBeLessThan(
+      1,
+    )
+  }
+
+  await expect(page.getByText('초대번호로 방 입장')).toHaveCSS('padding-left', '4px')
 })
 
 test('one tab keeps separate game lobbies, invites, tokens and recovery', async ({ page }) => {
