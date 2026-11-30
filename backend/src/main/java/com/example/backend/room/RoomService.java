@@ -374,10 +374,57 @@ public class RoomService {
         return view(room);
     }
 
-    // 입력은 목표만 바꿉니다. 요청을 많이 보내도 물리 시간이 추가로 흐르지 않습니다.
+    // HTTP 패들 입력입니다. 목표만 바꾸므로 요청을 많이 보내도 물리 시간이 추가로 흐르지 않습니다.
+    // 브라우저는 소켓 입력(steerPaddle)을 쓰고, 이 경로는 응답으로 최신 상태가 필요한 호출에 남겨 둡니다.
     public synchronized RoomView paddle(String code, String token, PaddleRequest request) {
         Room room = find(code);
         Member member = authenticate(room, token);
+        requirePaddleRequest(room, request);
+        if (request.gameNumber() != room.gameNumber) {
+            throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
+        }
+        if (!"playing".equals(room.status) || room.match == null) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "NOT_PLAYING",
+                "진행 중인 퐁에서만 움직일 수 있습니다."
+            );
+        }
+        requireConnected(room);
+        // 새 목표가 지난 프레임에 소급 적용되지 않도록 먼저 현재 시각까지 진행합니다.
+        PongMatch match = (PongMatch) room.match;
+        boolean changed = advanceGame(room, clock.instant());
+        if (!match.finished()) {
+            match.target(member.player.playerId(), request.targetX());
+        }
+        if (changed) {
+            publishChange(room);
+        }
+        return view(room);
+    }
+
+    // 소켓 패들 입력입니다. 목표 x만 바꾸고 응답·방송은 하지 않습니다.
+    // 실제 이동과 상태 전송은 20ms tick이 맡으므로 입력이 잦아도 방송 횟수는 늘지 않습니다.
+    // 지난 판, 경기 외 시간, 연결 대기 중에 늦게 도착한 입력은 오류 없이 버립니다.
+    // 이런 입력은 정상 플레이 중에도 생기므로 소켓을 끊으면 불필요한 재연결만 늘어납니다.
+    public synchronized void steerPaddle(String code, String token, PaddleRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        requirePaddleRequest(room, request);
+        if (
+            request.gameNumber() != room.gameNumber ||
+            !"playing".equals(room.status) ||
+            !(room.match instanceof PongMatch match) ||
+            match.finished() ||
+            !room.presence.allConnected()
+        ) {
+            return;
+        }
+        match.target(member.player.playerId(), request.targetX());
+    }
+
+    // 두 입력 경로가 같은 형식 검사를 사용합니다. 잘못된 값은 클라이언트 버그이므로 오류로 알립니다.
+    private void requirePaddleRequest(Room room, PaddleRequest request) {
         if (!"pong".equals(room.gameType)) {
             throw error(
                 HttpStatus.CONFLICT,
@@ -400,27 +447,6 @@ public class RoomService {
                 "패들 위치와 게임 번호를 확인해 주세요."
             );
         }
-        if (request.gameNumber() != room.gameNumber) {
-            throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
-        }
-        if (!"playing".equals(room.status) || room.match == null) {
-            throw error(
-                HttpStatus.CONFLICT,
-                "NOT_PLAYING",
-                "진행 중인 퐁에서만 움직일 수 있습니다."
-            );
-        }
-        requireConnected(room);
-        // 새 목표가 지난 프레임에 소급 적용되지 않도록 먼저 현재 시각까지 진행합니다.
-        PongMatch match = (PongMatch) room.match;
-        boolean changed = advanceGame(room, clock.instant());
-        if (!match.finished()) {
-            match.target(member.player.playerId(), request.targetX());
-        }
-        if (changed) {
-            publishChange(room);
-        }
-        return view(room);
     }
 
     // 인증·판 번호·버전을 먼저 확인해 중복 클릭이나 지연 요청이 다음 선택으로 처리되지 않게 합니다.

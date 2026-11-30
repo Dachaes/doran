@@ -13,6 +13,47 @@ export function keepNewestRoom(previous: Room | undefined, incoming: Room): Room
     : incoming
 }
 
+// 퐁은 위치만 바뀐 상태가 초당 약 50번 옵니다. 매번 sessionStorage에 동기로 쓰면 메인 스레드가 막혀
+// 화면이 끊길 수 있으므로, 위치 외의 정보가 바뀌었거나 마지막 저장 후 1초가 지났을 때만 저장합니다.
+// 다른 게임은 모든 상태 변경이 의미 있으므로 지금처럼 매번 저장합니다.
+const SNAPSHOT_INTERVAL_MS = 1000
+const savedSnapshots = new Map<string, { at: number; milestone: string }>()
+
+// 공·패들 위치와 서버 시각을 뺀, 복구 화면에 의미 있는 정보만 모은 비교용 문자열입니다.
+function pongMilestone(room: Room) {
+  const pong = room.pong
+  return JSON.stringify([
+    room.status,
+    room.gameNumber,
+    room.closeReason,
+    room.players,
+    room.presence,
+    room.rematchReadyPlayerIds,
+    pong?.paused,
+    pong?.finished,
+    pong?.servingPlayerId,
+    pong?.paddles.map(paddle => paddle.score),
+  ])
+}
+
+// 마지막으로 저장한 시각과 비교용 문자열을 기록합니다.
+export function snapshotRecord(room: Room, now: number) {
+  return { at: now, milestone: pongMilestone(room) }
+}
+
+export function shouldSaveSnapshot(
+  room: Room,
+  now: number,
+  previous: { at: number; milestone: string } | undefined,
+) {
+  return (
+    room.gameType !== 'pong' ||
+    !previous ||
+    now - previous.at >= SNAPSHOT_INTERVAL_MS ||
+    previous.milestone !== pongMilestone(room)
+  )
+}
+
 export const roomQueryKey = (code: string, playerId: string, gameType: GameType) =>
   ['room', gameType, code, playerId] as const
 
@@ -27,7 +68,14 @@ export function receiveRoom(client: QueryClient, session: RoomSession, room: Roo
     previous => keepNewestRoom(previous, room),
   )
   if (accepted?.revision === room.revision) {
-    saveRoomSnapshot(room, session)
+    const key = `${room.gameType}:${room.code}:${session.playerId}`
+    const now = Date.now()
+    if (shouldSaveSnapshot(room, now, savedSnapshots.get(key))) {
+      saveRoomSnapshot(room, session)
+      if (room.gameType === 'pong') {
+        savedSnapshots.set(key, snapshotRecord(room, now))
+      }
+    }
   }
   return accepted ?? room
 }

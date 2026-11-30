@@ -21,8 +21,9 @@ test('desktop mouse and mobile drag play server pong, recover, finish and rematc
   guest.on('pageerror', error => errors.push(error.message))
   try {
     await host.goto('/')
+    // 퐁 뒤에 카드 짝 맞추기가 추가되어 개발 순서상 뒤에서 두 번째입니다.
     await expect(
-      host.getByRole('region', { name: '게임 목록' }).getByRole('button').last(),
+      host.getByRole('region', { name: '게임 목록' }).getByRole('button').nth(-2),
     ).toContainText('퐁')
     await host.getByRole('button', { name: /퐁/ }).click()
     await expect(host.getByText('퐁 로비', { exact: true })).toBeVisible()
@@ -79,14 +80,11 @@ test('desktop mouse and mobile drag play server pong, recover, finish and rematc
             : [{ x: mobile.x + mobile.width * x, y: mobile.y + mobile.height * y }],
       })
     }
-    let paddleRequests = 0
-    guest.on('request', request => {
-      if (request.url().endsWith('/paddle')) paddleRequests++
-    })
+    // 패들 입력은 HTTP가 아니라 이미 연결된 소켓으로 보냅니다.
     await touchAt('touchStart', 0.2, 0.2)
     await touchAt('touchMove', 0.8, 0.2)
     await touchAt('touchEnd')
-    expect(paddleRequests).toBe(0)
+    expect(connection.sentOfType('paddle')).toBe(0)
     // 내 쪽을 누른 채 좌우로 이동합니다. 실제 터치 이벤트로 pointer capture와 스크롤 방지를 검증합니다.
     await touchAt('touchStart', 0.5, 0.8)
     await touchAt('touchMove', 0.8, 0.8)
@@ -95,7 +93,8 @@ test('desktop mouse and mobile drag play server pong, recover, finish and rematc
     await expect
       .poll(async () => Number(await guest.getByTestId('my-paddle').getAttribute('x')))
       .toBeCloseTo(560, -1)
-    const releasedRequests = paddleRequests
+    const releasedRequests = connection.sentOfType('paddle')
+    expect(releasedRequests).toBeGreaterThan(0)
     await guestCourt.dispatchEvent('pointermove', {
       pointerId: 99,
       pointerType: 'touch',
@@ -103,7 +102,7 @@ test('desktop mouse and mobile drag play server pong, recover, finish and rematc
       clientY: mobile.y + mobile.height * 0.8,
     })
     await expect.poll(async () => (await state()).pong!.paddles[1].x).toBeCloseTo(640, -1)
-    expect(paddleRequests).toBe(releasedRequests)
+    expect(connection.sentOfType('paddle')).toBe(releasedRequests)
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
     )

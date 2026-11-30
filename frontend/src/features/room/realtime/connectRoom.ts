@@ -1,7 +1,12 @@
 import { isTerminalError, RoomApiError } from '../api/request'
 import { backendOrigin } from '../../../config/backend'
 import type { Room, RoomSession } from '../types'
-import { decodeRoomMessage, roomSocketUrl, type ConnectionStatus } from './protocol'
+import {
+  decodeRoomMessage,
+  roomSocketUrl,
+  type ConnectionStatus,
+  type RoomClientMessage,
+} from './protocol'
 
 interface RoomConnectionOptions {
   code: string
@@ -237,8 +242,19 @@ export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomCo
   // StrictMode에서 같은 작업 안에 정리된 effect가 불필요한 소켓을 만들지 않도록 한 번 미룹니다.
   queueMicrotask(open)
 
+  // 인증과 최초 상태 수신이 끝난 연결로만 게임 입력을 보냅니다. 보내지 못하면 false를 돌려줍니다.
+  // 끊긴 동안의 입력은 쌓아 두지 않습니다. 복귀 후 서버의 최신 상태에서 다시 조작합니다.
+  function send(message: RoomClientMessage) {
+    if (status !== 'connected' || !socket || socket.readyState !== WebSocket.OPEN) {
+      return false
+    }
+    socket.send(JSON.stringify(message))
+    return true
+  }
+
   return {
     retry,
+    send,
     dispose() {
       disposed = true
       stopSocket()

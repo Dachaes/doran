@@ -48,24 +48,20 @@ class PongMatchTests {
     }
 
     @Test
-    void targetsCannotTeleportPaddlesOrIncreaseTheirSpeedWithRepeatedRequests() {
+    void paddlesFollowTargetsWithoutSpeedLimitOnTheNextElapsedTick() {
         game.tick(now, true);
+        // 시간이 흐르지 않은 tick에서는 목표만 바뀌고 패들은 그대로입니다.
         for (int i = 0; i < 1000; i++) {
             game.target("host", WIDTH);
             game.tick(now, true);
         }
         assertEquals(WIDTH / 2, game.snapshot().paddles().getFirst().x());
-        assertEquals(WIDTH / 2 + PADDLE_SPEED * 0.01, step().paddles().getFirst().x(), 1e-6);
-        PongState edge = until(view -> view.paddles().getFirst().x() == WIDTH - PADDLE_WIDTH / 2);
+        // 시간이 흐르면 거리와 상관없이 경기장 안으로 제한된 목표에 바로 도착합니다.
+        PongState edge = step();
+        assertEquals(WIDTH - PADDLE_WIDTH / 2, edge.paddles().getFirst().x());
         assertEquals(WIDTH / 2, edge.paddles().getLast().x());
         game.target("host", -100);
-        assertEquals(
-            PADDLE_WIDTH / 2,
-            until(view -> view.paddles().getFirst().x() == PADDLE_WIDTH / 2)
-                .paddles()
-                .getFirst()
-                .x()
-        );
+        assertEquals(PADDLE_WIDTH / 2, step().paddles().getFirst().x());
         assertThrows(IllegalArgumentException.class, () -> game.target("guest", Double.NaN));
     }
 

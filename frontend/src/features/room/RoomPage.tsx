@@ -87,6 +87,7 @@ function ConnectedRoom({
         connected={connection.status === 'connected' && !terminal}
         bothConnected={bothConnected}
         serverOffset={connection.serverOffset}
+        send={connection.send}
         leaving={lobby.pending}
         onLeave={onLeave}
       />

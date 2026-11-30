@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Room, RoomSession } from '../types'
+import type { RoomClientMessage } from '../realtime/protocol'
 
 // 방 화면이 모든 게임에 전달하는 공통 연결·참가·퇴장 정보입니다.
 export interface GameContext {
@@ -8,6 +9,8 @@ export interface GameContext {
   connected: boolean
   bothConnected: boolean
   serverOffset: number
+  // 실시간 연결로 게임 입력을 보냅니다. 연결이 준비되지 않았으면 false입니다.
+  send: (message: RoomClientMessage) => boolean
   leaving: boolean
   onLeave: () => void
 }

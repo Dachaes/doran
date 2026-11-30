@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { isPongState, pointerTarget, pongView } from '../src/features/pong/model.ts'
+import {
+  clampPaddle,
+  isPongState,
+  nextServerOffset,
+  pointerTarget,
+  pongStateAt,
+  pongView,
+  pushPongFrame,
+} from '../src/features/pong/model.ts'
 import { isRoomSnapshot } from '../src/features/room/model/roomSnapshot.ts'
 import { decodeRoomMessage } from '../src/features/room/realtime/protocol.ts'
-import { keepNewestRoom } from '../src/features/room/model/roomCache.ts'
+import {
+  keepNewestRoom,
+  shouldSaveSnapshot,
+  snapshotRecord,
+} from '../src/features/room/model/roomCache.ts'
 import { gameName, isGameType, roomPath } from '../src/features/room/model/gameType.ts'
 import { games } from '../src/features/home/catalog/games.ts'
 
@@ -65,6 +77,83 @@ test('pointer coordinates scale to the actual court and clamp at the horizontal 
   assert.equal(pointerTarget(300, 50, 400, 800), 500)
   assert.equal(pointerTarget(-100, 50, 400, 800), 0)
   assert.equal(pointerTarget(2000, 50, 400, 800), 800)
+})
+
+// 공과 두 패들 x만 바꾼 서버 상태를 만듭니다.
+const at = (hostX, guestX, ball, scores = [2, 1]) => ({
+  ...game,
+  serveRemainingMillis: 0,
+  paddles: [
+    { ...game.paddles[0], x: hostX, score: scores[0] },
+    { ...game.paddles[1], x: guestX, score: scores[1] },
+  ],
+  ball,
+})
+
+test('rendering interpolates ball and paddles between server frames without predicting past the last one', () => {
+  const frames = [
+    { serverTime: 1000, game: at(200, 600, { x: 400, y: 500 }) },
+    { serverTime: 1020, game: at(300, 500, { x: 420, y: 480 }) },
+  ]
+  const middle = pongStateAt(frames, 1005)
+  assert.equal(middle.paddles[0].x, 225)
+  assert.equal(middle.paddles[1].x, 575)
+  assert.deepEqual(middle.ball, { x: 405, y: 495 })
+  assert.equal(middle.paddles[0].score, 2)
+  assert.equal(pongStateAt(frames, 900), frames[0].game)
+  assert.equal(pongStateAt(frames, 1020), frames[1].game)
+  assert.equal(pongStateAt(frames, 5000), frames[1].game)
+  // 득점 순간에는 공을 서브 위치로 잇지 않고 다음 상태 시각에 바로 바꿉니다.
+  const scored = [frames[1], { serverTime: 1040, game: at(300, 500, { x: 300, y: 920 }, [3, 1]) }]
+  assert.deepEqual(pongStateAt(scored, 1030).ball, { x: 420, y: 480 })
+  assert.equal(pongStateAt(scored, 1040), scored[1].game)
+})
+
+test('frame buffer keeps recent ordered frames and restarts after gaps, clock jumps or invalid times', () => {
+  const frame = (serverTime, x = 400) => ({ serverTime, game: at(x, 400, { x: 400, y: 500 }) })
+  let frames = []
+  for (let time = 0; time <= 400; time += 20) {
+    frames = pushPongFrame(frames, frame(time))
+  }
+  assert.equal(frames.length, 12)
+  assert.equal(frames.at(-1).serverTime, 400)
+  // 같은 밀리초의 상태는 최신 상태로 바꿉니다.
+  frames = pushPongFrame(frames, frame(400, 500))
+  assert.equal(frames.length, 12)
+  assert.equal(frames.at(-1).game.paddles[0].x, 500)
+  assert.equal(pushPongFrame(frames, frame(1000)).length, 1)
+  assert.equal(pushPongFrame(frames, frame(100)).length, 1)
+  assert.equal(pushPongFrame(frames, frame(NaN)).length, 1)
+})
+
+test('server clock offset follows the fastest delivery and slowly adapts to clock changes', () => {
+  assert.equal(nextServerOffset(null, -40), -40)
+  // 늦게 도착한 상태(-90)는 기준을 크게 낮추지 않고, 더 빠른 상태(-30)는 바로 반영합니다.
+  assert.equal(nextServerOffset(-40, -90), -40.5)
+  assert.equal(nextServerOffset(-40, -30), -30)
+  assert.equal(nextServerOffset(-40, NaN), -40)
+})
+
+test('my paddle is drawn inside the same horizontal limits the server applies', () => {
+  assert.equal(clampPaddle(0, game), 80)
+  assert.equal(clampPaddle(400, game), 400)
+  assert.equal(clampPaddle(800, game), 720)
+})
+
+test('pong recovery snapshots skip position-only frames but save meaningful changes at once', () => {
+  const saved = snapshotRecord(room, 1000)
+  const moved = { ...room, revision: 13, pong: at(500, 300, { x: 300, y: 300 }) }
+  assert.equal(shouldSaveSnapshot(room, 1000, undefined), true)
+  // 위치만 바뀐 상태는 1초가 지나야 다시 저장합니다.
+  assert.equal(shouldSaveSnapshot(moved, 1500, saved), false)
+  assert.equal(shouldSaveSnapshot(moved, 2000, saved), true)
+  // 점수·일시정지·방 상태가 바뀌면 바로 저장합니다.
+  const scored = { ...moved, pong: at(500, 300, { x: 300, y: 300 }, [3, 1]) }
+  assert.equal(shouldSaveSnapshot(scored, 1100, saved), true)
+  assert.equal(shouldSaveSnapshot({ ...room, pong: { ...game, paused: true } }, 1100, saved), true)
+  assert.equal(shouldSaveSnapshot({ ...room, status: 'closed' }, 1100, saved), true)
+  // 다른 게임은 지금처럼 모든 상태를 저장합니다.
+  assert.equal(shouldSaveSnapshot({ ...room, gameType: 'othello' }, 1100, saved), true)
 })
 
 test('pong protocol rejects nonfinite positions, invalid participants, dimensions and result shapes', () => {

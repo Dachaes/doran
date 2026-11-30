@@ -103,11 +103,60 @@ class PongRoomTests {
         );
         assertEquals(400, state().pong().paddles().getLast().x());
         tick(20);
-        assertEquals(417, state().pong().paddles().getLast().x(), 1e-6);
+        assertEquals(720, state().pong().paddles().getLast().x(), 1e-6);
         assertEquals(400, state().pong().paddles().getFirst().x());
         assertEquals(state().pong(), hostFrames.getLast().pong());
         assertEquals(hostFrames.getLast(), guestFrames.getLast());
         assertTrue(state().revision() > guest.room().revision());
+    }
+
+    @Test
+    void socketInputOnlyChangesTargetAndIgnoresLateInputWithoutClosing() {
+        // 두 사람이 연결되기 전 입력은 오류 없이 버립니다.
+        rooms.steerPaddle(code, host.token(), new PaddleRequest(700.0, 1));
+        var hostFrames = new ArrayList<RoomView>();
+        rooms.subscribe(code, host.token(), hostFrames::add);
+        rooms.subscribe(code, guest.token(), ignored -> {});
+        tick(20);
+        assertEquals(400, state().pong().paddles().getFirst().x());
+        // 입력은 방송하거나 버전을 올리지 않고, 다음 tick에 최신 목표로 한 번에 이동합니다.
+        int frames = hostFrames.size();
+        long revision = state().revision();
+        for (int i = 0; i < 100; i++) rooms.steerPaddle(
+            code,
+            guest.token(),
+            new PaddleRequest(800.0, 1)
+        );
+        assertEquals(frames, hostFrames.size());
+        assertEquals(revision, state().revision());
+        assertEquals(400, state().pong().paddles().getLast().x());
+        tick(20);
+        assertEquals(720, state().pong().paddles().getLast().x(), 1e-6);
+        assertEquals(frames + 1, hostFrames.size());
+        // 지난 판 번호로 늦게 도착한 입력은 무시합니다.
+        rooms.steerPaddle(code, guest.token(), new PaddleRequest(100.0, 2));
+        tick(20);
+        assertEquals(720, state().pong().paddles().getLast().x(), 1e-6);
+        // 형식이 잘못된 값과 다른 방 토큰은 HTTP와 같은 오류로 거절합니다.
+        for (PaddleRequest invalid : new PaddleRequest[] {
+            null,
+            new PaddleRequest(null, 1),
+            new PaddleRequest(801.0, 1),
+            new PaddleRequest(400.0, null),
+        }) {
+            assertEquals(
+                "INVALID_PADDLE",
+                assertThrows(RoomException.class, () ->
+                    rooms.steerPaddle(code, host.token(), invalid)
+                ).code()
+            );
+        }
+        assertEquals(
+            "INVALID_SESSION",
+            assertThrows(RoomException.class, () ->
+                rooms.steerPaddle(code, "wrong", new PaddleRequest(400.0, 1))
+            ).code()
+        );
     }
 
     @Test

@@ -270,7 +270,9 @@ class RoomSocketTests {
             var initial = second.next().path("room");
             assertFalse(initial.path("pong").path("paused").asBoolean());
             assertEquals(initial, first.next().path("room"));
-            rooms.paddle(code, host.token(), new PaddleRequest(700.0, 1));
+            // 브라우저와 같은 소켓 입력으로 목표를 보냅니다. 지난 판 입력은 연결을 끊지 않고 무시합니다.
+            second.send("{\"type\":\"paddle\",\"gameNumber\":9,\"targetX\":100}");
+            first.send("{\"type\":\"paddle\",\"gameNumber\":1,\"targetX\":700}");
             JsonNode moved;
             do {
                 moved = first.next().path("room");
@@ -281,6 +283,14 @@ class RoomSocketTests {
             } while (matching.path("revision").asInt() < moved.path("revision").asInt());
             assertEquals(moved, matching);
             assertFalse(moved.toString().contains("token"));
+            assertEquals(400, moved.path("pong").path("paddles").get(1).path("x").asDouble());
+            // 숫자가 아닌 목표는 클라이언트 오류로 알리고 연결을 닫습니다.
+            second.send("{\"type\":\"paddle\",\"gameNumber\":1,\"targetX\":\"far\"}");
+            JsonNode rejected;
+            do {
+                rejected = second.next();
+            } while (!"error".equals(rejected.path("type").asString()));
+            assertEquals("INVALID_PADDLE", rejected.path("error").path("code").asString());
             rooms.leave(code, guest.token());
             try (Peer recovered = connectPath("/ws/games/pong/rooms/" + code)) {
                 recovered.authenticate(host.token());

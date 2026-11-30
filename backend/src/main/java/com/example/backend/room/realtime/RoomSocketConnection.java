@@ -28,6 +28,10 @@ final class RoomSocketConnection {
     private boolean ending; // 마지막 메시지가 대기 중이면 새 메시지를 받지 않습니다.
     private String token;
     private long lastReceivedNanos = System.nanoTime();
+    // 게임 입력은 1초 창마다 최대 120개만 처리합니다. 화면 주사율(보통 60~144Hz)에 맞춘 정상 입력은 넘지 않습니다.
+    private static final int INPUTS_PER_SECOND = 120;
+    private long inputWindowStartNanos = System.nanoTime();
+    private int inputsInWindow;
 
     RoomSocketConnection(WebSocketSession socket, JsonMapper json) {
         this.socket = socket;
@@ -63,6 +67,15 @@ final class RoomSocketConnection {
     synchronized void heardFromClient() {
         // nanoTime은 경과 시간 측정용입니다. 컴퓨터의 날짜 설정이 바뀌어도 제한 시간 계산에 적합합니다.
         lastReceivedNanos = System.nanoTime();
+    }
+
+    // 한도를 넘은 입력은 버립니다. 다음 창에서 최신 목표가 다시 오므로 연결을 끊을 필요는 없습니다.
+    synchronized boolean allowInput(long nowNanos) {
+        if (nowNanos - inputWindowStartNanos >= 1_000_000_000L) {
+            inputWindowStartNanos = nowNanos;
+            inputsInWindow = 0;
+        }
+        return ++inputsInWindow <= INPUTS_PER_SECOND;
     }
 
     synchronized boolean heartbeatExpired(long nowNanos, long timeoutNanos) {

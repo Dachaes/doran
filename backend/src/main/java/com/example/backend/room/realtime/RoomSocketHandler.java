@@ -1,5 +1,6 @@
 package com.example.backend.room.realtime;
 
+import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomException;
 import com.example.backend.room.RoomService;
 import com.example.backend.room.recovery.RecoveryPolicy;
@@ -96,6 +97,23 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                 rooms.state(code, connection.token());
                 connection.heardFromClient();
                 connection.pong();
+            } else if ("paddle".equals(type)) {
+                // 퐁 패들 목표입니다. 입력도 연결이 살아 있다는 신호로 봅니다.
+                connection.heardFromClient();
+                // 연결마다 초당 처리량을 제한해 한 클라이언트가 서비스 잠금을 독점하지 못하게 합니다.
+                if (connection.allowInput(System.nanoTime())) {
+                    var targetX = body.path("targetX");
+                    var gameNumber = body.path("gameNumber");
+                    // 숫자가 아닌 값은 null로 넘겨 서비스의 형식 검사가 INVALID_PADDLE로 거절하게 합니다.
+                    rooms.steerPaddle(
+                        code,
+                        connection.token(),
+                        new PaddleRequest(
+                            targetX.isNumber() ? targetX.asDouble() : null,
+                            gameNumber.isInt() ? gameNumber.asInt() : null
+                        )
+                    );
+                }
             } else {
                 connection.fail("INVALID_MESSAGE", "지원하지 않는 실시간 요청입니다.", 400);
             }

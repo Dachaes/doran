@@ -16,7 +16,6 @@ public final class PongMatch implements GameMatch<PongState> {
     public static final double PADDLE_HEIGHT = 16;
     public static final double PADDLE_INSET = 56;
     public static final double BALL_RADIUS = 12;
-    public static final double PADDLE_SPEED = 850;
     public static final double INITIAL_SPEED = 420;
     public static final double MAX_SPEED = 1000;
     public static final int WINNING_SCORE = 7;
@@ -50,13 +49,13 @@ public final class PongMatch implements GameMatch<PongState> {
         attachBall();
     }
 
-    // 참가자별 목표만 교체합니다. 실제 패들 이동은 다음 tick에서 시간에 비례해 적용합니다.
+    // 참가자별 목표만 교체합니다. 실제 패들 이동은 다음 tick에서 적용합니다.
     public void target(String playerId, double x) {
         int index = playerIds.indexOf(playerId);
         if (index < 0 || !Double.isFinite(x)) {
             throw new IllegalArgumentException("참가자와 패들 위치를 확인해 주세요.");
         }
-        // 요청 횟수로 이동 거리를 늘릴 수 없습니다. 실제 이동은 tick의 경과 시간만 사용합니다.
+        // 여기서는 목표만 저장합니다. 패들 이동과 충돌 판정이 모두 tick 한 곳에서 일어나도록 합니다.
         targets[index] = Math.clamp(x, PADDLE_WIDTH / 2, WIDTH - PADDLE_WIDTH / 2);
     }
 
@@ -82,15 +81,11 @@ public final class PongMatch implements GameMatch<PongState> {
         }
         double elapsed = Math.min(0.1, Duration.between(lastTick, now).toNanos() / 1_000_000_000.0);
         lastTick = now;
+        // 패들 속도 제한은 없습니다. 마우스·터치를 그대로 따라가도록 tick마다 최신 목표로 바로 옮깁니다.
+        // 요청을 여러 번 보내도 마지막 목표 하나만 남으므로 요청 횟수가 이동에 영향을 주지 않습니다.
+        System.arraycopy(targets, 0, paddles, 0, paddles.length);
         while (elapsed > EPSILON && !finished) {
             double step = Math.min(STEP_SECONDS, elapsed);
-            for (int i = 0; i < paddles.length; i++) {
-                paddles[i] += Math.clamp(
-                    targets[i] - paddles[i],
-                    -PADDLE_SPEED * step,
-                    PADDLE_SPEED * step
-                );
-            }
             if (serveRemaining > 0) {
                 attachBall();
                 double waiting = Math.min(serveRemaining, step);

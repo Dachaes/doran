@@ -5,7 +5,7 @@ import { pongView } from './model'
 import { usePongInput } from './hooks/usePongInput'
 import styles from './PongGame.module.scss'
 
-// 서버 좌표를 내 시점으로 표시합니다. 전송 주기와 입력 대기는 전용 훅이 관리합니다.
+// 서버 좌표를 내 시점으로 표시합니다. 입력 전송은 전용 훅이, 부드러운 그리기는 경기장 컴포넌트가 맡습니다.
 export function PongGame({
   game,
   finishedActions,
@@ -13,6 +13,7 @@ export function PongGame({
   session,
   connected,
   bothConnected,
+  send,
   leaving,
   onLeave,
 }: GameProps<PongState>) {
@@ -20,7 +21,7 @@ export function PongGame({
   const closed = room.status === 'closed'
   const enabled =
     room.status === 'playing' && connected && bothConnected && !game.paused && !leaving
-  const { move, error } = usePongInput(room.code, session, room.gameNumber, enabled)
+  const move = usePongInput(room.gameNumber, enabled, send)
 
   const opponentName = room.players.find(player => player.playerId === opponent.playerId)!.nickname
   // 다른 게임과 같이 결과 → 방 종료 → 연결 대기 → 준비 순으로 안내합니다.
@@ -61,16 +62,17 @@ export function PongGame({
       <p className={styles.message} role="status">
         {message}
       </p>
-      <PongCourt game={game} playerId={session.playerId} enabled={enabled} onMove={move} />
+      <PongCourt
+        game={game}
+        serverTime={room.serverTime}
+        playerId={session.playerId}
+        enabled={enabled}
+        onMove={move}
+      />
       <p id="pong-controls" className={styles.hint}>
         마우스를 좌우로 움직이세요. 모바일은 경기장 아래쪽을 누른 채 움직이세요. 키보드는 좌우
         방향키로 조작해요.
       </p>
-      {enabled && error && (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      )}
       {game.finished && (
         <section className={styles.result} aria-label="게임 결과">
           <h2>{message}</h2>
@@ -81,7 +83,7 @@ export function PongGame({
         <summary>어떻게 하나요?</summary>
         <p>
           위는 상대, 아래는 내 패들이에요. 공을 받아치며 {game.winningScore}점을 먼저 얻으면 이겨요.
-          패들은 일정한 최고 속도로 움직여요.
+          패들은 속도 제한 없이 손가락이나 마우스를 바로 따라가요.
         </p>
         <p>
           첫 서브는 방장, 득점 후에는 득점자가 서브해요. 공은 서브할 패들을 따라가다가 잠시 뒤
