@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Room } from '../types'
 import type { ConnectionStatus } from '../realtime/protocol'
+import { gameInfo } from '../model/gameType'
 import { closedRoomMessage, isGameFinished, remainingSeconds } from './recoveryState'
 import styles from './RecoveryNotice.module.scss'
 
@@ -52,15 +53,7 @@ export function RecoveryNotice({ room, status, serverOffset, onLobby }: Recovery
     return (
       <section className={styles.notice} aria-label="게임 복구 안내">
         <p>마지막으로 확인한 보드를 보여드리고 있어요.</p>
-        <p className={styles.help}>
-          {room.gameType === 'pong'
-            ? '두 사람이 다시 연결되면 멈춘 공과 패들, 점수에서 이어갑니다.'
-            : room.gameType === 'timing-bell'
-              ? '두 사람이 다시 연결되면 멈춘 시간과 종 기록을 이어갑니다.'
-              : room.gameType === 'whack-a-mole'
-                ? '두 사람이 다시 연결되면 남은 시간과 점수를 이어갑니다.'
-                : '연결을 확인한 뒤 같은 참가자와 차례로 이어갑니다.'}
-        </p>
+        <p className={styles.help}>{gameInfo[room.gameType].reconnectHint}</p>
       </section>
     )
   }
@@ -76,16 +69,11 @@ export function RecoveryNotice({ room, status, serverOffset, onLobby }: Recovery
     .map(player => player.reconnectDeadline)
     .filter((value): value is string => !!value)
     .sort()[0]
-  let waitingMessage = '게임을 잠시 멈췄어요. 돌아오면 같은 보드와 차례로 이어갑니다.'
-  if (room.status === 'finished') {
-    waitingMessage = '다시 연결되면 재대결할 수 있어요.'
-  } else if (room.gameType === 'pong') {
-    waitingMessage = '경기를 잠시 멈췄어요. 돌아오면 멈춘 공과 패들, 점수에서 이어갑니다.'
-  } else if (room.gameType === 'timing-bell') {
-    waitingMessage = '시간을 잠시 멈췄어요. 돌아오면 멈춘 시간과 종 기록을 이어갑니다.'
-  } else if (room.gameType === 'whack-a-mole') {
-    waitingMessage = '시간을 잠시 멈췄어요. 돌아오면 남은 시간과 점수를 이어갑니다.'
-  }
+  // 끝난 판은 재대결 안내를, 진행 중인 판은 게임별로 무엇을 멈췄는지 안내합니다(gameType.ts의 pausedHint).
+  const waitingMessage =
+    room.status === 'finished'
+      ? '다시 연결되면 재대결할 수 있어요.'
+      : gameInfo[room.gameType].pausedHint
   return (
     <section className={styles.notice} aria-label="상대 연결 안내">
       <p role="status">{names}님의 연결을 기다리고 있어요.</p>

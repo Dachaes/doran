@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
@@ -208,6 +209,89 @@ class RoomServiceTests {
                 expiring.state(host.room().code(), host.token())
             ).code()
         );
+    }
+
+    @Test
+    // 닫힌 방은 20분 동안 최종 상태를 복구할 수 있고, 그 뒤에는 저장소에서 사라져야 합니다.
+    void closedRoomsAreKeptForTwentyMinutesThenRemoved() {
+        var clock = new MutableClock();
+        RoomService service = new RoomService(clock);
+        Admission host = service.create("host");
+        String code = host.room().code();
+        Admission guest = service.join(code, "guest");
+        service.leave(code, guest.token());
+
+        clock.now = clock.now.plusSeconds(20 * 60 - 1);
+        service.expireDisconnectedRooms();
+        assertEquals("closed", service.state(code, host.token()).status());
+
+        clock.now = clock.now.plusSeconds(1);
+        service.expireDisconnectedRooms();
+        assertEquals(
+            "ROOM_NOT_FOUND",
+            assertThrows(RoomException.class, () -> service.state(code, host.token())).code()
+        );
+    }
+
+    @Test
+    // 정원이 열린 방으로만 차면 거절하지만, 닫힌 방이 있으면 가장 먼저 닫힌 방을 비우고 새 방을 만듭니다.
+    void closedRoomsNeverBlockNewRoomsWhenTheLimitIsReached() {
+        var clock = new MutableClock();
+        RoomService service = new RoomService(clock);
+        List<Admission> created = new ArrayList<>();
+        for (int i = 0; i < 1000; i++) {
+            created.add(service.create("host"));
+        }
+        assertEquals(
+            "ROOM_LIMIT",
+            assertThrows(RoomException.class, () -> service.create("late")).code()
+        );
+
+        // 첫 방을 먼저 닫고, 1초 뒤 두 번째 방을 닫습니다. 정리 순서는 닫힌 시각 기준입니다.
+        Admission first = created.get(0);
+        Admission second = created.get(1);
+        service.leave(first.room().code(), first.token());
+        clock.now = clock.now.plusSeconds(1);
+        service.leave(second.room().code(), second.token());
+
+        assertDoesNotThrow(() -> service.create("next"));
+        assertEquals(
+            "ROOM_NOT_FOUND",
+            assertThrows(RoomException.class, () ->
+                service.state(first.room().code(), first.token())
+            ).code()
+        );
+        assertEquals("closed", service.state(second.room().code(), second.token()).status());
+        // 열린 방은 정원 정리 대상이 아닙니다.
+        assertEquals(
+            "waiting",
+            service.state(created.get(2).room().code(), created.get(2).token()).status()
+        );
+    }
+
+    @Test
+    // 한 IP는 열린 방을 50개까지만 만들 수 있고, 다른 IP나 방을 닫은 뒤에는 다시 만들 수 있어야 합니다.
+    void oneIpCanKeepAtMostFiftyOpenRooms() {
+        String ip = "203.0.113.7";
+        List<Admission> created = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            created.add(rooms.create("host", "othello", ip));
+        }
+        RoomException limited = assertThrows(RoomException.class, () ->
+            rooms.create("host", "othello", ip)
+        );
+        assertEquals("ROOM_CREATE_LIMIT", limited.code());
+        assertEquals(429, limited.status().value());
+
+        // 다른 IP와 IP를 모르는 내부 생성은 이 제한을 함께 쓰지 않습니다.
+        assertDoesNotThrow(() -> rooms.create("host", "othello", "203.0.113.8"));
+        assertDoesNotThrow(() -> rooms.create("host", "othello"));
+
+        // 닫힌 방은 세지 않으므로 한 방을 나가면 한 자리가 생깁니다.
+        Admission first = created.getFirst();
+        rooms.leave(first.room().code(), first.token());
+        assertDoesNotThrow(() -> rooms.create("host", "othello", ip));
+        assertThrows(RoomException.class, () -> rooms.create("host", "othello", ip));
     }
 
     // 테스트에서만 사용하는 조작 가능한 시계입니다. now를 변경하면 서비스가 읽는 현재 시각도 바뀝니다.

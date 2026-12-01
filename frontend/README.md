@@ -17,6 +17,20 @@ React + TypeScript + Vite로 구성되어 있습니다.
 
 공통 방 연결·복구·재대결은 `features/room`이 담당합니다. `room/game/RoomGame.tsx`가 게임 종류를 확인하고, 모든 게임에 `GameProps<State>`와 재대결 UI를 전달합니다. 게임 화면은 다른 게임의 구현을 참조하지 않습니다. 게임마다 필요한 컴포넌트만 추가하며 빈 폴더나 동작 없는 훅은 만들지 않습니다.
 
+### 새 게임 추가
+
+게임 목록과 게임별 값은 아래처럼 종류별로 한 곳에 모여 있습니다. 게임별 값은 `Record<GameType, …>`로 적혀 있어, `gameTypes`에 새 ID를 넣으면 값이 빠진 곳이 빌드 오류로 드러납니다.
+
+| 종류 | 위치 | 내용 |
+| --- | --- | --- |
+| 게임 목록 | `room/model/gameType.ts`의 `gameTypes` | 게임 ID와 개발 순서. 새 게임은 맨 뒤에 추가합니다. 라우터, 홈 카드, 복귀 카드가 이 목록을 따릅니다 |
+| 이름·안내 문구 | `room/model/gameType.ts`의 `gameInfo` | 홈 카드 소개, 로비·초대·대기실·재대결·연결 복구 안내, 흑백 돌 사용 여부 |
+| 상태 필드 | `room/model/gameState.ts`의 `gameStates` | 방 응답에서 읽을 필드, 형식 검사, 정상 종료 판단 |
+| 게임 화면 | `room/game/RoomGame.tsx`의 `screens` | 상태를 받아 그릴 게임 컴포넌트 |
+| 아이콘 | `home/components/GameCards.tsx`, `room/components/RoomEntry.tsx` | 홈 카드와 입장 화면의 그림 |
+
+이 밖에 `room/types.ts`의 `Room`에 새 상태 필드를 추가합니다. 백엔드의 `GameType`, `RoomView`와 필드 이름을 맞춰야 합니다.
+
 `room/api/request.ts`는 인증·시간 제한·통신 오류를 처리하고, `roomApi.ts`의 `requestRoom`은 게임별 응답도 같은 기준으로 검증합니다. 일회성 입력은 `useGameMutation`을 사용하며, 퐁은 연속 입력을 순서대로 전송하는 전용 훅을 사용합니다. 서버의 `revision`으로 오래된 응답을 걸러냅니다.
 
 프런트엔드는 서버 상태를 표시합니다. 오셀로의 로컬 함수도 힌트와 결과 표시만 계산하며, 착수 적용·자동 패스·종료 판정은 백엔드에 있습니다. 테스트용 초기 보드는 `tests/fixtures/othello.ts`에 둡니다. 홈 게임 목록은 개발 순서인 오셀로 → 두더지 잡기 → 타이밍 벨 → 퐁 → 카드 짝 맞추기 → 오목을 유지하고, 새 게임은 뒤에 추가합니다.

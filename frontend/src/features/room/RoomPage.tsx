@@ -53,11 +53,12 @@ function ConnectedRoom({
   session: RoomSession
   onHome: () => void
 }) {
-  const { query, connection, room } = useRoom(code, session)
+  const { connection, room } = useRoom(code, session)
   const lobby = useReturnToLobby(code, session, room, onHome)
   // 닉네임이 아닌 서버 발급 playerId로 자신의 참가 정보를 찾습니다.
   const me = room?.players.find(player => player.playerId === session.playerId)
-  const roomError = connection.error ?? query.error
+  // 화면 전체를 막는 오류는 실시간 연결에서만 옵니다. 방 상태를 따로 조회하는 요청이 없기 때문입니다.
+  const roomError = connection.error
   const terminal = isTerminalError(roomError) || (connection.status === 'closed' && !!roomError)
   const bothConnected = !!room && allPlayersConnected(room)
   // 대기실과 게임 종류에 맞는 화면을 선택합니다. 연결·퇴장 로직은 모든 게임이 공유합니다.
@@ -122,7 +123,7 @@ function ConnectedRoom({
               {lobby.error.message}
             </p>
           )}
-          {!room && !query.isError && (
+          {!room && (
             <main className={styles.state} role="status">
               방에 연결하는 중…
             </main>

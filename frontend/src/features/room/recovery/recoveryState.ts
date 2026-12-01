@@ -1,26 +1,16 @@
+import { gameStates } from '../model/gameState.ts'
 import type { Room } from '../types.ts'
 import type { CloseReason } from './types.ts'
 
 // UI의 입력 제한과 안내에 공통으로 사용하는 계산입니다. 실제 허용 여부는 서버에서도 검사합니다.
 export const allPlayersConnected = (room: Room) => room.presence.every(player => player.connected)
 
-// 게임마다 상태 필드가 달라서, 방 종류에 맞는 상태에서 정상 종료 여부를 읽습니다.
+// 게임마다 상태 필드가 달라서, gameState.ts의 표로 방 종류에 맞는 상태를 읽어 정상 종료 여부를 확인합니다.
 // 닫힌 방에서 정상 종료된 판이면 "승패를 기록하지 않는다"는 중단 안내를 숨기는 데 씁니다.
 export function isGameFinished(room: Room) {
-  switch (room.gameType) {
-    case 'whack-a-mole':
-      return !!room.mole?.finished
-    case 'timing-bell':
-      return !!room.bell?.finished
-    case 'pong':
-      return !!room.pong?.finished
-    case 'card-match':
-      return !!room.memory?.finished
-    case 'omok':
-      return room.omok?.status === 'finished'
-    default:
-      return room.game?.status === 'finished'
-  }
+  const rule = gameStates[room.gameType]
+  const state = rule.read(room)
+  return state != null && rule.isFinished(state)
 }
 
 export function closedRoomMessage(reason: CloseReason | null) {

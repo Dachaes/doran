@@ -14,6 +14,7 @@
 | --- | --- | --- |
 | Vercel 프런트엔드 | `VITE_BACKEND_ORIGIN` | `https://api.example.com` |
 | 별도 백엔드 서버 | `FRONTEND_ALLOWED_ORIGINS` | `https://doran.vercel.app` |
+| 별도 백엔드 서버 (선택) | `CLIENT_IP_HEADER` | 기본 `CF-Connecting-IP`. 프록시 없이 직접 공개하면 빈 값 |
 
 예시는 실제 배포 주소로 바꾸세요. 프런트 변수에는 `https://`를 포함한 백엔드 출처만 입력하고 `/api`, `/ws` 등의 경로는 붙이지 않습니다. HTTP 요청은 `/api/rooms`, 실시간 연결은 `wss://.../ws/rooms/...`으로 자동 구성됩니다.
 

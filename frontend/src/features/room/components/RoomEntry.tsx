@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { RoomHeader } from './RoomHeader'
 import { Disc } from '../../othello/components/Disc'
@@ -10,10 +11,26 @@ import { BellIcon } from '../../bell/components/BellIcon'
 import { PongIcon } from '../../pong/components/PongIcon'
 import { MemoryIcon } from '../../memory/components/MemoryIcon'
 import { OmokIcon } from '../../omok/components/OmokIcon'
-import { gameName } from '../model/gameType'
+import { gameInfo } from '../model/gameType'
 import { NicknameForm } from './NicknameForm'
 import styles from './RoomEntry.module.scss'
 import { ResumeRoom } from '../recovery/ResumeRoom'
+
+// 입장 화면 맨 위의 게임 그림입니다. 오셀로는 흑돌·백돌 한 쌍, 나머지 게임은 각자의 아이콘을 보여 줍니다.
+// Record<GameType, …>이므로 새 게임의 그림이 빠지면 빌드 오류가 납니다.
+const entryIcons: Record<GameType, ReactNode> = {
+  othello: (
+    <>
+      <Disc color="black" />
+      <Disc color="white" />
+    </>
+  ),
+  'whack-a-mole': <MoleIcon className={styles.moleIcon} />,
+  'timing-bell': <BellIcon className={styles.moleIcon} />,
+  pong: <PongIcon className={styles.moleIcon} />,
+  'card-match': <MemoryIcon className={styles.moleIcon} />,
+  omok: <OmokIcon className={styles.moleIcon} />,
+}
 
 // code가 없으면 방 생성, 있으면 초대받은 방 입장 화면으로 동작합니다.
 export function RoomEntry({
@@ -37,12 +54,8 @@ export function RoomEntry({
   // 조회가 끝나기 전이나 오류/정원 초과 상태에서는 입장 폼을 보여주지 않습니다.
   const full = preview.data && preview.data.status !== 'waiting'
   const ready = !code || (preview.data && !preview.isError && !full)
-  const mole = gameType === 'whack-a-mole'
-  const bell = gameType === 'timing-bell'
-  const pong = gameType === 'pong'
-  const memory = gameType === 'card-match'
-  const omok = gameType === 'omok'
-  const name = gameName(gameType)
+  // 게임 이름과 안내 문구는 gameType.ts의 gameInfo 한 곳에서 읽습니다.
+  const info = gameInfo[gameType]
 
   // API의 성공 응답은 부모에게 넘깁니다. 예외는 NicknameForm이 받아 입력 오류로 표시합니다.
   async function enter(nickname: string) {
@@ -58,55 +71,17 @@ export function RoomEntry({
       <RoomHeader code={code} />
       <main className={styles.card}>
         <div className={styles.discs} aria-hidden="true">
-          {omok ? (
-            <OmokIcon className={styles.moleIcon} />
-          ) : memory ? (
-            <MemoryIcon className={styles.moleIcon} />
-          ) : pong ? (
-            <PongIcon className={styles.moleIcon} />
-          ) : bell ? (
-            <BellIcon className={styles.moleIcon} />
-          ) : mole ? (
-            <MoleIcon className={styles.moleIcon} />
-          ) : (
-            <>
-              <Disc color="black" />
-              <Disc color="white" />
-            </>
-          )}
+          {entryIcons[gameType]}
         </div>
-        <p className={styles.eyebrow}>{code ? `둘이서, ${name}` : `${name} 로비`}</p>
+        <p className={styles.eyebrow}>{code ? `둘이서, ${info.name}` : `${info.name} 로비`}</p>
         <h2>{code ? '친구가 기다리고 있어요' : '우리, 한 판 놀까요?'}</h2>
-        {!code && (
-          <p className={styles.code}>
-            {omok
-              ? '15×15 · 다섯 돌을 먼저 이어요 · 방장이 흑돌로 먼저!'
-              : memory
-                ? '4×4 카드 · 과일 8쌍 · 맞히면 한 번 더!'
-                : pong
-                  ? '패들로 공을 받아쳐요 · 7점 선취 · 방장부터 서브!'
-                  : bell
-                    ? '3~15초 · 목표 시간에 가장 가깝게 종을 쳐요!'
-                    : mole
-                      ? '4×4 구멍 · 30초 · 먼저 잡으면 내 점수!'
-                      : '방을 만든 사람은 흑돌 · 흑이 먼저 둡니다'}
-          </p>
-        )}
+        {!code && <p className={styles.code}>{info.lobbyHint}</p>}
         <p className={styles.description}>
           {code ? `${preview.data?.hostNickname ?? '친구'}님의 방에 입장해요.` : ''}
         </p>
         {code && (
           <p className={styles.code}>
-            방 코드 <strong>{code}</strong> ·{' '}
-            {memory
-              ? '함께 과일 짝을 찾아요'
-              : pong
-                ? '아래가 내 패들이에요'
-                : bell
-                  ? '함께 시간 감각을 겨뤄요'
-                  : mole
-                    ? '함께 두더지를 잡아요'
-                    : '나는 백돌'}
+            방 코드 <strong>{code}</strong> · {info.inviteHint}
           </p>
         )}
 

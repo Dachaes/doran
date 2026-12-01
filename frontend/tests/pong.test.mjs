@@ -3,12 +3,12 @@ import { test } from 'node:test'
 import {
   clampPaddle,
   isPongState,
-  nextServerOffset,
   pointerTarget,
   pongStateAt,
   pongView,
   pushPongFrame,
 } from '../src/features/pong/model.ts'
+import { nextServerOffset } from '../src/features/room/model/serverClock.ts'
 import { isRoomSnapshot } from '../src/features/room/model/roomSnapshot.ts'
 import { decodeRoomMessage } from '../src/features/room/realtime/protocol.ts'
 import {
@@ -132,6 +132,16 @@ test('server clock offset follows the fastest delivery and slowly adapts to cloc
   assert.equal(nextServerOffset(-40, -90), -40.5)
   assert.equal(nextServerOffset(-40, -30), -30)
   assert.equal(nextServerOffset(-40, NaN), -40)
+  // 퐁은 기본값(resetMs 없음)을 쓰므로 크게 늦은 상태 하나로 기준이 튀지 않습니다.
+  assert.equal(nextServerOffset(-40, -5000), -40.5)
+})
+
+test('room clock offset jumps to a new value when the device clock clearly changed', () => {
+  // 1초 넘게 작아진 표본은 지연이 아니라 기기 시계가 앞으로 바뀐 것으로 보고 바로 따릅니다.
+  assert.equal(nextServerOffset(-40, -1100, 0.5, 1000), -1100)
+  // 그보다 작은 차이는 지연의 흔들림으로 보고 기준을 조금만 낮춥니다.
+  assert.equal(nextServerOffset(-40, -900, 0.5, 1000), -40.5)
+  assert.equal(nextServerOffset(-40, 2000, 0.5, 1000), 2000)
 })
 
 test('my paddle is drawn inside the same horizontal limits the server applies', () => {

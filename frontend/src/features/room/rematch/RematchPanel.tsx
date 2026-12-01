@@ -3,6 +3,7 @@ import type { Room, RoomSession } from '../types'
 import { useRematch } from './useRematch'
 import styles from './RematchPanel.module.scss'
 import { allPlayersConnected, closedRoomMessage } from '../recovery/recoveryState'
+import { gameInfo } from '../model/gameType'
 
 interface RematchPanelProps {
   room: Room
@@ -77,21 +78,8 @@ export function RematchPanel({
       <p className={styles.message} role="status">
         {message}
       </p>
-      {!closed && (
-        <p className={styles.help}>
-          {room.gameType === 'omok'
-            ? '흑백을 바꿔 시작하고, 새 흑이 첫 수 전에 쌍삼 규칙을 다시 정해요.'
-            : room.gameType === 'card-match'
-              ? '카드를 새로 섞고, 직전 판의 후공부터 시작해요.'
-              : room.gameType === 'pong'
-                ? '점수와 패들을 초기화하고 방장 서브로 다시 시작해요.'
-                : room.gameType === 'timing-bell'
-                  ? '새 목표 시간을 뽑고 카운트다운부터 다시 시작해요.'
-                  : room.gameType === 'whack-a-mole'
-                    ? '점수와 콤보를 초기화하고 30초 동안 다시 겨뤄요.'
-                    : '재대결은 흑백을 바꿔 시작해요.'}
-        </p>
-      )}
+      {/* 재대결이 어떻게 시작되는지는 게임마다 다릅니다. 문구는 gameType.ts의 rematchHint에 모여 있습니다. */}
+      {!closed && <p className={styles.help}>{gameInfo[room.gameType].rematchHint}</p>}
       {rematch.error && !closed && (
         <p className={styles.error} role="alert">
           {rematch.error.message}

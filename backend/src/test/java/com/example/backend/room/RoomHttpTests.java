@@ -31,6 +31,29 @@ class RoomHttpTests {
     private final HttpClient guestDevice = HttpClient.newHttpClient();
 
     @Test
+    // 배포 환경처럼 CF-Connecting-IP로 사용자 IP가 오면 그 IP 기준으로 열린 방 50개를 제한합니다.
+    void roomCreationIsLimitedPerClientIpHeader() throws Exception {
+        for (int i = 0; i < 50; i++) {
+            assertEquals(201, createFrom("198.51.100.20").statusCode());
+        }
+        var limited = createFrom("198.51.100.20");
+        assertEquals(429, limited.statusCode());
+        assertEquals("ROOM_CREATE_LIMIT", field(limited.body(), "code"));
+        // 같은 프록시를 거쳐 와도 사용자 IP가 다르면 따로 셉니다.
+        assertEquals(201, createFrom("198.51.100.21").statusCode());
+    }
+
+    // 지정한 사용자 IP 헤더를 붙여 방 생성 요청을 보냅니다.
+    private HttpResponse<String> createFrom(String ip) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/rooms"))
+            .header("Content-Type", "application/json")
+            .header("CF-Connecting-IP", ip)
+            .POST(HttpRequest.BodyPublishers.ofString("{\"nickname\":\"host\"}"))
+            .build();
+        return hostDevice.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
     void memoryHttpOnlyExposesSelectedFruitAndValidatesRequests() throws Exception {
         String base = "/api/games/card-match/rooms";
         var created = call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null);

@@ -109,16 +109,6 @@ export function pushPongFrame(frames: PongFrame[], frame: PongFrame): PongFrame[
   return [...frames.slice(-(MAX_FRAMES - 1)), frame]
 }
 
-// 기기 시각을 서버 시각으로 바꾸는 차이(서버 - 기기)를 추정합니다.
-// 가장 빨리 도착한 상태를 기준(최댓값)으로 삼아 네트워크 지연의 흔들림을 걸러 냅니다.
-// 기기나 서버 시계가 조정될 수 있으므로 상태마다 조금씩 낮춰 새 기준에 다시 맞춥니다.
-export function nextServerOffset(previous: number | null, sample: number, decayMs = 0.5) {
-  if (!Number.isFinite(sample)) {
-    return previous
-  }
-  return previous === null ? sample : Math.max(sample, previous - decayMs)
-}
-
 // 주어진 서버 시각의 공·패들 위치를 앞뒤 두 상태 사이에서 계산합니다. 표시 전용이며 판정에 쓰지 않습니다.
 // 점수·서브·종료 같은 다른 값은 앞 상태를 그대로 사용합니다.
 export function pongStateAt(frames: PongFrame[], time: number): PongState {

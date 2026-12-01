@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { RoomHeader } from '../room/components/RoomHeader'
 import { navigate } from '../room/model/navigation'
+import { gameTypes } from '../room/model/gameType'
 import { ResumeRoom } from '../room/recovery/ResumeRoom'
 import { GameCards } from './components/GameCards'
 import styles from './HomePage.module.scss'
@@ -53,13 +54,11 @@ export function HomePage() {
             </p>
           )}
         </form>
+        {/* 게임마다 참가 중이던 방이 있으면 복귀 카드를 보여 줍니다. 게임 목록 순서를 따릅니다. */}
         <div className={styles.recovery}>
-          <ResumeRoom gameType="othello" />
-          <ResumeRoom gameType="whack-a-mole" />
-          <ResumeRoom gameType="timing-bell" />
-          <ResumeRoom gameType="pong" />
-          <ResumeRoom gameType="card-match" />
-          <ResumeRoom gameType="omok" />
+          {gameTypes.map(gameType => (
+            <ResumeRoom key={gameType} gameType={gameType} />
+          ))}
         </div>
         <GameCards />
       </main>

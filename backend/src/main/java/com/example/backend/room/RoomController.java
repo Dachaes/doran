@@ -1,5 +1,6 @@
 package com.example.backend.room;
 
+import com.example.backend.config.ClientIpResolver;
 import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.CreateRequest;
@@ -12,6 +13,7 @@ import com.example.backend.room.RoomDtos.Preview;
 import com.example.backend.room.RoomDtos.RematchRequest;
 import com.example.backend.room.RoomDtos.RingRequest;
 import com.example.backend.room.RoomDtos.RoomView;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,10 +36,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class RoomController {
 
     private final RoomService rooms;
+    private final ClientIpResolver clientIp;
 
     // 생성자 주입: Spring이 관리하는 RoomService를 받아 모든 요청에서 같은 저장소를 사용합니다.
-    public RoomController(RoomService rooms) {
+    public RoomController(RoomService rooms, ClientIpResolver clientIp) {
         this.rooms = rooms;
+        this.clientIp = clientIp;
     }
 
     // 컨트롤러 요청 처리 전에 캐시 금지 헤더를 설정해 참가 정보와 보드가 캐시에 남지 않게 합니다.
@@ -64,7 +68,8 @@ public class RoomController {
     @ResponseStatus(HttpStatus.CREATED)
     public Admission create(
         @RequestBody CreateRequest request,
-        @PathVariable(required = false) String gameType
+        @PathVariable(required = false) String gameType,
+        HttpServletRequest httpRequest
     ) {
         if (
             gameType != null && request.gameType() != null && !gameType.equals(request.gameType())
@@ -75,7 +80,12 @@ public class RoomController {
                 "선택한 게임과 방의 게임 종류가 다릅니다."
             );
         }
-        return rooms.create(request.nickname(), gameType == null ? request.gameType() : gameType);
+        // 방을 만든 사용자의 IP를 함께 넘겨 IP별 열린 방 개수를 서비스가 제한하게 합니다.
+        return rooms.create(
+            request.nickname(),
+            gameType == null ? request.gameType() : gameType,
+            clientIp.resolve(httpRequest)
+        );
     }
 
     // PathVariable은 URL의 {code} 부분을 메서드 인자로 연결합니다. 입장 전 공개 조회입니다.

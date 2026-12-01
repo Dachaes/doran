@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createInitialGame } from './fixtures/othello.ts'
 import { keepNewestRoom } from '../src/features/room/model/roomCache.ts'
-import { decodeRoomMessage, roomSocketUrl } from '../src/features/room/realtime/protocol.ts'
+import {
+  decodeRoomMessage,
+  resumeAction,
+  roomSocketUrl,
+} from '../src/features/room/realtime/protocol.ts'
 
 const room = {
   gameType: 'othello',
@@ -71,4 +75,17 @@ test('socket URLs follow page encryption and contain no participant token', () =
     roomSocketUrl('https://nolja.example', 'ABCDEF', 'whack-a-mole'),
     'wss://nolja.example/ws/games/whack-a-mole/rooms/ABCDEF',
   )
+})
+
+// 메시지가 뜸한 게임에서 탭으로 돌아올 때 정상 연결을 끊지 않아야 합니다.
+test('returning to the tab probes a quiet healthy connection instead of reconnecting', () => {
+  // ping 주기(15초) 직후처럼 조용했던 연결도 먼저 ping으로 확인합니다.
+  assert.equal(resumeAction('connected', 0), 'probe')
+  assert.equal(resumeAction('connected', 16000), 'probe')
+  // 서버가 이미 끊었을 만큼(45초) 응답이 없었다면 기다리지 않고 바로 다시 연결합니다.
+  assert.equal(resumeAction('connected', 45000), 'reconnect')
+  // 연결 중이 아니었다면 마지막 수신 시각과 관계없이 다시 연결합니다.
+  for (const status of ['connecting', 'reconnecting', 'offline']) {
+    assert.equal(resumeAction(status, 0), 'reconnect')
+  }
 })

@@ -53,7 +53,7 @@ test('one tab keeps separate game lobbies, invites, tokens and recovery', async 
   await expect(page.getByRole('heading', { name: '친구를 기다리는 중' })).toBeVisible()
   await expect(page).toHaveURL(/\/games\/whack-a-mole\/room\/[A-HJ-NP-Z2-9]{6}$/)
   await expect(
-    page.getByText('3초 카운트다운 뒤 두더지잡기가 시작돼요.', { exact: false }),
+    page.getByText('3초 카운트다운 뒤 두더지 잡기가 시작돼요.', { exact: false }),
   ).toBeVisible()
   const moleUrl = page.url()
   const moleCode = moleUrl.split('/').at(-1)!

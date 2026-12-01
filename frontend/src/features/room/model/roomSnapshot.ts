@@ -1,10 +1,6 @@
-import { isOthelloState } from '../../othello/model.ts'
 import type { Room } from '../types.ts'
-import { isMoleState } from '../../mole/model.ts'
-import { isBellState } from '../../bell/model.ts'
-import { isPongState } from '../../pong/model.ts'
-import { isMemoryState } from '../../memory/model.ts'
-import { isOmokState } from '../../omok/model.ts'
+import { gameStates } from './gameState.ts'
+import { isGameType } from './gameType.ts'
 
 const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
 
@@ -75,65 +71,26 @@ export function isRoomSnapshot(value: unknown): value is Room {
   ) {
     return false
   }
-  // 오목은 두 사람이 입장해야 판이 생깁니다. 대기실(또는 대기 중 종료)에는 상태가 없습니다.
-  if (room.gameType === 'omok') {
-    if (room.omok == null) {
-      return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
-    }
-    return (
-      room.players.length === 2 &&
-      room.status !== 'waiting' &&
-      isOmokState(room.omok) &&
-      (room.status === 'closed' ||
-        (room.omok.status === 'finished') === (room.status === 'finished'))
-    )
-  }
-  if (room.gameType === 'card-match') {
-    if (room.memory == null) {
-      return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
-    }
-    return (
-      room.players.length === 2 &&
-      room.status !== 'waiting' &&
-      isMemoryState(room.memory, playerIds) &&
-      (room.status === 'closed' || room.memory.finished === (room.status === 'finished'))
-    )
-  }
-  if (room.gameType === 'pong') {
-    if (room.pong == null) {
-      return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
-    }
-    return (
-      room.players.length === 2 &&
-      room.status !== 'waiting' &&
-      isPongState(room.pong, playerIds) &&
-      (room.status === 'closed' || room.pong.finished === (room.status === 'finished'))
-    )
-  }
-  if (room.gameType === 'timing-bell') {
-    if (room.bell == null) {
-      return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
-    }
-    return (
-      room.players.length === 2 &&
-      room.status !== 'waiting' &&
-      isBellState(room.bell, playerIds) &&
-      (room.status === 'closed' || room.bell.finished === (room.status === 'finished'))
-    )
-  }
-  if (room.gameType === 'whack-a-mole') {
-    if (room.mole == null) {
-      return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
-    }
-    return (
-      room.players.length === 2 &&
-      room.status !== 'waiting' &&
-      isMoleState(room.mole, playerIds) &&
-      (room.status === 'closed' || room.mole.finished === (room.status === 'finished'))
-    )
-  }
-  if (room.gameType !== 'othello') {
+  // 게임별 상태 필드와 형식 검사는 gameState.ts의 표에서 찾습니다. 모르는 게임 종류는 거절합니다.
+  if (!isGameType(room.gameType)) {
     return false
   }
-  return isOthelloState(room.game)
+  const rule = gameStates[room.gameType]
+  const state = rule.read(room)
+  // 오셀로는 방을 만들 때 보드도 함께 만들어지므로, 대기실이어도 보드 형식만 확인합니다.
+  if (rule.createdWithRoom) {
+    return rule.isState(state, playerIds)
+  }
+  // 나머지 게임은 두 사람이 입장해야 판이 생깁니다. 대기실(또는 대기 중 종료)에는 상태가 없습니다.
+  if (state == null) {
+    return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
+  }
+  // 판이 있으면 두 사람이 모두 있어야 하고, 방 상태와 판의 종료 여부가 서로 맞아야 합니다.
+  // 퇴장·만료로 닫힌 방은 판 도중에도 닫힐 수 있으므로 종료 여부 비교에서 뺍니다.
+  return (
+    room.players.length === 2 &&
+    room.status !== 'waiting' &&
+    rule.isState(state, playerIds) &&
+    (room.status === 'closed' || rule.isFinished(state) === (room.status === 'finished'))
+  )
 }

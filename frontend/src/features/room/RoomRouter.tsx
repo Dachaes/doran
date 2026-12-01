@@ -4,11 +4,11 @@ import { RoomEntry } from './components/RoomEntry'
 import { navigate, usePathname } from './model/navigation'
 import { saveSession } from './model/session'
 import { RoomPage } from './RoomPage'
-import type { Admission, GameType } from './types'
+import type { Admission } from './types'
 import styles from './RoomPage.module.scss'
 import { HomePage } from '../home/HomePage'
 import { roomApi } from './api/roomApi'
-import { admissionSession, roomPath } from './model/gameType'
+import { admissionSession, gameTypes, isGameType, lobbyPath, roomPath } from './model/gameType'
 
 // 별도 라우팅 라이브러리 없이 홈, 게임별 로비, 초대받은 방의 URL을 구분합니다.
 export function RoomRouter() {
@@ -16,10 +16,11 @@ export function RoomRouter() {
   // 브라우저가 sessionStorage를 차단해도 현재 화면에서는 입장을 이어가도록 메모리에도 보관합니다.
   const [created, setCreated] = useState<Admission | null>(null)
   // 서버가 생성하는 6자리 코드만 허용합니다. I/O/0/1처럼 헷갈리는 문자는 제외합니다.
-  const match =
-    /^\/games\/(othello|whack-a-mole|timing-bell|pong|card-match|omok)\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(
-      pathname,
-    )
+  // 게임 ID 자리는 넓게 받은 뒤 isGameType으로 확인해, 게임 목록을 정규식에 다시 적지 않습니다.
+  const match = /^\/games\/([a-z-]+)\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(pathname)
+  const roomType = match?.[1].toLowerCase()
+  // /games/<게임 ID> 주소이면 그 게임의 방 만들기 화면입니다.
+  const lobbyType = gameTypes.find(gameType => pathname === lobbyPath(gameType))
   const legacy = /^\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(pathname)
 
   // 이전 방 생성 응답을 비우고 닉네임 입력 화면으로 돌아갑니다.
@@ -39,34 +40,18 @@ export function RoomRouter() {
   if (pathname === '/') {
     return <HomePage />
   }
-  if (pathname === '/games/othello') {
-    return <RoomEntry key="othello" gameType="othello" onAdmitted={admitted} />
+  if (lobbyType) {
+    return <RoomEntry key={lobbyType} gameType={lobbyType} onAdmitted={admitted} />
   }
-  if (pathname === '/games/whack-a-mole') {
-    return <RoomEntry key="whack-a-mole" gameType="whack-a-mole" onAdmitted={admitted} />
-  }
-  if (pathname === '/games/timing-bell') {
-    return <RoomEntry key="timing-bell" gameType="timing-bell" onAdmitted={admitted} />
-  }
-  if (pathname === '/games/pong') {
-    return <RoomEntry key="pong" gameType="pong" onAdmitted={admitted} />
-  }
-  if (pathname === '/games/card-match') {
-    return <RoomEntry key="card-match" gameType="card-match" onAdmitted={admitted} />
-  }
-  if (pathname === '/games/omok') {
-    return <RoomEntry key="omok" gameType="omok" onAdmitted={admitted} />
-  }
-  if (match) {
-    const gameType = match[1].toLowerCase() as GameType
+  if (match && isGameType(roomType)) {
     const code = match[2].toUpperCase()
     return (
       <RoomPage
-        key={`${gameType}:${code}`}
+        key={`${roomType}:${code}`}
         code={code}
-        gameType={gameType}
+        gameType={roomType}
         initialSession={
-          created?.room.code === code && created.room.gameType === gameType
+          created?.room.code === code && created.room.gameType === roomType
             ? admissionSession(created)
             : undefined
         }

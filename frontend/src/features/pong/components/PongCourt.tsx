@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react'
 import type { PongState } from '../types'
+import { nextServerOffset } from '../../room/model/serverClock'
 import {
   clampPaddle,
-  nextServerOffset,
   PONG_RENDER_DELAY_MS,
   pointerTarget,
   pongStateAt,

@@ -20,7 +20,7 @@ test('two devices race for shared moles, recover, finish and rematch', async ({ 
   try {
     await host.goto('/')
     await host.getByRole('button', { name: /두더지 잡기/ }).click()
-    await expect(host.getByText('두더지잡기 로비', { exact: true })).toBeVisible()
+    await expect(host.getByText('두더지 잡기 로비', { exact: true })).toBeVisible()
     await host.getByLabel('닉네임', { exact: true }).fill('민서')
     await host.getByRole('button', { name: '방 만들기', exact: true }).click()
     await expect(host.getByRole('heading', { name: '친구를 기다리는 중' })).toBeVisible()
@@ -28,7 +28,7 @@ test('two devices race for shared moles, recover, finish and rematch', async ({ 
     const invite = host.url()
     const code = new URL(invite).pathname.split('/').at(-1)!
     await guest.goto(invite)
-    await expect(guest.getByText('둘이서, 두더지잡기', { exact: true })).toBeVisible()
+    await expect(guest.getByText('둘이서, 두더지 잡기', { exact: true })).toBeVisible()
     await guest.getByLabel('닉네임', { exact: true }).fill('지훈')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
     await expect(guest.getByRole('group', { name: '4×4 두더지 구멍' })).toBeVisible()
@@ -120,7 +120,7 @@ test('two devices race for shared moles, recover, finish and rematch', async ({ 
     await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     await expect.poll(async () => (await state()).mole!.pausedAt).toBeNull()
     await guest.reload()
-    await expect(guest.getByRole('heading', { name: '두더지잡기', exact: true })).toBeVisible()
+    await expect(guest.getByRole('heading', { name: '두더지 잡기', exact: true })).toBeVisible()
     await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
 
     await expect(host.getByRole('region', { name: '게임 결과' })).toBeVisible({ timeout: 35000 })

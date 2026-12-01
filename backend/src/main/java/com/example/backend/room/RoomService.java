@@ -54,7 +54,11 @@ public class RoomService {
     // 초대 코드는 사람이 읽기 쉽게 I/O/0/1을 제외합니다. 비밀 참가 토큰과는 별개입니다.
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final Duration LIFETIME = Duration.ofHours(6);
+    // 닫힌 방은 참가자가 새로고침해도 최종 결과를 볼 수 있도록 20분만 보관한 뒤 저장소에서 지웁니다.
+    private static final Duration CLOSED_RETENTION = Duration.ofMinutes(20);
     private static final int MAX_ROOMS = 1000;
+    // 한 IP가 동시에 열어 둘 수 있는 방의 수입니다. 한 사람이 정원(MAX_ROOMS)을 혼자 채우지 못하게 합니다.
+    private static final int MAX_OPEN_ROOMS_PER_IP = 50;
     // 방 코드 → 서버 내부 방 객체. 접근은 아래의 동기화된 메서드를 통해서만 합니다.
     private final Map<String, Room> rooms = new HashMap<>();
     private final SecureRandom random = new SecureRandom();
@@ -100,14 +104,31 @@ public class RoomService {
         return create(nickname, "othello");
     }
 
+    // 서비스 내부와 테스트에서 쓰는 생성 경로입니다. 만든 사람의 IP를 모르므로 IP별 제한을 적용하지 않습니다.
     public synchronized Admission create(String nickname, String gameType) {
+        return create(nickname, gameType, null);
+    }
+
+    // HTTP 요청은 컨트롤러가 찾은 사용자 IP(clientIp)를 함께 넘깁니다.
+    public synchronized Admission create(String nickname, String gameType, String clientIp) {
         // 게임 종류가 없는 이전 클라이언트 요청은 오셀로로 처리합니다.
         String type = gameType == null ? "othello" : gameType;
         validateGameType(type);
         String name = validateNickname(nickname);
         // 생성 시 만료 데이터를 정리하고 최대 개수를 제한해 메모리가 계속 늘지 않도록 합니다.
         expireDisconnectedRooms();
-        if (rooms.size() >= MAX_ROOMS) {
+        // 한 IP가 열린 방을 너무 많이 잡아 두면 다른 사람이 방을 만들 수 없게 됩니다.
+        // 닫힌 방은 세지 않으므로, 나가거나 복귀 기한이 지나 방이 닫히면 다시 만들 수 있습니다.
+        if (clientIp != null && openRoomsCreatedBy(clientIp) >= MAX_OPEN_ROOMS_PER_IP) {
+            throw error(
+                HttpStatus.TOO_MANY_REQUESTS,
+                "ROOM_CREATE_LIMIT",
+                "이 네트워크에서 만든 방이 너무 많습니다. 사용하지 않는 방을 나간 뒤 다시 시도해 주세요."
+            );
+        }
+        // 정원이 찼더라도 결과 보관용으로 남은 닫힌 방이 있으면 그 자리를 비워 새 방을 받습니다.
+        // 진행 중이거나 대기 중인 방만으로 가득 찬 경우에만 거절합니다.
+        if (rooms.size() >= MAX_ROOMS && !evictOldestClosedRoom()) {
             throw error(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "ROOM_LIMIT",
@@ -120,6 +141,7 @@ public class RoomService {
             code = generateCode();
         } while (rooms.containsKey(code));
         Room room = new Room(code, clock.instant().plus(LIFETIME), type);
+        room.creatorIp = clientIp;
         Member host = member(name, "black");
         room.members.add(host);
         room.presence.admit(host.player.playerId(), clock.instant(), recovery.gracePeriod());
@@ -312,7 +334,7 @@ public class RoomService {
         Room room = find(code);
         Member member = authenticate(room, token);
         if (!"whack-a-mole".equals(room.gameType)) {
-            throw error(HttpStatus.CONFLICT, "WRONG_GAME", "두더지잡기 방이 아닙니다.");
+            throw error(HttpStatus.CONFLICT, "WRONG_GAME", "두더지 잡기 방이 아닙니다.");
         }
         if (
             request == null ||
@@ -720,6 +742,8 @@ public class RoomService {
         }
         room.status = "closed";
         room.closeReason = reason;
+        // 보관 기한(CLOSED_RETENTION)과 정원 초과 시 정리 순서를 이 시각으로 계산합니다.
+        room.closedAt = clock.instant();
         room.rematch.clear();
         room.presence.close();
         publishChange(room);
@@ -748,12 +772,21 @@ public class RoomService {
         return changed;
     }
 
-    // 공통 스케줄러는 게임별 주기만 정합니다. 만료 검사와 변경 알림은 모든 게임에 동일하게 적용합니다.
+    // 공통 스케줄러는 게임별 주기만 정합니다. 기한 확인과 변경 알림은 모든 게임에 동일하게 적용합니다.
+    // 이 메서드는 20~80ms마다 실행되므로, 전체 방을 따로 한 번 더 훑지 않고
+    // 진행할 게임의 방만 같은 반복 안에서 기한을 확인합니다. 다른 게임의 방은 1초마다 도는 RoomRecoveryMonitor가 확인합니다.
+    // 진행 전에 확인하는 이유: 유효 시간이 지난 방에서 점수나 게임 종료가 새로 생기면 안 되기 때문입니다.
     public synchronized void tickRooms(GameType gameType) {
-        expireDisconnectedRooms();
         Instant now = clock.instant();
-        for (Room room : rooms.values()) {
-            if (gameType.id().equals(room.gameType) && advanceGame(room, now)) {
+        var iterator = rooms.values().iterator();
+        while (iterator.hasNext()) {
+            Room room = iterator.next();
+            if (!gameType.id().equals(room.gameType)) {
+                continue;
+            }
+            if (checkDeadlines(room, now)) {
+                iterator.remove();
+            } else if (advanceGame(room, now)) {
                 publishChange(room);
             }
         }
@@ -772,14 +805,59 @@ public class RoomService {
         var iterator = rooms.values().iterator();
         Instant now = clock.instant();
         while (iterator.hasNext()) {
-            Room room = iterator.next();
-            if (!now.isBefore(room.expiresAt)) {
-                closeRoom(room, "expired");
+            if (checkDeadlines(iterator.next(), now)) {
                 iterator.remove();
-            } else if (!"closed".equals(room.status) && room.presence.recoveryExpired(now)) {
-                closeRoom(room, "reconnect_timeout");
             }
         }
+    }
+
+    // 한 방의 유효 시간·보관 기한·복귀 기한을 확인해 필요하면 닫습니다.
+    // 저장소에서 지워야 하면 true를 돌려줍니다. 반복 중인 목록이므로 실제 삭제는 반복자를 가진 호출자가 합니다.
+    private boolean checkDeadlines(Room room, Instant now) {
+        if (!now.isBefore(room.expiresAt)) {
+            closeRoom(room, "expired");
+            return true;
+        }
+        if (closedRetentionOver(room, now)) {
+            // 닫힌 지 20분이 지난 방은 더 보여 줄 결과가 없으므로 알림 없이 저장소에서만 지웁니다.
+            return true;
+        }
+        if (!"closed".equals(room.status) && room.presence.recoveryExpired(now)) {
+            closeRoom(room, "reconnect_timeout");
+        }
+        return false;
+    }
+
+    // 이 IP가 만든 방 중 아직 닫히지 않은 방의 수입니다. 방은 최대 1000개라 매번 세어도 부담이 작습니다.
+    private long openRoomsCreatedBy(String clientIp) {
+        return rooms
+            .values()
+            .stream()
+            .filter(room -> clientIp.equals(room.creatorIp) && !"closed".equals(room.status))
+            .count();
+    }
+
+    // 닫힌 방의 보관 기한이 지났는지 확인합니다. 열린 방은 closedAt이 없으므로 항상 false입니다.
+    private boolean closedRetentionOver(Room room, Instant now) {
+        return room.closedAt != null && !now.isBefore(room.closedAt.plus(CLOSED_RETENTION));
+    }
+
+    // 가장 먼저 닫힌 방 하나를 지우고 true를 돌려줍니다. 닫힌 방이 없으면 아무것도 지우지 않고 false입니다.
+    // 진행 중인 방은 절대 지우지 않으므로, 끝난 방이 쌓여도 새 방 생성이 막히지 않습니다.
+    private boolean evictOldestClosedRoom() {
+        Room oldest = null;
+        for (Room room : rooms.values()) {
+            if (
+                room.closedAt != null && (oldest == null || room.closedAt.isBefore(oldest.closedAt))
+            ) {
+                oldest = room;
+            }
+        }
+        if (oldest == null) {
+            return false;
+        }
+        rooms.remove(oldest.code);
+        return true;
     }
 
     // 방 코드나 playerId만 아는 것으로는 참가 권한이 생기지 않습니다. 해당 방의 토큰을 확인합니다.
@@ -894,6 +972,11 @@ public class RoomService {
         final RematchVotes rematch = new RematchVotes();
         final RoomPresence presence = new RoomPresence();
         String closeReason;
+        // 방이 닫힌 시각입니다. 열린 방은 null이며, 닫힌 방의 보관 기한 계산에 사용합니다.
+        Instant closedAt;
+        // 방을 만든 사용자의 IP입니다. IP별 생성 제한에만 쓰며 응답(RoomView)에는 담지 않습니다.
+        // 서비스 내부·테스트에서 만든 방은 null입니다.
+        String creatorIp;
 
         Room(String code, Instant expiresAt, String gameType) {
             this.code = code;

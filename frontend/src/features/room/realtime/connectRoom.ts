@@ -3,7 +3,11 @@ import { backendOrigin } from '../../../config/backend'
 import type { Room, RoomSession } from '../types'
 import {
   decodeRoomMessage,
+  PING_INTERVAL_MS,
+  PROBE_TIMEOUT_MS,
+  resumeAction,
   roomSocketUrl,
+  STALE_CONNECTION_MS,
   type ConnectionStatus,
   type RoomClientMessage,
 } from './protocol'
@@ -31,6 +35,8 @@ export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomCo
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let heartbeat: ReturnType<typeof setInterval> | undefined
   let readyTimeout: ReturnType<typeof setTimeout> | undefined
+  // 탭 복귀 시 보낸 확인용 ping의 응답 기한입니다. 어떤 메시지든 받으면 취소합니다.
+  let probeTimeout: ReturnType<typeof setTimeout> | undefined
 
   function setStatus(next: ConnectionStatus) {
     status = next
@@ -39,6 +45,7 @@ export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomCo
   function clearTimers() {
     clearTimeout(retryTimer)
     clearTimeout(readyTimeout)
+    clearTimeout(probeTimeout)
     clearInterval(heartbeat)
   }
 
@@ -107,11 +114,11 @@ export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomCo
           return
         }
         const now = Date.now()
-        if (now - lastReceived >= 45000) {
+        if (now - lastReceived >= STALE_CONNECTION_MS) {
           reconnect()
           return
         }
-        if (current.readyState === WebSocket.OPEN && now - lastPing >= 15000) {
+        if (current.readyState === WebSocket.OPEN && now - lastPing >= PING_INTERVAL_MS) {
           current.send(JSON.stringify({ type: 'ping' }))
           lastPing = now
         }
@@ -132,6 +139,8 @@ export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomCo
         return
       }
       lastReceived = Date.now()
+      // pong이든 상태든 서버에서 무언가 도착했다면 연결이 살아 있으므로 확인 기한을 취소합니다.
+      clearTimeout(probeTimeout)
       if (message.type === 'room' && message.room.gameType !== session.gameType) {
         terminal = true
         stopSocket()
@@ -225,12 +234,31 @@ export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomCo
     }
   }
   function visible() {
-    if (
-      document.visibilityState === 'visible' &&
-      (status !== 'connected' || Date.now() - lastReceived >= 15000)
-    ) {
-      retry()
+    if (document.visibilityState !== 'visible' || disposed || terminal || suspended) {
+      return
     }
+    if (resumeAction(status, Date.now() - lastReceived) === 'reconnect') {
+      retry()
+      return
+    }
+    probe()
+  }
+  // 정상 연결을 끊지 않고 ping 한 번으로 확인합니다. 기한 안에 아무 응답이 없을 때만 다시 연결합니다.
+  // 절전 뒤처럼 close 이벤트 없이 죽은 소켓도 이 기한으로 빠르게 찾아냅니다.
+  function probe() {
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
+      retry()
+      return
+    }
+    const probing = generation
+    socket.send(JSON.stringify({ type: 'ping' }))
+    clearTimeout(probeTimeout)
+    probeTimeout = setTimeout(() => {
+      // 그사이 새 연결로 바뀌었다면 이전 확인 결과로 새 연결을 끊지 않습니다.
+      if (probing === generation) {
+        retry()
+      }
+    }, PROBE_TIMEOUT_MS)
   }
 
   window.addEventListener('offline', offline)

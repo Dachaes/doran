@@ -55,7 +55,7 @@ export function MoleGame({
       <div className={styles.heading}>
         <div>
           <p>둘이서, 30초 승부</p>
-          <h1>두더지잡기</h1>
+          <h1>두더지 잡기</h1>
         </div>
         <span>{room.gameNumber}번째 대결</span>
       </div>

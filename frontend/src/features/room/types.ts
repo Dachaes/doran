@@ -5,6 +5,7 @@ import type { BellState } from '../bell/types'
 import type { PongState } from '../pong/types'
 import type { MemoryState } from '../memory/types'
 import type { OmokState } from '../omok/types'
+import type { GameType } from './model/gameType'
 
 // 참가자 식별자와 표시 이름을 분리합니다. 닉네임은 인증에 사용하지 않습니다.
 export interface Player {
@@ -16,7 +17,9 @@ export interface Player {
   color: DiscColor
 }
 
-export type GameType = 'othello' | 'whack-a-mole' | 'timing-bell' | 'pong' | 'card-match' | 'omok'
+// 게임 목록은 model/gameType.ts의 gameTypes 배열 한 곳에서만 관리합니다.
+// 기존 코드가 이 파일에서 GameType을 가져오므로 같은 타입을 그대로 다시 내보냅니다.
+export type { GameType }
 
 // 참가 대기 → 게임 진행 → 정상 종료, 또는 참가자 퇴장에 의한 방 폐쇄를 구분합니다.
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'closed'
