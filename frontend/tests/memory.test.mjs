@@ -182,8 +182,9 @@ test('completed scores support winner and draw, recovery uses the same protocol'
   )
 })
 
-test('card matching is appended to the catalog and supports its own game type', () => {
-  assert.equal(games.at(-1).id, 'card-match')
+test('card matching is appended after pong in the catalog and supports its own game type', () => {
+  const ids = games.map(game => game.id)
+  assert.equal(ids.indexOf('card-match'), ids.indexOf('pong') + 1)
   assert.equal(isGameType('card-match'), true)
   assert.equal(gameName('card-match'), '카드 짝 맞추기')
 })

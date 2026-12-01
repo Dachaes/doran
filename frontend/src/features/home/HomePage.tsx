@@ -15,7 +15,7 @@ export function HomePage() {
     event.preventDefault()
     const code = inviteCode.trim().toUpperCase()
     if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) {
-      setInviteError('초대 번호 6자리를 확인해 주세요.')
+      setInviteError('초대번호 6자리를 확인해 주세요.')
       return
     }
     navigate(`/room/${code}`)
@@ -57,7 +57,9 @@ export function HomePage() {
           <ResumeRoom gameType="othello" />
           <ResumeRoom gameType="whack-a-mole" />
           <ResumeRoom gameType="timing-bell" />
+          <ResumeRoom gameType="pong" />
           <ResumeRoom gameType="card-match" />
+          <ResumeRoom gameType="omok" />
         </div>
         <GameCards />
       </main>

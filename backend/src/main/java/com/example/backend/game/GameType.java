@@ -3,6 +3,7 @@ package com.example.backend.game;
 import com.example.backend.bell.BellMatch;
 import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
+import com.example.backend.omok.OmokMatch;
 import com.example.backend.othello.OthelloMatch;
 import com.example.backend.pong.PongMatch;
 import java.util.List;
@@ -14,7 +15,8 @@ public enum GameType {
     MOLE("whack-a-mole"),
     BELL("timing-bell"),
     PONG("pong"),
-    MEMORY("card-match");
+    MEMORY("card-match"),
+    OMOK("omok");
 
     private final String id;
 
@@ -54,6 +56,8 @@ public enum GameType {
             case MEMORY -> previous instanceof MemoryMatch match
                 ? match.rematch(random)
                 : new MemoryMatch(playerIds, random);
+            // 재대결도 새 판을 만들어 쌍삼 규칙을 기본값(금지)으로 되돌립니다.
+            case OMOK -> new OmokMatch();
         };
     }
 }

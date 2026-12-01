@@ -56,7 +56,7 @@ test('two devices create, copy an invite, join, play only their turns, reload an
 
     // 상대는 게임을 고르지 않고 로비에서 번호만 입력해 같은 초대 화면으로 이동합니다.
     await guest.goto('/')
-    await guest.getByLabel('초대 번호로 방 입장').fill(invite.split('/').at(-1)!.toLowerCase())
+    await guest.getByLabel('초대번호로 방 입장').fill(invite.split('/').at(-1)!.toLowerCase())
     await guest.getByRole('button', { name: '입장하기', exact: true }).click()
     await expect(guest).toHaveURL(invite)
     // 같은 닉네임으로 입장할 수 없고, 이름을 바꾸면 백으로 참여할 수 있어야 합니다.

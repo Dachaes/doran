@@ -3,6 +3,7 @@ import { MoleGame } from '../../mole/MoleGame'
 import { BellGame } from '../../bell/BellGame'
 import { PongGame } from '../../pong/PongGame'
 import { MemoryGame } from '../../memory/MemoryGame'
+import { OmokGame } from '../../omok/OmokGame'
 import { RematchPanel } from '../rematch/RematchPanel'
 import type { GameContext } from './types'
 
@@ -35,5 +36,7 @@ export function RoomGame(props: GameContext) {
       return room.pong && <PongGame {...gameProps} game={room.pong} />
     case 'card-match':
       return room.memory && <MemoryGame {...gameProps} game={room.memory} />
+    case 'omok':
+      return room.omok && <OmokGame {...gameProps} game={room.omok} />
   }
 }

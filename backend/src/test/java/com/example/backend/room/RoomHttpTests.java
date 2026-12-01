@@ -72,7 +72,8 @@ class RoomHttpTests {
                 visible.path("memory").path("cards").get(0).path("revealedByPlayerId").asString()
             );
             for (int i = 1; i < 16; i++) assertTrue(
-                visible.path("memory").path("cards").get(i).path("fruitId").isNull() && visible.path("memory").path("cards").get(i).path("revealedByPlayerId").isNull()
+                visible.path("memory").path("cards").get(i).path("fruitId").isNull() &&
+                    visible.path("memory").path("cards").get(i).path("revealedByPlayerId").isNull()
             );
             assertFalse(visible.toString().contains("deck"));
             assertFalse(visible.toString().contains("token"));
@@ -415,6 +416,70 @@ class RoomHttpTests {
         } finally {
             hostConnection.run();
             guestConnection.run();
+        }
+    }
+
+    // 오목의 쌍삼 옵션 API와 착수 API가 게임별 주소에 연결되고 JSON으로 상태를 돌려주는지 확인합니다.
+    @Test
+    void omokHttpSetsTheDoubleThreeOptionThenPlaysOnTheSameMovesRoute() throws Exception {
+        String base = "/api/games/omok/rooms";
+        var created = json.readTree(
+            call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
+        );
+        String code = created.path("room").path("code").asString();
+        String hostToken = created.path("token").asString();
+        base += "/" + code;
+        var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
+        assertEquals(201, joined.statusCode());
+        String guestToken = json.readTree(joined.body()).path("token").asString();
+        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        try {
+            String option = "{\"allowDoubleThree\":true,\"gameNumber\":1}";
+            assertEquals(
+                401,
+                call(hostDevice, "PUT", base + "/omok-options", option, null).statusCode()
+            );
+            assertEquals(
+                400,
+                call(hostDevice, "PUT", base + "/omok-options", "{}", hostToken).statusCode()
+            );
+            assertEquals(
+                409,
+                call(guestDevice, "PUT", base + "/omok-options", option, guestToken).statusCode()
+            );
+            var changed = call(hostDevice, "PUT", base + "/omok-options", option, hostToken);
+            assertEquals(200, changed.statusCode());
+            var state = json.readTree(changed.body());
+            assertTrue(state.path("omok").path("allowDoubleThree").asBoolean());
+            assertEquals(15, state.path("omok").path("board").size());
+            assertTrue(state.path("game").isNull());
+            assertFalse(changed.body().contains("token"));
+            String move =
+                "{\"row\":7,\"col\":7,\"revision\":" + state.path("revision").asInt() + "}";
+            var moved = json.readTree(
+                call(hostDevice, "POST", base + "/moves", move, hostToken).body()
+            );
+            assertEquals("black", moved.path("omok").path("board").get(7).get(7).asString());
+            assertEquals(1, moved.path("omok").path("moveCount").asInt());
+            assertEquals(
+                409,
+                call(hostDevice, "PUT", base + "/omok-options", option, hostToken).statusCode()
+            );
+            // 다른 게임 주소로는 오목 방에 접근할 수 없습니다.
+            assertEquals(
+                404,
+                call(
+                    hostDevice,
+                    "PUT",
+                    "/api/games/othello/rooms/" + code + "/omok-options",
+                    option,
+                    hostToken
+                ).statusCode()
+            );
+        } finally {
+            first.run();
+            second.run();
         }
     }
 

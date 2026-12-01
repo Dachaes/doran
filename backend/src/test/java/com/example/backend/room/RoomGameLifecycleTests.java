@@ -33,6 +33,7 @@ class RoomGameLifecycleTests {
         assertEquals(type == GameType.BELL, started.bell() != null);
         assertEquals(type == GameType.PONG, started.pong() != null);
         assertEquals(type == GameType.MEMORY, started.memory() != null);
+        assertEquals(type == GameType.OMOK, started.omok() != null);
 
         disconnect.run();
         RoomView paused = rooms.state(code, host.token());

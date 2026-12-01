@@ -4,6 +4,7 @@ import { isMoleState } from '../../mole/model.ts'
 import { isBellState } from '../../bell/model.ts'
 import { isPongState } from '../../pong/model.ts'
 import { isMemoryState } from '../../memory/model.ts'
+import { isOmokState } from '../../omok/model.ts'
 
 const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
 
@@ -73,6 +74,19 @@ export function isRoomSnapshot(value: unknown): value is Room {
       : room.closeReason !== null
   ) {
     return false
+  }
+  // 오목은 두 사람이 입장해야 판이 생깁니다. 대기실(또는 대기 중 종료)에는 상태가 없습니다.
+  if (room.gameType === 'omok') {
+    if (room.omok == null) {
+      return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
+    }
+    return (
+      room.players.length === 2 &&
+      room.status !== 'waiting' &&
+      isOmokState(room.omok) &&
+      (room.status === 'closed' ||
+        (room.omok.status === 'finished') === (room.status === 'finished'))
+    )
   }
   if (room.gameType === 'card-match') {
     if (room.memory == null) {

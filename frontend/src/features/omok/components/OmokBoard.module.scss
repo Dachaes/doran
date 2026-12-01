@@ -1,0 +1,132 @@
+// 정사각형 판을 15개의 같은 높이 행으로 나눕니다. 색상은 오셀로 보드와 같은 전역 토큰을 씁니다.
+// 선은 각 교차점 버튼이 직접 그리므로, 판 바깥쪽 여백(padding)이 첫 줄과 끝 줄을 감쌉니다.
+.board {
+  width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-rows: repeat(15, 1fr);
+  padding: 2.5%;
+  border: 1.5px solid var(--color-grid);
+  border-radius: 9px;
+  background: linear-gradient(
+    135deg,
+    var(--color-board-light),
+    var(--color-board) 48%,
+    var(--color-board-dark)
+  );
+  box-shadow: inset 0 0 20px rgb(from var(--color-grid) r g b / 7%);
+  // 손가락으로 빠르게 두 번 눌러도 화면이 확대되지 않게 합니다.
+  touch-action: manipulation;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(15, 1fr);
+  min-height: 0;
+}
+// 칸이 내용의 최소 크기 때문에 늘어나지 않게 합니다.
+.cell {
+  min-width: 0;
+  min-height: 0;
+}
+
+// 교차점 버튼은 칸 전체를 덮어 터치 영역을 넓히고, 가로·세로 선을 가운데에 그립니다.
+.point {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+  // ::before는 가로선, ::after는 세로선입니다. 판 끝에서는 교차점 중앙까지만 그립니다.
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    background: var(--color-grid);
+    pointer-events: none;
+  }
+  &::before {
+    top: calc(50% - 0.5px);
+    left: 0;
+    right: 0;
+    height: 1px;
+  }
+  &::after {
+    left: calc(50% - 0.5px);
+    top: 0;
+    bottom: 0;
+    width: 1px;
+  }
+  &:focus-visible {
+    z-index: 2;
+    outline: 3px solid var(--color-primary-hover);
+    outline-offset: -2px;
+    border-radius: 4px;
+  }
+}
+.left::before {
+  left: 50%;
+}
+.right::before {
+  right: 50%;
+}
+.top::after {
+  top: 50%;
+}
+.bottom::after {
+  bottom: 50%;
+}
+
+// 둘 수 있는 빈 교차점에만 마우스·터치 반응을 보여줍니다.
+.playable {
+  @media (hover: hover) {
+    &:hover {
+      background: radial-gradient(
+        circle,
+        rgb(from var(--color-white) r g b / 45%) 32%,
+        transparent 36%
+      );
+    }
+  }
+  &:active {
+    background: radial-gradient(
+      circle,
+      rgb(from var(--color-white) r g b / 60%) 32%,
+      transparent 36%
+    );
+  }
+}
+
+// 화점은 선 위에 얹는 작은 점입니다.
+.star {
+  position: relative;
+  z-index: 1;
+  width: 18%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-grid);
+}
+
+// 돌은 선을 덮도록 위에 그립니다. Disc는 감싼 요소 너비의 76%를 차지합니다.
+.stone {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 118%;
+  aspect-ratio: 1;
+}
+// 승리한 다섯 돌은 파란 고리로 강조합니다. 색만이 아니라 접근성 이름으로도 알려줍니다.
+.winning::after {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  border: 2px solid var(--color-primary);
+  border-radius: 50%;
+  pointer-events: none;
+}

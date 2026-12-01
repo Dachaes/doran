@@ -35,4 +35,12 @@ export const games = [
     path: '/games/card-match',
     detail: '2명 · 4×4 카드 · 기억력',
   },
+  // 개발 순서대로 표시하므로 새 게임은 목록 맨 뒤에 추가합니다.
+  {
+    id: 'omok',
+    name: '오목',
+    description: '다섯 돌을 먼저 이어 봐요!',
+    path: '/games/omok',
+    detail: '2명 · 15×15 판 · 쌍삼 선택',
+  },
 ]

@@ -3,6 +3,7 @@ package com.example.backend.room;
 import com.example.backend.bell.BellState;
 import com.example.backend.memory.MemoryState;
 import com.example.backend.mole.MoleState;
+import com.example.backend.omok.OmokState;
 import com.example.backend.othello.OthelloState;
 import com.example.backend.pong.PongState;
 import com.example.backend.room.recovery.RoomPresence.PresenceView;
@@ -36,6 +37,10 @@ public final class RoomDtos {
 
     // 카드 위치와 화면에서 본 판/버전만 받습니다. 과일·점수·참가자는 서버가 결정합니다.
     public record CardRequest(Integer index, Integer gameNumber, Integer revision) {}
+
+    // 오목의 쌍삼 허용 여부입니다. 토글이 아닌 원하는 값을 보내므로 같은 요청이 반복돼도 결과가 같습니다.
+    // gameNumber로 재대결 직전 화면에서 늦게 도착한 요청이 새 판의 규칙을 바꾸지 못하게 합니다.
+    public record OmokOptionsRequest(Boolean allowDoubleThree, Integer gameNumber) {}
 
     // 게임 번호로 지난 판에서 늦게 도착한 재대결 요청을 구분합니다. ready=false는 본인의 동의 취소입니다.
     public record RematchRequest(Integer gameNumber, Boolean ready) {}
@@ -72,7 +77,8 @@ public final class RoomDtos {
         MoleState mole,
         BellState bell,
         PongState pong,
-        MemoryState memory
+        MemoryState memory,
+        OmokState omok
     ) {}
 
     // 생성/입장 요청자에게만 반환하는 비밀 토큰 포함 응답입니다.

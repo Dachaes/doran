@@ -6,7 +6,8 @@ export const isGameType = (value: unknown): value is GameType =>
   value === 'whack-a-mole' ||
   value === 'timing-bell' ||
   value === 'pong' ||
-  value === 'card-match'
+  value === 'card-match' ||
+  value === 'omok'
 // 서버 식별자와 화면 표시 이름을 분리해 URL에는 일정한 식별자를 사용합니다.
 export const gameName = (gameType: GameType) =>
   ({
@@ -15,6 +16,7 @@ export const gameName = (gameType: GameType) =>
     'timing-bell': '타이밍 벨',
     pong: '퐁',
     'card-match': '카드 짝 맞추기',
+    omok: '오목',
   })[gameType]
 export const roomPath = (gameType: GameType, code: string) => `/games/${gameType}/room/${code}`
 // 방 전체 응답 중 이후 인증에 필요한 참가 정보만 꺼냅니다.

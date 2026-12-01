@@ -4,7 +4,7 @@ import { createInitialGame } from '../fixtures/othello'
 test('home shows games in development order', async ({ page }) => {
   await page.goto('/')
   const names = page.getByRole('region', { name: '게임 목록' }).locator('button strong')
-  await expect(names).toHaveText(['오셀로', '두더지 잡기', '타이밍 벨', '퐁', '카드 짝 맞추기'])
+  await expect(names).toHaveText(['오셀로', '두더지 잡기', '타이밍 벨', '퐁', '카드 짝 맞추기', '오목'])
 })
 
 test('home aligns the invite fields with three game columns on desktop and two on mobile', async ({

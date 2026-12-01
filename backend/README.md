@@ -83,6 +83,17 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - 단절 중에는 입력을 거절하고 공개 대기의 남은 시간을 보존합니다. 재접속하면 같은 공개 상태·점수·차례에서 이어가며 기존 방 종료·복구 기한 정책을 따릅니다. 미완료 게임을 나가거나 복구 기한이 지나도 숨겨진 덱을 공개하지 않습니다.
 - `MemoryMatchTests`, `MemoryRoomTests`에서 배치·규칙·1초 경계·재접속·동시 입력·종료·재대결을 검사하고, `RoomHttpTests`, `RoomSocketTests`에서 실제 응답의 과일 ID 비노출을 검사합니다.
 
+## 오목 API와 규칙
+
+- 방 생성은 `POST /api/games/omok/rooms`, 입장·조회·재대결·퇴장은 같은 게임별 공통 경로를 사용합니다. 소켓은 `/ws/games/omok/rooms/{code}`입니다. 방장이 흑, 손님이 백이며 재대결마다 흑백을 바꿉니다.
+- 착수는 오셀로와 같은 `POST /api/games/omok/rooms/{code}/moves`에 `{ "row": 7, "col": 7, "revision": 3 }`을 보냅니다. 좌표는 0~14입니다. 상대 차례는 `NOT_YOUR_TURN`, 오래된 버전은 `STALE_ROOM`, 이미 돌이 있는 자리·판 밖·쌍삼 금수는 `INVALID_MOVE`(쌍삼은 메시지 `쌍삼 자리에는 둘 수 없어요.`)로 거절합니다.
+- 쌍삼 옵션은 `PUT /api/games/omok/rooms/{code}/omok-options`에 `{ "allowDoubleThree": true, "gameNumber": 1 }`을 보냅니다. 토글이 아닌 원하는 값이며 같은 값을 다시 보내면 `revision`을 올리지 않습니다. 형식 오류 `INVALID_OPTION`, 지난 판 `STALE_GAME`, 진행 중이 아님 `NOT_PLAYING`, 연결 끊김 `PLAYER_DISCONNECTED`, 백의 요청 `NOT_FIRST_PLAYER`, 첫 수 이후 `GAME_STARTED`로 거절합니다. 새 판은 항상 `allowDoubleThree=false`입니다.
+- `omok/OmokRules`가 순수 규칙을 계산합니다. 정확히 다섯 개면 승리, 여섯 개 이상(장목)은 착수만 허용합니다. 4-4·4-3은 흑백 모두 허용합니다. 쌍삼 금지 판에서는 한 수로 서로 다른 두 방향 이상에 열린 3이 생기면 흑백 모두 거절하되, 그 수로 정확히 다섯 개가 되면 승리가 우선합니다.
+- 열린 3은 같은 줄의 빈칸 하나에 돌을 더 두면 방금 둔 돌을 포함한 열린 4(양 끝 어느 쪽에 두어도 정확히 다섯 개가 되는 연속 4개)가 되는 형태이며 띄어진 3(●●_●)을 포함합니다. 상대 돌·판 끝·장목 때문에 열린 4가 될 수 없는 3은 세지 않고, 후속 빈칸의 금수 여부는 재귀적으로 검사하지 않습니다.
+- 판이 가득 차거나 다음 차례에 둘 수 있는 자리가 없으면 무승부(`winner=null`)로 끝냅니다.
+- `RoomView.omok`은 `board`(15×15, `black`/`white`/`null`), `currentTurn`, `status`, `lastMove`, `winner`, `winningLine`, `allowDoubleThree`, `moveCount`입니다. 대기 중과 다른 게임에서는 `omok=null`입니다.
+- `OmokRulesTests`는 네 방향 승리·장목·가장자리·무승부·쌍삼(이어진/띄어진/막힌 3, 4-3·4-4, 오목 우선, 흑백, 옵션)을, `OmokRoomTests`·`RoomHttpTests`는 옵션 권한·첫 수 이후 거절·지난 판·연결 끊김·재대결 시 흑백 교대와 옵션 초기화를 검사합니다.
+
 ## 실시간 통신
 
 `/ws/rooms/{code}`는 같은 출처에서 연결하는 WebSocket 주소입니다. 토큰을 URL에 넣지 않고 연결 후 첫 JSON 메시지로 전달합니다.
@@ -161,13 +172,13 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## 게임 코드 구조
 
-`othello/`, `mole/`, `bell/`, `pong/`, `memory/`는 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로는 보드 계산을 `OthelloRules`에 추가로 분리합니다.
+`othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`은 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로와 오목은 보드 계산을 각각 `OthelloRules`, `OmokRules`에 추가로 분리합니다.
 
 `game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오셀로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다.
 
 방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨/카드 80ms, 퐁 20ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
 
-내부 클래스 이름을 통일해도 기존 JSON 계약은 유지합니다. `RoomView.game`은 오셀로, `mole`, `bell`, `pong`, `memory`는 각 게임의 상태이며 선택하지 않은 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
+내부 클래스 이름을 통일해도 기존 JSON 계약은 유지합니다. `RoomView.game`은 오셀로, `mole`, `bell`, `pong`, `memory`, `omok`은 각 게임의 상태이며 선택하지 않은 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
 
 ## 폴더
 
@@ -180,7 +191,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `room/realtime/RoomSocketConnection`: 기기별 전송 큐와 순차 전송.
 - `room/realtime/RoomSocketConfig`, `RoomSocketMessage`: 접속 경로와 전송 형식.
 - `game/`: 공통 경기 수명 인터페이스와 게임별 생성 방법.
-- `othello/`, `mole/`, `bell/`, `pong/`, `memory/`: 게임별 경기 모델과 공개 상태, 필요한 순수 규칙 계산.
+- `othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`: 게임별 경기 모델과 공개 상태, 필요한 순수 규칙 계산.
 - `room/RoomGameTicker`: 게임별 진행 주기를 관리하는 공통 스케줄러.
 - `src/test/.../room/`: 방 서비스, 동시 입장, 두 HTTP 클라이언트 통합 테스트.
 - `src/test/.../room/RoomRecoveryTests`: 조작 가능한 시계로 복귀 직전/경계, 중복 소켓 종료, 양쪽 단절과 종료 후 조회 검증.
@@ -188,7 +199,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `src/test/.../room/realtime/`: 실제 WebSocket 인증·출처 검사, 방 격리, 입장·착수·퇴장 전송, 재접속, 한 판 전체의 양쪽 보드 일치 검사.
 - `src/test/.../room/rematch/`: 인증·종료 상태 검사, 중복/취소 요청, 동시 동의, 흑백 교대, 지난 판 요청 거절, 수락과 퇴장 경합 검사.
 - `src/test/.../othello/`: 규칙 및 100판 시뮬레이션 테스트.
-- `src/test/.../{othello,mole,bell,pong,memory}/`: 게임별 경기 모델과 스냅샷 독립성 테스트.
+- `src/test/.../{othello,mole,bell,pong,memory,omok}/`: 게임별 경기 모델과 스냅샷 독립성 테스트.
 - `src/test/.../room/RoomGameLifecycleTests`: 모든 게임의 상태 분리, 연결 복귀, 만료 후 추가 진행 방지 검증.
 
 ## 테스트

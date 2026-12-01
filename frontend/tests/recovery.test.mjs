@@ -7,6 +7,7 @@ import {
 } from '../src/features/room/recovery/recoveryStorage.ts'
 import {
   allPlayersConnected,
+  isGameFinished,
   remainingSeconds,
 } from '../src/features/room/recovery/recoveryState.ts'
 import {
@@ -134,6 +135,29 @@ test('pause eligibility and countdown use server time without inventing a winner
   const deviceTime = Date.parse('2026-11-10T00:00:00Z')
   assert.equal(remainingSeconds('2026-11-10T00:07:00Z', 5 * 60000, deviceTime), 120)
   assert.equal(remainingSeconds('2026-11-10T00:07:00Z', 5 * 60000, deviceTime + 121000), 0)
+})
+
+// 닫힌 방 안내는 게임마다 다른 상태 필드에서 정상 종료 여부를 읽어야 합니다.
+// 카드 짝 맞추기 방은 오셀로 상태(game)가 비어 있으므로 memory를 봐야 합니다.
+test('finished games are read from the state field of each game type', () => {
+  const base = { ...snapshot(), game: null }
+  for (const [gameType, field, finished, playing] of [
+    ['othello', 'game', { status: 'finished' }, { status: 'playing' }],
+    ['whack-a-mole', 'mole', { finished: true }, { finished: false }],
+    ['timing-bell', 'bell', { finished: true }, { finished: false }],
+    ['pong', 'pong', { finished: true }, { finished: false }],
+    ['card-match', 'memory', { finished: true }, { finished: false }],
+    ['omok', 'omok', { status: 'finished' }, { status: 'playing' }],
+  ]) {
+    assert.equal(isGameFinished({ ...base, gameType, [field]: finished }), true, gameType)
+    assert.equal(isGameFinished({ ...base, gameType, [field]: playing }), false, gameType)
+    assert.equal(isGameFinished({ ...base, gameType, [field]: null }), false, gameType)
+  }
+  // 다른 게임의 상태가 끝났어도 이 방의 게임이 끝난 것으로 보지 않습니다.
+  assert.equal(
+    isGameFinished({ ...base, gameType: 'card-match', game: { status: 'finished' } }),
+    false,
+  )
 })
 
 test('same room code cannot mix the two games, caches or active recovery slots', () => {

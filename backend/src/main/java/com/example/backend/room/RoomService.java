@@ -5,12 +5,14 @@ import com.example.backend.game.GameMatch;
 import com.example.backend.game.GameType;
 import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
+import com.example.backend.omok.OmokMatch;
 import com.example.backend.othello.OthelloMatch;
 import com.example.backend.pong.PongMatch;
 import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
+import com.example.backend.room.RoomDtos.OmokOptionsRequest;
 import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomDtos.Player;
 import com.example.backend.room.RoomDtos.Preview;
@@ -242,11 +244,16 @@ public class RoomService {
     }
 
     // 클라이언트가 보낸 완성 보드는 받지 않습니다. 좌표만 받아 서버가 직접 다음 상태를 계산합니다.
+    // 오셀로와 오목이 같은 착수 경로를 쓰며, 차례 확인과 규칙 적용만 게임별로 나눕니다.
     public synchronized RoomView move(String code, String token, MoveRequest request) {
         Room room = find(code);
         Member member = authenticate(room, token);
-        if (!"othello".equals(room.gameType)) {
-            throw error(HttpStatus.CONFLICT, "WRONG_GAME", "오셀로 방에서만 돌을 둘 수 있습니다.");
+        if (!"othello".equals(room.gameType) && !"omok".equals(room.gameType)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "WRONG_GAME",
+                "오셀로·오목 방에서만 돌을 둘 수 있습니다."
+            );
         }
         if (!"playing".equals(room.status)) {
             throw error(
@@ -276,18 +283,26 @@ public class RoomService {
                 "방 상태가 변경되었습니다. 최신 보드에서 다시 두어 주세요."
             );
         }
-        OthelloMatch match = (OthelloMatch) room.match;
-        if (!member.player.color().equals(match.currentTurn())) {
+        String currentTurn =
+            room.match instanceof OmokMatch omok
+                ? omok.currentTurn()
+                : ((OthelloMatch) room.match).currentTurn();
+        if (!member.player.color().equals(currentTurn)) {
             throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
         }
         try {
-            // 순수 규칙 엔진이 좌표 유효성, 뒤집기, 패스, 종료를 계산합니다.
-            match.play(request.row(), request.col());
+            // 순수 규칙 엔진이 좌표 유효성과 종료를 계산합니다.
+            // 오셀로는 뒤집기·패스를, 오목은 다섯 목·장목·쌍삼 금수를 판정합니다.
+            if (room.match instanceof OmokMatch omok) {
+                omok.play(request.row(), request.col());
+            } else {
+                ((OthelloMatch) room.match).play(request.row(), request.col());
+            }
         } catch (IllegalArgumentException exception) {
             throw error(HttpStatus.BAD_REQUEST, "INVALID_MOVE", exception.getMessage());
         }
         // 게임이 끝났다면 방도 finished로 바꾸고 성공한 변경에 대해서만 버전을 증가시킵니다.
-        room.status = match.finished() ? "finished" : "playing";
+        room.status = room.match.finished() ? "finished" : "playing";
         // 패스와 종료도 새 보드에 포함되므로 같은 상태 메시지 하나로 두 화면을 동기화합니다.
         return publishChange(room);
     }
@@ -512,6 +527,63 @@ public class RoomService {
         return publishChange(room);
     }
 
+    // 오목의 쌍삼 허용 여부는 그 판의 흑(선공)이 첫 수를 두기 전에만 정할 수 있습니다.
+    // 검사 순서: 인증 → 게임 종류 → 입력 형식 → 판 번호 → 진행 상태 → 연결 → 흑 여부 → 첫 수 전.
+    public synchronized RoomView omokOptions(
+        String code,
+        String token,
+        OmokOptionsRequest request
+    ) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        if (!"omok".equals(room.gameType)) {
+            throw error(HttpStatus.CONFLICT, "WRONG_GAME", "오목 방이 아닙니다.");
+        }
+        if (
+            request == null ||
+            request.allowDoubleThree() == null ||
+            request.gameNumber() == null ||
+            request.gameNumber() < 1
+        ) {
+            throw error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_OPTION",
+                "쌍삼 허용 여부와 게임 번호가 필요합니다."
+            );
+        }
+        if (request.gameNumber() != room.gameNumber) {
+            throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
+        }
+        if (!"playing".equals(room.status)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "NOT_PLAYING",
+                "진행 중인 오목에서만 규칙을 정할 수 있습니다."
+            );
+        }
+        requireConnected(room);
+        if (!"black".equals(member.player.color())) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "NOT_FIRST_PLAYER",
+                "흑(선공)만 쌍삼 규칙을 정할 수 있어요."
+            );
+        }
+        OmokMatch match = (OmokMatch) room.match;
+        if (match.started()) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "GAME_STARTED",
+                "첫 수를 둔 뒤에는 규칙을 바꿀 수 없어요."
+            );
+        }
+        // 같은 값을 다시 보내면 버전을 올리거나 상대에게 중복 알림을 보내지 않습니다.
+        if (!match.setAllowDoubleThree(request.allowDoubleThree())) {
+            return view(room);
+        }
+        return publishChange(room);
+    }
+
     // 두 기기가 같은 게임 번호로 동시에 동의해도 잠금 안에서 순서대로 반영되므로 한 번만 시작합니다.
     // revision을 입력으로 받으면 첫 동의가 버전을 올려 두 번째 정상 동의까지 거절되므로 gameNumber를 씁니다.
     public synchronized RoomView rematch(String code, String token, RematchRequest request) {
@@ -562,8 +634,9 @@ public class RoomService {
 
     // 참가 ID·닉네임·토큰은 유지하고 돌 색상과 게임 상태만 초기화합니다.
     // 방 전체 revision은 초기화하지 않아 이전 판의 지연 응답이 새 보드를 덮어쓰지 못하게 합니다.
+    // 오셀로와 오목은 흑이 선공이므로 흑백을 바꿔 선공을 교대합니다.
     private void startNextGame(Room room) {
-        if ("othello".equals(room.gameType)) {
+        if ("othello".equals(room.gameType) || "omok".equals(room.gameType)) {
             room.members.replaceAll(member -> {
                 Player player = member.player;
                 String nextColor = "black".equals(player.color()) ? "white" : "black";
@@ -792,7 +865,8 @@ public class RoomService {
             room.match instanceof MoleMatch match ? match.snapshot() : null,
             room.match instanceof BellMatch match ? match.snapshot() : null,
             room.match instanceof PongMatch match ? match.snapshot() : null,
-            room.match instanceof MemoryMatch match ? match.snapshot() : null
+            room.match instanceof MemoryMatch match ? match.snapshot() : null,
+            room.match instanceof OmokMatch match ? match.snapshot() : null
         );
     }
 

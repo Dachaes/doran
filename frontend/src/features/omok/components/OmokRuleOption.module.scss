@@ -1,0 +1,50 @@
+// 판 위쪽에 놓이는 규칙 안내 영역입니다. 선택 전과 확정 후의 높이를 비슷하게 맞춰 판이 덜 흔들리게 합니다.
+.option,
+.locked {
+  margin: 14px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  text-align: center;
+}
+
+// 체크박스와 글자를 하나의 클릭 가능한 라벨로 묶고, 손가락으로 누르기 쉬운 높이를 줍니다.
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 14px;
+  cursor: pointer;
+
+  // 브라우저 기본 체크박스를 쓰고 accent-color로 브랜드 색상만 맞춥니다.
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--color-primary);
+    cursor: inherit;
+  }
+  &:has(input:disabled) {
+    cursor: default;
+    color: var(--color-muted);
+  }
+}
+.help {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.locked {
+  color: var(--color-muted);
+  font-size: 13px;
+  strong {
+    margin-left: 6px;
+    color: var(--color-text);
+    font-weight: 600;
+  }
+}

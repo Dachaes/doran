@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Room } from '../types'
 import type { ConnectionStatus } from '../realtime/protocol'
-import { closedRoomMessage, remainingSeconds } from './recoveryState'
+import { closedRoomMessage, isGameFinished, remainingSeconds } from './recoveryState'
 import styles from './RecoveryNotice.module.scss'
 
 // 카운트다운만 매초 갱신해 보드 전체를 다시 그리지 않습니다. 초가 0이어도 종료 결정은 서버가 합니다.
@@ -30,14 +30,7 @@ interface RecoveryNoticeProps {
 
 // 본인 연결, 상대 연결, 복구 기한 종료를 구분해 사용자가 현재 입력이 막힌 이유를 알 수 있게 합니다.
 export function RecoveryNotice({ room, status, serverOffset, onLobby }: RecoveryNoticeProps) {
-  const finished =
-    room.gameType === 'pong'
-      ? room.pong?.finished
-      : room.gameType === 'timing-bell'
-        ? room.bell?.finished
-        : room.gameType === 'whack-a-mole'
-          ? room.mole?.finished
-          : room.game?.status === 'finished'
+  const finished = isGameFinished(room)
   if (room.status === 'closed') {
     return (
       <section className={styles.notice} aria-label="방 종료 안내">

@@ -21,9 +21,9 @@ test('desktop mouse and mobile drag play server pong, recover, finish and rematc
   guest.on('pageerror', error => errors.push(error.message))
   try {
     await host.goto('/')
-    // 퐁 뒤에 카드 짝 맞추기가 추가되어 개발 순서상 뒤에서 두 번째입니다.
+    // 개발 순서상 네 번째 게임입니다. 뒤에 카드 짝 맞추기와 오목이 추가되었습니다.
     await expect(
-      host.getByRole('region', { name: '게임 목록' }).getByRole('button').nth(-2),
+      host.getByRole('region', { name: '게임 목록' }).getByRole('button').nth(3),
     ).toContainText('퐁')
     await host.getByRole('button', { name: /퐁/ }).click()
     await expect(host.getByText('퐁 로비', { exact: true })).toBeVisible()
@@ -31,6 +31,12 @@ test('desktop mouse and mobile drag play server pong, recover, finish and rematc
     await host.getByRole('button', { name: '방 만들기', exact: true }).click()
     await expect(host.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     const code = new URL(host.url()).pathname.split('/').at(-1)!
+    // 홈으로 나가도 다른 게임처럼 참가 중이던 퐁 방으로 돌아갈 수 있습니다.
+    await host.goto('/')
+    const resume = host.getByRole('region', { name: '이전 방 복귀', exact: true })
+    await expect(resume).toContainText(`참가 중이던 퐁 방이 있어요. ${code}`)
+    await resume.getByRole('button', { name: '이전 방으로 돌아가기', exact: true }).click()
+    await expect(host.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     await guest.goto(host.url())
     await expect(guest.getByText('둘이서, 퐁', { exact: true })).toBeVisible()
     await guest.getByLabel('닉네임', { exact: true }).fill('지훈')

@@ -1,0 +1,133 @@
+// 15줄 판이 너무 작아지지 않도록 오셀로보다 조금 넓은 최대 480px을 씁니다.
+// 좁은 화면에서는 좌우 16px 여백만 남겨 가로 스크롤 없이 판이 화면 너비에 맞춰 줄어듭니다.
+.game {
+  width: min(100% - 32px, 480px);
+  margin: 28px auto 0;
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+}
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  p {
+    margin-bottom: 6px;
+    font-size: 0.875rem;
+    color: var(--color-primary-hover);
+  }
+  h1 {
+    font-size: clamp(1.35rem, 5vw, 1.7rem);
+    letter-spacing: -0.04em;
+  }
+  > span {
+    font-size: 0.875rem;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+}
+
+// 현재 차례와 진행 안내입니다. 문구 길이가 바뀌어도 판이 위아래로 흔들리지 않게 최소 높이를 둡니다.
+.message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  text-align: center;
+  line-height: 1.5;
+}
+.turnStone {
+  display: inline-flex;
+}
+.error {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-error);
+  font-size: 13px;
+  text-align: center;
+}
+
+// 게임 종료 시 판 위에 나타나는 결과 카드입니다. 오셀로 결과 카드와 같은 토큰을 씁니다.
+.result {
+  margin-bottom: 16px;
+  padding: 20px 16px;
+  text-align: center;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  h2 {
+    margin-top: 6px;
+    font-size: 23px;
+    font-weight: 650;
+  }
+}
+.eyebrow {
+  color: var(--color-primary-hover);
+  font-size: 12px;
+}
+.description {
+  margin: 8px 0 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  text-align: center;
+}
+// 방 나가기는 보조 동작이므로 배경 없는 텍스트 버튼으로 표현하되 클릭 높이는 확보합니다.
+.leave {
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 18px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--color-muted);
+  &:hover {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+// 접이식 규칙 안내입니다. 오셀로의 RulesHelp와 같은 모양을 사용합니다.
+.rules {
+  margin: 13px 8px 0;
+  border-top: 1px solid var(--color-border);
+  padding-top: 17px;
+  font-size: 12px;
+  color: var(--color-muted);
+  line-height: 1.8;
+  summary {
+    width: fit-content;
+    margin: 0 auto;
+    cursor: pointer;
+    &:hover {
+      color: var(--color-text);
+    }
+  }
+  ul {
+    padding-left: 18px;
+    margin: 16px 0 12px;
+  }
+  li + li {
+    margin-top: 7px;
+  }
+  p {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 480px) {
+  .game {
+    margin-top: 20px;
+  }
+}

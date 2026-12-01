@@ -6,6 +6,7 @@ import com.example.backend.room.RoomDtos.CreateRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.NicknameRequest;
+import com.example.backend.room.RoomDtos.OmokOptionsRequest;
 import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomDtos.Preview;
 import com.example.backend.room.RoomDtos.RematchRequest;
@@ -99,7 +100,7 @@ public class RoomController {
         return rooms.state(code, bearer(authorization));
     }
 
-    // 인증 토큰과 착수 좌표/버전을 전달합니다. 토큰으로 누구의 요청인지 서버가 결정합니다.
+    // 오셀로와 오목의 착수입니다. 인증 토큰과 착수 좌표/버전을 전달합니다. 토큰으로 누구의 요청인지 서버가 결정합니다.
     @PostMapping("/{code}/moves")
     public RoomView move(
         @PathVariable String code,
@@ -146,6 +147,16 @@ public class RoomController {
         @RequestBody CardRequest request
     ) {
         return rooms.selectCard(code, bearer(authorization), request);
+    }
+
+    // 오목의 첫 수 전 쌍삼 허용 여부를 정합니다. 권한·시점 검사는 서비스가 담당합니다.
+    @PutMapping("/{code}/omok-options")
+    public RoomView omokOptions(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody OmokOptionsRequest request
+    ) {
+        return rooms.omokOptions(code, bearer(authorization), request);
     }
 
     // 본인의 재대결 동의를 설정/취소합니다. 클라이언트가 다른 참가자의 ID를 지정할 수 없습니다.
