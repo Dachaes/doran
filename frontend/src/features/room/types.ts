@@ -1,4 +1,5 @@
-import type { OthelloState, DiscColor } from '../othello/types'
+import type { PlayerColor } from '../board/types'
+import type { OthelloState } from '../othello/types'
 import type { PlayerPresence, CloseReason } from './recovery/types'
 import type { MoleState } from '../mole/types'
 import type { BellState } from '../bell/types'
@@ -14,9 +15,7 @@ export interface Player {
   // 서버가 방 참가 시 발급합니다. 닉네임 대신 비교 및 React key에 사용합니다.
   playerId: string
   nickname: string
-  // 기존 방 데이터와의 호환용 필드이며 현재 서버는 항상 null을 반환합니다.
-  userId?: string | null
-  color: DiscColor
+  color: PlayerColor
 }
 
 // 게임 목록은 model/gameType.ts의 gameTypes 배열 한 곳에서만 관리합니다.
@@ -39,6 +38,8 @@ export interface RoomPreview {
 // 인증된 참가자가 받는 방 전체 상태입니다. 보드는 서버 응답을 기준으로 표시합니다.
 export interface Room {
   gameType: GameType
+  // 게임별 판 상태입니다. 이 방 게임의 필드에만 값이 있고, 판이 시작되기 전(대기실)에는 모두 null입니다.
+  othello?: OthelloState | null
   mole?: MoleState | null
   bell?: BellState | null
   pong?: PongState | null
@@ -49,7 +50,6 @@ export interface Room {
   code: string
   status: RoomStatus
   players: Player[]
-  game: OthelloState | null
   // 입장·착수 등 상태가 바뀔 때 증가합니다. 숫자가 클수록 최신 상태입니다.
   revision: number
   // 재대결이 시작될 때 증가합니다. 지난 판에서 보낸 요청을 새 판에 적용하지 않기 위한 번호입니다.

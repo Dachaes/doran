@@ -2,38 +2,10 @@ import type { GameType, RoomSession } from '../types'
 import { isGameType } from './gameType.ts'
 import { clearRoomSnapshot } from '../recovery/recoveryStorage.ts'
 
-// 방마다 저장 키를 나눠 다른 방의 참가 정보가 섞이지 않게 합니다.
+// 방마다 저장 키를 나눠 다른 방의 참가 정보가 섞이지 않게 합니다. 키에 게임 종류도 넣어
+// 같은 방 코드라도 다른 게임의 토큰을 가져오지 않습니다.
 const key = (code: string, gameType: GameType) => `nolja:room:${gameType}:${code}`
 const activeRoomKey = (gameType: GameType) => `nolja:active-room:${gameType}`
-
-// 기존 링크의 참가자는 확인된 게임 종류로만 이전합니다. 다른 게임의 토큰을 가져오지 않습니다.
-function migrateLegacySession(code: string, gameType: GameType) {
-  const legacyKey = `nolja:room:${code}`
-  const raw = sessionStorage.getItem(legacyKey)
-  if (!raw) {
-    return null
-  }
-  const saved = JSON.parse(sessionStorage.getItem(`nolja:recovery:${code}`) ?? 'null')
-  const previousType = saved?.room?.gameType ?? 'othello'
-  if (previousType !== gameType) {
-    return null
-  }
-  const session = { ...JSON.parse(raw), gameType }
-  sessionStorage.setItem(key(code, gameType), JSON.stringify(session))
-  if (saved) {
-    sessionStorage.setItem(
-      `nolja:recovery:${gameType}:${code}`,
-      JSON.stringify({ ...saved, room: { ...saved.room, gameType } }),
-    )
-  }
-  if (sessionStorage.getItem('nolja:active-room') === code) {
-    sessionStorage.setItem(activeRoomKey(gameType), code)
-    sessionStorage.removeItem('nolja:active-room')
-  }
-  sessionStorage.removeItem(legacyKey)
-  sessionStorage.removeItem(`nolja:recovery:${code}`)
-  return session
-}
 
 // sessionStorage는 탭 단위이며 같은 탭의 새로고침 후에도 남아 있습니다.
 // 탭 복제 시에는 브라우저가 값을 복사할 수 있으므로 두 기기 테스트는 별도 브라우저 세션을 씁니다.
@@ -41,7 +13,7 @@ function migrateLegacySession(code: string, gameType: GameType) {
 export function readSession(code: string, gameType: GameType): RoomSession | null {
   try {
     const raw = sessionStorage.getItem(key(code, gameType))
-    const value: unknown = raw ? JSON.parse(raw) : migrateLegacySession(code, gameType)
+    const value: unknown = raw ? JSON.parse(raw) : null
     if (
       value &&
       typeof value === 'object' &&
@@ -80,8 +52,7 @@ export function saveSession(code: string, session: RoomSession) {
 // 뒤로 가기 등으로 로비에 도착해도 기존 참가 정보가 있는 방으로 돌아갈 수 있습니다.
 export function readActiveRoom(gameType: GameType): string | null {
   try {
-    const code =
-      sessionStorage.getItem(activeRoomKey(gameType)) ?? sessionStorage.getItem('nolja:active-room')
+    const code = sessionStorage.getItem(activeRoomKey(gameType))
     return code && /^[A-HJ-NP-Z2-9]{6}$/.test(code) && readSession(code, gameType) ? code : null
   } catch {
     return null

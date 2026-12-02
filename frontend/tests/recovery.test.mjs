@@ -8,6 +8,7 @@ import {
 import {
   allPlayersConnected,
   isGameFinished,
+  isGameStarted,
   remainingSeconds,
 } from '../src/features/room/recovery/recoveryState.ts'
 import {
@@ -50,9 +51,16 @@ function snapshot() {
     closeReason: null,
     serverTime: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 60000).toISOString(),
-    game: createInitialGame(),
-    players: [{ playerId: session.playerId, nickname: '민서', color: 'black', userId: null }],
-    presence: [{ playerId: session.playerId, connected: true, reconnectDeadline: null }],
+    othello: createInitialGame(),
+    // 진행 중인 판이 있으면 두 사람이 모두 있어야 올바른 응답입니다.
+    players: [
+      { playerId: session.playerId, nickname: '민서', color: 'black' },
+      { playerId: 'guest-id', nickname: '지훈', color: 'white' },
+    ],
+    presence: [
+      { playerId: session.playerId, connected: true, reconnectDeadline: null },
+      { playerId: 'guest-id', connected: true, reconnectDeadline: null },
+    ],
   }
 }
 
@@ -139,11 +147,11 @@ test('pause eligibility and countdown use server time without inventing a winner
 })
 
 // 닫힌 방 안내는 게임마다 다른 상태 필드에서 정상 종료 여부를 읽어야 합니다.
-// 카드 짝 맞추기 방은 오셀로 상태(game)가 비어 있으므로 memory를 봐야 합니다.
+// 카드 짝 맞추기 방은 오셀로 상태(othello)가 비어 있으므로 memory를 봐야 합니다.
 test('finished games are read from the state field of each game type', () => {
-  const base = { ...snapshot(), game: null }
+  const base = { ...snapshot(), othello: null }
   for (const [gameType, field, finished, playing] of [
-    ['othello', 'game', { status: 'finished' }, { status: 'playing' }],
+    ['othello', 'othello', { status: 'finished' }, { status: 'playing' }],
     ['whack-a-mole', 'mole', { finished: true }, { finished: false }],
     ['timing-bell', 'bell', { finished: true }, { finished: false }],
     ['pong', 'pong', { finished: true }, { finished: false }],
@@ -158,7 +166,24 @@ test('finished games are read from the state field of each game type', () => {
   }
   // 다른 게임의 상태가 끝났어도 이 방의 게임이 끝난 것으로 보지 않습니다.
   assert.equal(
-    isGameFinished({ ...base, gameType: 'card-match', game: { status: 'finished' } }),
+    isGameFinished({ ...base, gameType: 'card-match', othello: { status: 'finished' } }),
+    false,
+  )
+})
+
+// 시작 전에 닫힌 방은 보관할 보드가 없으므로 "마지막 보드를 보관했다"는 안내 대신 다른 안내를 보여 줍니다.
+test('a room is started only when its own game state exists', () => {
+  const closedWaiting = {
+    ...snapshot(),
+    status: 'closed',
+    closeReason: 'reconnect_timeout',
+    othello: null,
+  }
+  assert.equal(isGameStarted(closedWaiting), false)
+  assert.equal(isGameStarted({ ...closedWaiting, othello: createInitialGame() }), true)
+  // 다른 게임의 상태 필드는 이 방의 시작 여부와 관계없습니다.
+  assert.equal(
+    isGameStarted({ ...closedWaiting, gameType: 'omok', othello: createInitialGame() }),
     false,
   )
 })
@@ -170,7 +195,7 @@ test('same room code cannot mix the two games, caches or active recovery slots',
     ...othello,
     gameType: 'whack-a-mole',
     status: 'waiting',
-    game: null,
+    othello: null,
     mole: null,
     revision: 1,
   }
@@ -198,27 +223,14 @@ test('same room code cannot mix the two games, caches or active recovery slots',
   }
 })
 
-test('legacy sessions migrate only into the game stored with their snapshot', () => {
+// 게임 종류가 없던 옛 저장 키(nolja:room:{코드}, nolja:active-room)는 더 이상 읽지 않습니다.
+// 어느 게임의 토큰인지 알 수 없으므로 참가 정보로 쓰지 않고, 사용자는 초대 링크로 다시 입장합니다.
+test('old storage keys without a game type are not used as sessions', () => {
   const oldSession = { playerId: session.playerId, token: session.token }
-  const room = {
-    ...snapshot(),
-    gameType: 'whack-a-mole',
-    status: 'waiting',
-    game: null,
-    mole: null,
-  }
   sessionStorage.setItem('nolja:room:ABCDEF', JSON.stringify(oldSession))
   sessionStorage.setItem('nolja:active-room', 'ABCDEF')
-  sessionStorage.setItem(
-    'nolja:recovery:ABCDEF',
-    JSON.stringify({ playerId: session.playerId, room, savedAt: Date.now() }),
-  )
-  assert.equal(readSession(room.code, 'othello'), null)
-  assert.equal(readActiveRoom('othello'), null)
-  assert.deepEqual(readSession(room.code, 'whack-a-mole'), {
-    ...oldSession,
-    gameType: 'whack-a-mole',
-  })
-  assert.equal(readActiveRoom('whack-a-mole'), room.code)
-  assert.equal(sessionStorage.getItem('nolja:room:ABCDEF'), null)
+  for (const gameType of ['othello', 'whack-a-mole']) {
+    assert.equal(readSession('ABCDEF', gameType), null, gameType)
+    assert.equal(readActiveRoom(gameType), null, gameType)
+  }
 })

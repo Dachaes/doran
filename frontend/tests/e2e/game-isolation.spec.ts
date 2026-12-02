@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { createInitialGame } from '../fixtures/othello'
 
 test('home shows games in development order', async ({ page }) => {
   await page.goto('/')
@@ -125,7 +124,7 @@ for (const type of ['othello', undefined]) {
             status: 'waiting',
             revision: 0,
             gameNumber: 1,
-            players: [{ playerId: 'host-id', nickname: '민서', color: 'black', userId: null }],
+            players: [{ playerId: 'host-id', nickname: '민서', color: 'black' }],
             presence: [
               {
                 playerId: 'host-id',
@@ -138,7 +137,7 @@ for (const type of ['othello', undefined]) {
             closeReason: null,
             serverTime: new Date().toISOString(),
             expiresAt: new Date(Date.now() + 360000).toISOString(),
-            game: createInitialGame(),
+            othello: null,
             mole: null,
           },
         }),

@@ -1,4 +1,5 @@
 import type { GameProps } from '../room/game/types'
+import { LeaveButton } from '../room/components/LeaveButton'
 import type { BellState } from './types'
 import { BellIcon } from './components/BellIcon'
 import { bellClock, secondsLabel } from './model'
@@ -157,9 +158,7 @@ export function BellGame({
         </p>
       </details>
       {!game.finished && (
-        <button type="button" className={styles.leave} disabled={leaving} onClick={onLeave}>
-          {leaving ? '나가는 중…' : '방 나가기'}
-        </button>
+        <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
       )}
     </main>
   )

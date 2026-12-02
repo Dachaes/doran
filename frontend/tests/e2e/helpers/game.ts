@@ -42,7 +42,7 @@ export async function finishGame(host: Page, guest: Page, seed = 42): Promise<Ro
   const hostSession = await sessionOf(host, code)
   const guestSession = await sessionOf(guest, code)
   const sessions = [hostSession, guestSession]
-  const initial = await host.request.get(`${origin}/api/rooms/${code}/state`, {
+  const initial = await host.request.get(`${origin}/api/games/othello/rooms/${code}/state`, {
     headers: { Authorization: `Bearer ${hostSession.token}` },
   })
   expect(initial.ok()).toBe(true)
@@ -50,14 +50,14 @@ export async function finishGame(host: Page, guest: Page, seed = 42): Promise<Ro
   let steps = 0
   while (room.status === 'playing') {
     expect(++steps).toBeLessThanOrEqual(60)
-    const active = room.players.find(player => player.color === room.game.currentTurn)!
+    const active = room.players.find(player => player.color === room.othello!.currentTurn)!
     const session = sessions.find(value => value.playerId === active.playerId)!
-    const moves = getLegalMoves(room.game.board, active.color)
+    const moves = getLegalMoves(room.othello!.board, active.color)
     // 고정된 난수 수순으로 같은 실패를 재현할 수 있게 합니다.
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     const move = moves[seed % moves.length]
     const device = session.playerId === hostSession.playerId ? host : guest
-    const response = await device.request.post(`${origin}/api/rooms/${code}/moves`, {
+    const response = await device.request.post(`${origin}/api/games/othello/rooms/${code}/moves`, {
       headers: { Authorization: `Bearer ${session.token}` },
       data: { ...move, revision: room.revision },
     })

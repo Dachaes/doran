@@ -61,13 +61,14 @@ test('room snapshots of unknown game types are rejected', () => {
     closeReason: null,
     serverTime: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 60000).toISOString(),
-    game: createInitialGame(),
-    players: [{ playerId: 'host', nickname: '민서', color: 'black', userId: null }],
+    othello: null,
+    players: [{ playerId: 'host', nickname: '민서', color: 'black' }],
     presence: [{ playerId: 'host', connected: true, reconnectDeadline: null }],
   }
-  // 오셀로는 방을 만들 때 보드도 생기므로 대기실에서도 보드가 있는 응답이 정상입니다.
   assert.equal(isRoomSnapshot(room), true)
-  assert.equal(isRoomSnapshot({ ...room, game: null }), false)
+  assert.equal(isRoomSnapshot({ ...room, othello: undefined }), true)
+  // 오셀로도 다른 게임처럼 방장이 시작을 눌러야 보드가 생기므로, 대기실 응답에 보드가 있으면 잘못된 응답입니다.
+  assert.equal(isRoomSnapshot({ ...room, othello: createInitialGame() }), false)
   assert.equal(isRoomSnapshot({ ...room, gameType: 'chess' }), false)
   assert.equal(isRoomSnapshot({ ...room, gameType: undefined }), false)
 })

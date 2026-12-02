@@ -1,8 +1,7 @@
 package com.example.backend.omok;
 
-import com.example.backend.omok.OmokState.Position;
-import java.util.ArrayList;
-import java.util.Arrays;
+import com.example.backend.game.board.BoardGrid;
+import com.example.backend.game.board.Position;
 import java.util.List;
 
 /**
@@ -46,7 +45,7 @@ public final class OmokRules {
     // 바깥 배열과 각 행 배열을 모두 복사합니다. 문자열·Position·불변 목록은 공유해도 안전합니다.
     public static OmokState copy(OmokState game) {
         return new OmokState(
-            copyBoard(game.board()),
+            BoardGrid.copy(game.board()),
             game.currentTurn(),
             game.status(),
             game.lastMove(),
@@ -63,7 +62,7 @@ public final class OmokRules {
             throw new IllegalStateException("첫 수를 둔 뒤에는 규칙을 바꿀 수 없어요.");
         }
         return new OmokState(
-            copyBoard(game.board()),
+            BoardGrid.copy(game.board()),
             game.currentTurn(),
             game.status(),
             game.lastMove(),
@@ -79,14 +78,14 @@ public final class OmokRules {
         if (!"playing".equals(game.status())) {
             throw new IllegalArgumentException("이미 끝난 게임입니다.");
         }
-        if (!inside(row, col)) {
+        if (!BoardGrid.inside(game.board(), row, col)) {
             throw new IllegalArgumentException("판 안의 교차점을 골라 주세요.");
         }
         if (game.board()[row][col] != null) {
             throw new IllegalArgumentException("이미 돌이 놓인 자리입니다.");
         }
         String color = game.currentTurn();
-        String[][] board = copyBoard(game.board());
+        String[][] board = BoardGrid.copy(game.board());
         board[row][col] = color;
 
         // 1) 정확히 다섯 개가 이어지면 금수 여부와 관계없이 바로 승리합니다.
@@ -108,7 +107,7 @@ public final class OmokRules {
             throw new IllegalArgumentException(DOUBLE_THREE_MESSAGE);
         }
         // 3) 다음 사람이 둘 곳이 없으면(판이 가득 찬 경우 포함) 무승부로 끝냅니다.
-        String opponent = opposite(color);
+        String opponent = BoardGrid.opposite(color);
         boolean playing = hasLegalMove(board, opponent, game.allowDoubleThree());
         return new OmokState(
             board,
@@ -157,7 +156,7 @@ public final class OmokRules {
     static List<Position> exactFive(String[][] board, int row, int col) {
         String color = board[row][col];
         for (int[] direction : DIRECTIONS) {
-            List<Position> line = run(board, row, col, direction[0], direction[1], color);
+            List<Position> line = BoardGrid.run(board, row, col, direction[0], direction[1], color);
             if (line.size() == 5) {
                 return line;
             }
@@ -192,7 +191,7 @@ public final class OmokRules {
         for (int step = -4; step <= 4; step++) {
             int r = row + dr * step;
             int c = col + dc * step;
-            if (step == 0 || !inside(r, c) || board[r][c] != null) {
+            if (step == 0 || !BoardGrid.inside(board, r, c) || board[r][c] != null) {
                 continue;
             }
             board[r][c] = color;
@@ -219,7 +218,7 @@ public final class OmokRules {
         int originRow,
         int originCol
     ) {
-        List<Position> line = run(board, r, c, dr, dc, color);
+        List<Position> line = BoardGrid.run(board, r, c, dr, dc, color);
         if (line.size() != 4 || !line.contains(new Position(originRow, originCol))) {
             return false;
         }
@@ -241,56 +240,14 @@ public final class OmokRules {
         int dc,
         String color
     ) {
-        if (!inside(r, c) || board[r][c] != null) {
+        if (!BoardGrid.inside(board, r, c) || board[r][c] != null) {
             return false;
         }
         int beyondRow = r + dr;
         int beyondCol = c + dc;
-        return !inside(beyondRow, beyondCol) || !color.equals(board[beyondRow][beyondCol]);
-    }
-
-    // (row, col)을 지나며 같은 색이 끊김 없이 이어진 돌을 한쪽 끝부터 순서대로 반환합니다.
-    private static List<Position> run(
-        String[][] board,
-        int row,
-        int col,
-        int dr,
-        int dc,
-        String color
-    ) {
-        int startRow = row;
-        int startCol = col;
-        // 반대 방향으로 끝까지 이동해 시작점을 찾은 뒤, 정방향으로 모읍니다.
-        while (
-            inside(startRow - dr, startCol - dc) &&
-            color.equals(board[startRow - dr][startCol - dc])
-        ) {
-            startRow -= dr;
-            startCol -= dc;
-        }
-        List<Position> line = new ArrayList<>();
-        for (
-            int r = startRow, c = startCol;
-            inside(r, c) && color.equals(board[r][c]);
-            r += dr, c += dc
-        ) {
-            line.add(new Position(r, c));
-        }
-        return line;
-    }
-
-    private static String[][] copyBoard(String[][] board) {
-        return Arrays.stream(board)
-            .map(String[]::clone)
-            .toArray(String[][]::new);
-    }
-
-    // 배열 접근 전에 경계를 확인하고, 반대 색상 계산을 공통화합니다.
-    private static boolean inside(int row, int col) {
-        return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
-    }
-
-    private static String opposite(String color) {
-        return "black".equals(color) ? "white" : "black";
+        return (
+            !BoardGrid.inside(board, beyondRow, beyondCol) ||
+            !color.equals(board[beyondRow][beyondCol])
+        );
     }
 }

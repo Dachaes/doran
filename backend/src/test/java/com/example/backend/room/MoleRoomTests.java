@@ -167,6 +167,33 @@ class MoleRoomTests {
     }
 
     @Test
+    // 다른 HTTP 게임 입력과 같이 대기실과 끝난 판의 입력은 NOT_PLAYING으로 거절합니다.
+    // 처리 중에 시간이 다 되어 끝나는 경우(아래 serverEndsAt… 테스트)는 오류 없이 종료 상태를 돌려줍니다.
+    void hitsBeforeStartOrAfterFinishAreRejectedAsNotPlaying() {
+        Admission waitingHost = rooms.create("waiting", "whack-a-mole");
+        assertEquals(
+            "NOT_PLAYING",
+            assertThrows(RoomException.class, () ->
+                rooms.hit(
+                    waitingHost.room().code(),
+                    waitingHost.token(),
+                    new HitRequest(0, null, 1)
+                )
+            ).code()
+        );
+        var started = start();
+        clock.now = started.mole().endsAt();
+        rooms.tickRooms(GameType.MOLE);
+        assertEquals("finished", rooms.state(code, host.token()).status());
+        assertEquals(
+            "NOT_PLAYING",
+            assertThrows(RoomException.class, () ->
+                rooms.hit(code, host.token(), new HitRequest(0, null, 1))
+            ).code()
+        );
+    }
+
+    @Test
     void serverEndsAtThirtySecondsAndRematchResetsScoresAndRejectsOldHits() {
         var started = start();
         var target = active(started).getFirst();
@@ -210,7 +237,7 @@ class MoleRoomTests {
                 rooms.move(code, host.token(), new MoveRequest(2, 3, state.revision()))
             ).code()
         );
-        var othello = rooms.create("other");
+        var othello = rooms.create("other", "othello");
         assertEquals(
             "WRONG_GAME",
             assertThrows(RoomException.class, () ->

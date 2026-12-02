@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { GameProps } from '../room/game/types'
+import { LeaveButton } from '../room/components/LeaveButton'
 import { SnakeBoard } from './components/SnakeBoard'
 import { useSnakeInput } from './hooks/useSnakeInput'
 import { countdownSeconds, directionFromKey, snakeResult, snakeView } from './model'
@@ -146,9 +147,7 @@ export function SnakeGame({
         </p>
       </details>
       {!game.finished && (
-        <button type="button" className={styles.leave} disabled={leaving} onClick={onLeave}>
-          {leaving ? '나가는 중…' : '방 나가기'}
-        </button>
+        <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
       )}
     </main>
   )

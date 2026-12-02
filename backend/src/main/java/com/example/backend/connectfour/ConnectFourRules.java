@@ -1,8 +1,7 @@
 package com.example.backend.connectfour;
 
-import com.example.backend.connectfour.ConnectFourState.Position;
-import java.util.ArrayList;
-import java.util.Arrays;
+import com.example.backend.game.board.BoardGrid;
+import com.example.backend.game.board.Position;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -49,7 +48,7 @@ public final class ConnectFourRules {
     // 바깥 배열과 각 행 배열을 모두 복사합니다. 문자열·Position·불변 목록은 공유해도 안전합니다.
     public static ConnectFourState copy(ConnectFourState game) {
         return new ConnectFourState(
-            copyBoard(game.board()),
+            BoardGrid.copy(game.board()),
             game.currentTurn(),
             game.status(),
             game.lastMove(),
@@ -73,7 +72,7 @@ public final class ConnectFourRules {
             throw new IllegalArgumentException("가득 찬 열에는 둘 수 없어요.");
         }
         String color = game.currentTurn();
-        String[][] board = copyBoard(game.board());
+        String[][] board = BoardGrid.copy(game.board());
         board[row][col] = color;
         Position move = new Position(row, col);
         int moveCount = game.moveCount() + 1;
@@ -90,7 +89,7 @@ public final class ConnectFourRules {
         // 3) 그 밖에는 상대 차례로 넘깁니다.
         return new ConnectFourState(
             board,
-            opposite(color),
+            BoardGrid.opposite(color),
             "playing",
             move,
             null,
@@ -115,56 +114,11 @@ public final class ConnectFourRules {
         String color = board[row][col];
         Set<Position> cells = new LinkedHashSet<>();
         for (int[] direction : DIRECTIONS) {
-            List<Position> line = run(board, row, col, direction[0], direction[1], color);
+            List<Position> line = BoardGrid.run(board, row, col, direction[0], direction[1], color);
             if (line.size() >= CONNECT) {
                 cells.addAll(line);
             }
         }
         return List.copyOf(cells);
-    }
-
-    // (row, col)을 지나며 같은 색이 끊김 없이 이어진 말을 한쪽 끝부터 순서대로 반환합니다.
-    private static List<Position> run(
-        String[][] board,
-        int row,
-        int col,
-        int dr,
-        int dc,
-        String color
-    ) {
-        int startRow = row;
-        int startCol = col;
-        // 반대 방향으로 끝까지 이동해 시작점을 찾은 뒤, 정방향으로 모읍니다.
-        while (
-            inside(startRow - dr, startCol - dc) &&
-            color.equals(board[startRow - dr][startCol - dc])
-        ) {
-            startRow -= dr;
-            startCol -= dc;
-        }
-        List<Position> line = new ArrayList<>();
-        for (
-            int r = startRow, c = startCol;
-            inside(r, c) && color.equals(board[r][c]);
-            r += dr, c += dc
-        ) {
-            line.add(new Position(r, c));
-        }
-        return line;
-    }
-
-    private static String[][] copyBoard(String[][] board) {
-        return Arrays.stream(board)
-            .map(String[]::clone)
-            .toArray(String[][]::new);
-    }
-
-    // 배열 접근 전에 경계를 확인하고, 반대 색상 계산을 공통화합니다.
-    private static boolean inside(int row, int col) {
-        return row >= 0 && row < ROWS && col >= 0 && col < COLUMNS;
-    }
-
-    private static String opposite(String color) {
-        return "black".equals(color) ? "white" : "black";
     }
 }

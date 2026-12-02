@@ -31,7 +31,7 @@ class WebOriginTests {
             "https://other.example",
         }) {
             var request = HttpRequest.newBuilder(
-                URI.create("http://localhost:" + port + "/api/rooms")
+                URI.create("http://localhost:" + port + "/api/games/othello/rooms")
             )
                 .header("Origin", origin)
                 .header("Access-Control-Request-Method", "POST")
@@ -54,7 +54,7 @@ class WebOriginTests {
 
     @Test
     void socketHandshakeAllowsConfiguredOriginAndRejectsOtherOrigins() throws Exception {
-        var uri = URI.create("ws://localhost:" + port + "/ws/rooms/ABCDEF");
+        var uri = URI.create("ws://localhost:" + port + "/ws/games/othello/rooms/ABCDEF");
         var socket = client
             .newWebSocketBuilder()
             .header("Origin", "https://doran.example")

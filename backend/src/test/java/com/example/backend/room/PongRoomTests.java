@@ -36,7 +36,7 @@ class PongRoomTests {
     @Test
     void authenticationValidationAndGameIsolationAreEnforced() {
         assertNull(host.room().pong());
-        assertNull(host.room().game());
+        assertNull(host.room().othello());
         assertEquals("pong", rooms.preview(code).gameType());
         assertTrue(state().pong().paused());
         assertEquals(
@@ -79,7 +79,7 @@ class PongRoomTests {
             "GAME_TYPE_MISMATCH",
             assertThrows(RoomException.class, () -> rooms.requireGameType(code, "othello")).code()
         );
-        Admission other = rooms.create("other");
+        Admission other = rooms.create("other", "othello");
         assertEquals(
             "WRONG_GAME",
             assertThrows(RoomException.class, () ->
@@ -137,20 +137,21 @@ class PongRoomTests {
         rooms.steerPaddle(code, guest.token(), new PaddleRequest(100.0, 2));
         tick(20);
         assertEquals(720, state().pong().paddles().getLast().x(), 1e-6);
-        // 형식이 잘못된 값과 다른 방 토큰은 HTTP와 같은 오류로 거절합니다.
+        // 형식이 잘못된 실시간 입력은 연결을 끊는 오류 대신 버립니다. 목표·버전·방송 모두 그대로입니다.
+        // HTTP 입력(paddle)은 같은 값을 INVALID_PADDLE로 거절합니다(위쪽 HTTP 검증 테스트).
+        int before = state().revision();
         for (PaddleRequest invalid : new PaddleRequest[] {
             null,
             new PaddleRequest(null, 1),
             new PaddleRequest(801.0, 1),
             new PaddleRequest(400.0, null),
         }) {
-            assertEquals(
-                "INVALID_PADDLE",
-                assertThrows(RoomException.class, () ->
-                    rooms.steerPaddle(code, host.token(), invalid)
-                ).code()
-            );
+            assertDoesNotThrow(() -> rooms.steerPaddle(code, host.token(), invalid));
         }
+        assertEquals(before, state().revision());
+        tick(20);
+        assertEquals(720, state().pong().paddles().getLast().x(), 1e-6);
+        // 방이 없거나 토큰이 틀린 것은 복구할 수 없으므로 실시간 입력에서도 오류로 알립니다.
         assertEquals(
             "INVALID_SESSION",
             assertThrows(RoomException.class, () ->

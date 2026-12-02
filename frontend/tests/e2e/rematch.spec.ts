@@ -17,8 +17,8 @@ test('both devices see results, cancel and accept rematches, then return to the 
     const invite = host.url()
     const code = new URL(invite).pathname.split('/').at(-1)!
     const finished = await finishGame(host, guest)
-    const score = getScore(finished.game.board)
-    const winner = getWinner(finished.game.board)
+    const score = getScore(finished.othello!.board)
+    const winner = getWinner(finished.othello!.board)
     const hostResult = host.getByRole('region', { name: '게임 결과' })
     const guestResult = guest.getByRole('region', { name: '게임 결과' })
     const title = (color: string) =>

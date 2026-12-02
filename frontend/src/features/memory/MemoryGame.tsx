@@ -1,4 +1,5 @@
 import type { GameProps } from '../room/game/types'
+import { LeaveButton } from '../room/components/LeaveButton'
 import type { MemoryState } from './types'
 import { useMemoryInput } from './hooks/useMemoryInput'
 import { MemoryBoard } from './components/MemoryBoard'
@@ -111,9 +112,7 @@ export function MemoryGame({
         <p>첫 선공은 무작위예요. 재대결에서는 직전 판의 후공이 먼저 시작하고 카드를 새로 섞어요.</p>
       </details>
       {!game.finished && (
-        <button type="button" className={styles.leave} disabled={leaving} onClick={onLeave}>
-          {leaving ? '나가는 중…' : '방 나가기'}
-        </button>
+        <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
       )}
     </main>
   )

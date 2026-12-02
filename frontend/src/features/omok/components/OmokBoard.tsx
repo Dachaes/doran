@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent } from 'react'
-import { Disc } from '../../othello/components/Disc'
-import { coordinateLabel, OMOK_SIZE, STONE_LABEL } from '../model'
+import { Disc } from '../../board/components/Disc'
+import { STONE_LABEL } from '../../board/model'
+import { coordinateLabel, OMOK_SIZE } from '../model'
 import type { OmokBoard as BoardState, Position } from '../types'
 import styles from './OmokBoard.module.scss'
 

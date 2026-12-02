@@ -80,11 +80,7 @@ export function isRoomSnapshot(value: unknown): value is Room {
   }
   const rule = gameStates[room.gameType]
   const state = rule.read(room)
-  // 오셀로는 방을 만들 때 보드도 함께 만들어지므로, 대기실이어도 보드 형식만 확인합니다.
-  if (rule.createdWithRoom) {
-    return rule.isState(state, playerIds)
-  }
-  // 나머지 게임은 방장이 시작을 눌러야 판이 생깁니다. 대기실(또는 대기 중 종료)에는 상태가 없습니다.
+  // 모든 게임은 방장이 시작을 눌러야 판이 생깁니다. 대기실(또는 시작 전에 닫힌 방)에는 상태가 없습니다.
   // 대기실에는 방장 혼자 있을 수도, 상대가 들어와 준비 중일 수도 있습니다.
   if (state == null) {
     return room.status === 'waiting' || room.status === 'closed'

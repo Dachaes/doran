@@ -76,9 +76,9 @@ test('network return reconnects automatically and lobby navigation can resume th
     const origin = new URL(invite).origin
     const headers = { Authorization: `Bearer ${hostSession.token}` }
     const state = await (
-      await host.request.get(`${origin}/api/rooms/${code}/state`, { headers })
+      await host.request.get(`${origin}/api/games/othello/rooms/${code}/state`, { headers })
     ).json()
-    const rejected = await host.request.post(`${origin}/api/rooms/${code}/moves`, {
+    const rejected = await host.request.post(`${origin}/api/games/othello/rooms/${code}/moves`, {
       headers,
       data: { row: 2, col: 3, revision: state.revision },
     })

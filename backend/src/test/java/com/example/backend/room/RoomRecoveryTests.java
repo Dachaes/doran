@@ -16,7 +16,7 @@ class RoomRecoveryTests {
 
     private final MutableClock clock = new MutableClock();
     private final RoomService rooms = new RoomService(clock);
-    private final Admission host = rooms.create("host");
+    private final Admission host = rooms.create("host", "othello");
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final String code = host.room().code();
 
@@ -44,9 +44,9 @@ class RoomRecoveryTests {
         rooms.subscribe(code, guest.token(), restored::add);
         RoomView latest = restored.getLast();
         assertEquals(moved.players(), latest.players());
-        assertTrue(java.util.Arrays.deepEquals(moved.game().board(), latest.game().board()));
-        assertEquals("white", latest.game().currentTurn());
-        assertEquals(moved.game().lastMove(), latest.game().lastMove());
+        assertTrue(java.util.Arrays.deepEquals(moved.othello().board(), latest.othello().board()));
+        assertEquals("white", latest.othello().currentTurn());
+        assertEquals(moved.othello().lastMove(), latest.othello().lastMove());
         assertEquals(moved.gameNumber(), latest.gameNumber());
         assertTrue(
             latest
@@ -86,7 +86,7 @@ class RoomRecoveryTests {
         RoomView closed = hostMessages.getLast();
         assertEquals("closed", closed.status());
         assertEquals("reconnect_timeout", closed.closeReason());
-        assertEquals("playing", closed.game().status()); // 단절을 임의의 승패로 바꾸지 않습니다.
+        assertEquals("playing", closed.othello().status()); // 단절을 임의의 승패로 바꾸지 않습니다.
         List<RoomView> restored = new ArrayList<>();
         rooms.subscribe(code, guest.token(), restored::add);
         assertEquals("closed", restored.getLast().status());

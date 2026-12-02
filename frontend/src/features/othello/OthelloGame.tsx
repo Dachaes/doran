@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { Board } from './components/Board'
 import { GameActions } from './components/GameActions'
 import { OthelloResult } from './components/OthelloResult'
-import { PlayerPanel } from './components/PlayerPanel'
+import { PlayerPanel } from '../board/components/PlayerPanel'
 import { RulesHelp } from './components/RulesHelp'
 import { ScoreBoard } from './components/ScoreBoard'
-import { COLOR_LABEL, getLegalMoves, getScore, getWinner } from './model'
+import { STONE_LABEL } from '../board/model'
+import { getLegalMoves, getScore, getWinner } from './model'
 import type { OthelloState } from './types'
 import type { GameProps } from '../room/game/types'
 import { useOthelloInput } from './hooks/useOthelloInput'
@@ -48,12 +49,12 @@ export function OthelloGame({
   const legalMoves = canPlay && game.currentTurn ? getLegalMoves(game.board, game.currentTurn) : []
   const winner = game.status === 'finished' ? getWinner(game.board) : null
   const passMessage = game.passedPlayer
-    ? `${COLOR_LABEL[game.passedPlayer]}이 둘 곳이 없어 자동으로 패스했어요.`
+    ? `${STONE_LABEL[game.passedPlayer]}이 둘 곳이 없어 자동으로 패스했어요.`
     : ''
   // 화면의 차례/결과를 스크린리더도 전달받을 수 있도록 하나의 문장으로 만듭니다.
   const announcement = game.currentTurn
     ? `${passMessage} ${game.currentTurn === me.color ? '내 차례' : '상대 차례'}입니다.`
-    : `게임 종료. ${winner === 'draw' ? '무승부' : winner ? `${COLOR_LABEL[winner]} 승리` : ''}.`
+    : `게임 종료. ${winner === 'draw' ? '무승부' : winner ? `${STONE_LABEL[winner]} 승리` : ''}.`
 
   return (
     <main className={styles.game} aria-label="오셀로 온라인 대전">

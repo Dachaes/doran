@@ -123,10 +123,10 @@ export const gameInfo: Record<GameType, GameInfo> = {
   },
   snake: {
     name: '뱀 게임',
-    description: '먹이를 먹고 길어지며 끝까지 버텨요!',
+    description: '방향키나 스와이프로 뱀을 움직여 먹이를 먹고 끝까지 버텨요!',
     detail: '2명 · 20×20 판 · 순발력',
     stones: false,
-    lobbyHint: '20×20 판 · 먹이를 먹으면 길어져요 · 먼저 부딪히면 패배!',
+    lobbyHint: '방향키·스와이프로 조작해요 · 먹이를 먹으면 길어져요 · 먼저 부딪히면 패배!',
     inviteHint: '초록색이 내 뱀이에요',
     waitingHint: '3초 카운트다운 뒤 두 뱀이 동시에 출발해요.',
     rematchHint: '출발 위치와 먹이를 초기화하고 카운트다운부터 다시 시작해요.',

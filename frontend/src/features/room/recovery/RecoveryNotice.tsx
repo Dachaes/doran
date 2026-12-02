@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Room } from '../types'
 import type { ConnectionStatus } from '../realtime/protocol'
 import { gameInfo } from '../model/gameType'
-import { closedRoomMessage, isGameFinished, remainingSeconds } from './recoveryState'
+import { closedRoomMessage, isGameFinished, isGameStarted, remainingSeconds } from './recoveryState'
 import styles from './RecoveryNotice.module.scss'
 
 // 카운트다운만 매초 갱신해 보드 전체를 다시 그리지 않습니다. 초가 0이어도 종료 결정은 서버가 합니다.
@@ -31,16 +31,19 @@ interface RecoveryNoticeProps {
 
 // 본인 연결, 상대 연결, 복구 기한 종료를 구분해 사용자가 현재 입력이 막힌 이유를 알 수 있게 합니다.
 export function RecoveryNotice({ room, status, serverOffset, onLobby }: RecoveryNoticeProps) {
-  const finished = isGameFinished(room)
   if (room.status === 'closed') {
+    // 정상 종료된 판은 결과 화면의 버튼으로 로비에 돌아가므로 종료 이유만 알립니다.
+    // 시작 전에 닫힌 방은 보관할 보드가 없고, 진행 중에 닫힌 방은 마지막 보드를 그대로 보여 줍니다.
+    const finished = isGameFinished(room)
+    const help = isGameStarted(room)
+      ? '마지막 보드를 보관했어요. 이 게임의 승패는 기록하지 않습니다.'
+      : '게임을 시작하기 전에 방이 닫혔어요. 새 방을 만들어 다시 초대해 주세요.'
     return (
       <section className={styles.notice} aria-label="방 종료 안내">
         <p role="alert">{closedRoomMessage(room.closeReason)}</p>
         {!finished && (
           <>
-            <p className={styles.help}>
-              마지막 보드를 보관했어요. 이 게임의 승패는 기록하지 않습니다.
-            </p>
+            <p className={styles.help}>{help}</p>
             <button type="button" onClick={onLobby}>
               로비로 돌아가기
             </button>

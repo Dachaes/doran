@@ -1,9 +1,10 @@
+import { boardResult, isBoardCell, isBoardGrid, isBoardPosition } from '../board/model.ts'
 import type { Board, DiscColor, OthelloState, Position } from './types.ts'
 
 // 화면의 착수 힌트·점수 계산과 규칙 테스트에 쓰는 순수 함수 모음입니다.
 // 온라인 게임의 최종 착수 검증은 백엔드 OthelloRules가 수행합니다.
+// 흑·백 이름(STONE_LABEL)은 판 게임 공통 모듈(board/model.ts)에 있습니다.
 export const BOARD_SIZE = 8
-export const COLOR_LABEL: Record<DiscColor, string> = { black: '흑', white: '백' }
 // [행 변화량, 열 변화량]: 현재 칸에서 가로·세로·대각선의 8방향을 탐색합니다.
 const DIRECTIONS = [
   [-1, -1],
@@ -90,40 +91,23 @@ export function getWinner(board: Board): DiscColor | 'draw' {
 export function getGameResult(board: Board, myColor: DiscColor) {
   const score = getScore(board)
   const winner = getWinner(board)
-  const outcome = winner === 'draw' ? 'draw' : winner === myColor ? 'win' : 'lose'
-  const title = { win: '승리했어요!', lose: '아쉽게 패배했어요', draw: '무승부예요' }[outcome]
+  const { outcome, title } = boardResult(winner === 'draw' ? null : winner, myColor)
   return { score, winner, outcome, title }
 }
 
 // 서버/복구 저장소에서 받은 오셀로 상태의 형태만 검사합니다. 규칙 판정은 서버가 수행합니다.
+// 종료되면 차례가 없고 패스가 없을 수 있으므로 currentTurn·passedPlayer는 null도 허용합니다.
 export function isOthelloState(value: unknown): value is OthelloState {
   if (!value || typeof value !== 'object') {
     return false
   }
   const game = value as Partial<OthelloState>
-  const isColor = (color: unknown) => color === null || color === 'black' || color === 'white'
-  if (
-    (game.status !== 'playing' && game.status !== 'finished') ||
-    !isColor(game.currentTurn) ||
-    !isColor(game.passedPlayer) ||
-    !Number.isInteger(game.moveCount) ||
-    !Array.isArray(game.board) ||
-    game.board.length !== 8 ||
-    !game.board.every(row => Array.isArray(row) && row.length === 8 && row.every(isColor))
-  ) {
-    return false
-  }
-  if (
-    game.lastMove !== null &&
-    (!game.lastMove ||
-      !Number.isInteger(game.lastMove.row) ||
-      !Number.isInteger(game.lastMove.col) ||
-      game.lastMove.row < 0 ||
-      game.lastMove.row > 7 ||
-      game.lastMove.col < 0 ||
-      game.lastMove.col > 7)
-  ) {
-    return false
-  }
-  return true
+  return (
+    (game.status === 'playing' || game.status === 'finished') &&
+    isBoardCell(game.currentTurn) &&
+    isBoardCell(game.passedPlayer) &&
+    Number.isInteger(game.moveCount) &&
+    isBoardGrid(game.board, BOARD_SIZE) &&
+    (game.lastMove === null || isBoardPosition(game.lastMove, BOARD_SIZE))
+  )
 }

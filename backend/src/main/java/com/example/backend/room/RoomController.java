@@ -34,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 // @RestController는 반환한 값을 JSON 응답으로 바꾸게 합니다. 실제 게임 규칙은 서비스가 판단합니다.
 // @RequestMapping은 이 클래스의 모든 API 주소 앞에 공통으로 붙는 경로입니다.
 @RestController
-@RequestMapping({ "/api/rooms", "/api/games/{gameType}/rooms" })
+@RequestMapping("/api/games/{gameType}/rooms")
 public class RoomController {
 
     private final RoomService rooms;
@@ -52,17 +52,14 @@ public class RoomController {
         response.setHeader("Cache-Control", "no-store");
     }
 
-    // 새 클라이언트의 게임별 경로는 해당 종류의 방만 조회/변경할 수 있습니다.
+    // 게임별 주소는 해당 종류의 방만 조회/변경할 수 있습니다. 예: 오셀로 주소로 두더지 방에 접근하면 404입니다.
+    // @ModelAttribute가 붙은 메서드는 각 API 본문보다 먼저 실행됩니다. 방 생성(code 없음)은 게임 종류만 검사합니다.
     @ModelAttribute
     public void checkGame(
-        @PathVariable(required = false) String gameType,
+        @PathVariable String gameType,
         @PathVariable(required = false) String code
     ) {
-        // @ModelAttribute가 붙은 메서드는 각 API 본문보다 먼저 실행됩니다.
-        // 이전 주소에는 gameType이 없으므로 null을 허용해 기존 초대 링크도 유지합니다.
-        if (gameType != null) {
-            rooms.requireGameType(code, gameType);
-        }
+        rooms.requireGameType(code, gameType);
     }
 
     // JSON 본문의 nickname으로 방을 만들고, 새 리소스를 생성했다는 201 상태를 반환합니다.
@@ -70,12 +67,11 @@ public class RoomController {
     @ResponseStatus(HttpStatus.CREATED)
     public Admission create(
         @RequestBody CreateRequest request,
-        @PathVariable(required = false) String gameType,
+        @PathVariable String gameType,
         HttpServletRequest httpRequest
     ) {
-        if (
-            gameType != null && request.gameType() != null && !gameType.equals(request.gameType())
-        ) {
+        // 본문에 게임 종류를 함께 보냈다면 주소와 같아야 합니다. 클라이언트의 주소 조립 실수를 잡아냅니다.
+        if (request.gameType() != null && !gameType.equals(request.gameType())) {
             throw new RoomException(
                 HttpStatus.BAD_REQUEST,
                 "GAME_TYPE_MISMATCH",
@@ -83,11 +79,7 @@ public class RoomController {
             );
         }
         // 방을 만든 사용자의 IP를 함께 넘겨 IP별 열린 방 개수를 서비스가 제한하게 합니다.
-        return rooms.create(
-            request.nickname(),
-            gameType == null ? request.gameType() : gameType,
-            clientIp.resolve(httpRequest)
-        );
+        return rooms.create(request.nickname(), gameType, clientIp.resolve(httpRequest));
     }
 
     // PathVariable은 URL의 {code} 부분을 메서드 인자로 연결합니다. 입장 전 공개 조회입니다.

@@ -1,6 +1,7 @@
-import { useRef } from 'react'
 import type { Room, RoomSession } from '../types'
-import { useRematch } from './useRematch'
+import { roomApi } from '../api/roomApi'
+import { useGameMutation } from '../hooks/useGameMutation'
+import { useSubmitLock } from '../hooks/useSubmitLock'
 import styles from './RematchPanel.module.scss'
 import { allPlayersConnected, closedRoomMessage } from '../recovery/recoveryState'
 import { gameInfo } from '../model/gameType'
@@ -23,8 +24,11 @@ export function RematchPanel({
   leaving,
   onLobby,
 }: RematchPanelProps) {
-  const rematch = useRematch(room.code, session, room.gameNumber)
-  const submitting = useRef(false)
+  // 상대의 동의는 기존 WebSocket 경로로 들어옵니다. 실패하면 공통 mutation이 최신 상태를 한 번 확인합니다.
+  const rematch = useGameMutation(room.code, session, (ready: boolean) =>
+    roomApi.rematch(room.code, session, room.gameNumber, ready),
+  )
+  const submit = useSubmitLock()
   const ready = room.rematchReadyPlayerIds.includes(session.playerId)
   const opponent = room.players.find(player => player.playerId !== session.playerId)
   const opponentReady = !!opponent && room.rematchReadyPlayerIds.includes(opponent.playerId)
@@ -33,18 +37,12 @@ export function RematchPanel({
     !connected || closed || leaving || rematch.isPending || (!ready && !bothConnected)
 
   // 두 번 빠르게 눌러도 한 요청만 보내고, 서버가 확인한 동의 목록을 화면에 표시합니다.
+  // 오류는 아래 alert에 표시합니다.
   async function changeReady() {
-    if (submitting.current || disabled) {
+    if (disabled) {
       return
     }
-    submitting.current = true
-    try {
-      await rematch.mutateAsync(!ready)
-    } catch {
-      /* 오류는 아래 alert에 표시합니다. */
-    } finally {
-      submitting.current = false
-    }
+    await submit(() => rematch.mutateAsync(!ready))
   }
 
   // 방 종료와 연결 문제를 먼저 안내하고, 정상 연결일 때만 재대결 동의 상태를 표시합니다.

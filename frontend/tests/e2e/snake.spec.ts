@@ -26,9 +26,9 @@ test('desktop keyboard and mobile pad/swipe play server snake, pause, finish and
   guest.on('pageerror', error => errors.push(error.message))
   try {
     await host.goto('/')
-    // 가장 최근에 개발한 게임이라 목록 맨 뒤에 있습니다.
+    // 게임 목록은 개발 순서대로 표시하므로 일곱 번째(오목 다음, 커넥트 4 앞)에 있습니다.
     await expect(
-      host.getByRole('region', { name: '게임 목록' }).getByRole('button').last(),
+      host.getByRole('region', { name: '게임 목록' }).getByRole('button').nth(6),
     ).toContainText('뱀 게임')
     await host.getByRole('button', { name: /뱀 게임/ }).click()
     await expect(host.getByText('뱀 게임 로비', { exact: true })).toBeVisible()

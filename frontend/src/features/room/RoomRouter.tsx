@@ -21,7 +21,8 @@ export function RoomRouter() {
   const roomType = match?.[1].toLowerCase()
   // /games/<게임 ID> 주소이면 그 게임의 방 만들기 화면입니다.
   const lobbyType = gameTypes.find(gameType => pathname === lobbyPath(gameType))
-  const legacy = /^\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(pathname)
+  // 게임 종류 없이 방 코드만 있는 주소입니다. 홈의 "초대번호로 방 입장"과 예전 초대 링크가 씁니다.
+  const invite = /^\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(pathname)
 
   // 이전 방 생성 응답을 비우고 닉네임 입력 화면으로 돌아갑니다.
   function home() {
@@ -59,8 +60,8 @@ export function RoomRouter() {
       />
     )
   }
-  if (legacy) {
-    return <LegacyRoom code={legacy[1].toUpperCase()} onHome={home} />
+  if (invite) {
+    return <InviteCodeRoom code={invite[1].toUpperCase()} onHome={home} />
   }
   return (
     <main className={styles.state}>
@@ -73,11 +74,11 @@ export function RoomRouter() {
   )
 }
 
-// 과거 초대 링크는 서버가 확인한 게임 종류의 주소로만 연결합니다.
-function LegacyRoom({ code, onHome }: { code: string; onHome: () => void }) {
+// 초대번호만 아는 주소는 서버가 확인한 게임 종류의 방 주소로 바꿔 이동합니다.
+function InviteCodeRoom({ code, onHome }: { code: string; onHome: () => void }) {
   const preview = useQuery({
-    queryKey: ['legacy-room-preview', code],
-    queryFn: ({ signal }) => roomApi.legacyPreview(code, signal),
+    queryKey: ['invite-lookup', code],
+    queryFn: ({ signal }) => roomApi.lookupInvite(code, signal),
     retry: false,
   })
   useEffect(() => {

@@ -57,7 +57,7 @@ class SnakeRoomTests {
     @Test
     void authenticationValidationAndGameIsolationAreEnforced() {
         assertNull(host.room().snake());
-        assertNull(host.room().game());
+        assertNull(host.room().othello());
         assertEquals("snake", rooms.preview(code).gameType());
         assertTrue(state().snake().paused());
         assertNull(state().pong());
@@ -167,18 +167,19 @@ class SnakeRoomTests {
         rooms.steerSnake(code, host.token(), new DirectionRequest("LEFT", 2));
         tick(SnakeMatch.TICK_MILLIS);
         assertEquals(Direction.DOWN, snakeOf(state(), host.playerId()).direction());
-        // 형식이 잘못된 값과 다른 방 토큰은 HTTP와 같은 오류로 거절합니다.
+        // 형식이 잘못된 실시간 입력은 연결을 끊는 오류 대신 버립니다. 예약된 방향은 그대로입니다.
+        // HTTP 입력(direction)은 같은 값을 INVALID_DIRECTION으로 거절합니다.
         for (DirectionRequest invalid : new DirectionRequest[] {
             null,
             new DirectionRequest(null, 1),
             new DirectionRequest("SIDEWAYS", 1),
             new DirectionRequest("LEFT", null),
         }) {
-            assertEquals(
-                "INVALID_DIRECTION",
-                errorCode(() -> rooms.steerSnake(code, host.token(), invalid))
-            );
+            assertDoesNotThrow(() -> rooms.steerSnake(code, host.token(), invalid));
         }
+        tick(SnakeMatch.TICK_MILLIS);
+        assertEquals(Direction.DOWN, snakeOf(state(), host.playerId()).direction());
+        // 방이 없거나 토큰이 틀린 것은 복구할 수 없으므로 실시간 입력에서도 오류로 알립니다.
         assertEquals(
             "INVALID_SESSION",
             errorCode(() -> rooms.steerSnake(code, "wrong", new DirectionRequest("LEFT", 1)))

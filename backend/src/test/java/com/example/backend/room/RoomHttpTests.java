@@ -46,7 +46,9 @@ class RoomHttpTests {
 
     // 지정한 사용자 IP 헤더를 붙여 방 생성 요청을 보냅니다.
     private HttpResponse<String> createFrom(String ip) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/rooms"))
+        var request = HttpRequest.newBuilder(
+            URI.create("http://localhost:" + port + "/api/games/othello/rooms")
+        )
             .header("Content-Type", "application/json")
             .header("CF-Connecting-IP", ip)
             .POST(HttpRequest.BodyPublishers.ofString("{\"nickname\":\"host\"}"))
@@ -196,8 +198,8 @@ class RoomHttpTests {
             var guestBoard = call(guestDevice, "GET", "/" + code + "/state", null, guestToken);
             // serverTime은 매 조회마다 달라지므로 보드와 버전의 일치 여부를 검사합니다.
             assertEquals(
-                json.readTree(moved.body()).path("game"),
-                json.readTree(guestBoard.body()).path("game")
+                json.readTree(moved.body()).path("othello"),
+                json.readTree(guestBoard.body()).path("othello")
             );
             assertEquals(
                 json.readTree(moved.body()).path("revision"),
@@ -228,6 +230,35 @@ class RoomHttpTests {
     }
 
     @Test
+    // 게임 종류 없는 주소는 초대번호로 게임 종류를 찾는 공개 조회(/api/rooms/{code})만 남아 있습니다.
+    void inviteLookupFindsTheGameAndOtherRoutesWithoutGameTypeAreGone() throws Exception {
+        var created = call(
+            hostDevice,
+            "POST",
+            "/api/games/omok/rooms",
+            "{\"nickname\":\"host\"}",
+            null
+        );
+        String code = field(created.body(), "code");
+        String token = field(created.body(), "token");
+        var lookup = call(guestDevice, "GET", "/api/rooms/" + code, null, null);
+        assertEquals(200, lookup.statusCode());
+        assertEquals("no-store", lookup.headers().firstValue("Cache-Control").orElseThrow());
+        assertEquals("omok", json.readTree(lookup.body()).path("gameType").asString());
+        assertFalse(lookup.body().contains("token"));
+        assertEquals(404, call(guestDevice, "GET", "/api/rooms/ABCDEF", null, null).statusCode());
+        // 방 생성·상태 조회 등 나머지 API는 게임별 주소(/api/games/{gameType}/rooms)만 씁니다.
+        assertEquals(
+            404,
+            call(hostDevice, "POST", "/api/rooms", "{\"nickname\":\"host\"}", null).statusCode()
+        );
+        assertEquals(
+            404,
+            call(hostDevice, "GET", "/api/rooms/" + code + "/state", null, token).statusCode()
+        );
+    }
+
+    @Test
     // 본문 파싱 실패와 존재하지 않는 초대 링크도 일관된 오류 상태로 응답해야 합니다.
     void invalidJsonAndUnknownInvitesHaveActionableErrors() throws Exception {
         assertEquals(400, call(hostDevice, "POST", "", "{broken", null).statusCode());
@@ -246,7 +277,7 @@ class RoomHttpTests {
         String code = mole.path("room").path("code").asString();
         String token = mole.path("token").asString();
         assertEquals("whack-a-mole", mole.path("room").path("gameType").asString());
-        assertTrue(mole.path("room").path("game").isNull());
+        assertTrue(mole.path("room").path("othello").isNull());
         assertEquals(
             404,
             call(hostDevice, "GET", othelloBase + "/" + code, null, null).statusCode()
@@ -432,7 +463,7 @@ class RoomHttpTests {
             assertEquals(2, state.path("pong").path("paddles").size());
             assertEquals(420, state.path("pong").path("speed").asDouble());
             assertFalse(moved.body().contains("token"));
-            assertTrue(state.path("game").isNull());
+            assertTrue(state.path("othello").isNull());
             assertEquals(
                 404,
                 call(
@@ -484,7 +515,7 @@ class RoomHttpTests {
             var state = json.readTree(changed.body());
             assertTrue(state.path("omok").path("allowDoubleThree").asBoolean());
             assertEquals(15, state.path("omok").path("board").size());
-            assertTrue(state.path("game").isNull());
+            assertTrue(state.path("othello").isNull());
             assertFalse(changed.body().contains("token"));
             String move =
                 "{\"row\":7,\"col\":7,\"revision\":" + state.path("revision").asInt() + "}";
@@ -560,7 +591,7 @@ class RoomHttpTests {
             assertEquals(2, snake.path("snakes").size());
             assertEquals("LEFT", snake.path("snakes").get(1).path("direction").asString());
             assertEquals(15, snake.path("snakes").get(1).path("body").get(0).path("x").asInt());
-            assertTrue(state.path("game").isNull());
+            assertTrue(state.path("othello").isNull());
             assertTrue(state.path("pong").isNull());
             assertFalse(turned.body().contains("token"));
             // 다른 게임 주소로는 뱀 방에 접근할 수 없습니다.
@@ -625,7 +656,7 @@ class RoomHttpTests {
             assertEquals(5, connectFour.path("lastMove").path("row").asInt());
             assertEquals("white", connectFour.path("currentTurn").asString());
             assertEquals(1, connectFour.path("moveCount").asInt());
-            assertTrue(state.path("game").isNull());
+            assertTrue(state.path("othello").isNull());
             assertTrue(state.path("omok").isNull());
             assertFalse(moved.body().contains("token"));
             // 다른 게임 주소로는 커넥트 4 방에 접근할 수 없습니다.
@@ -663,7 +694,7 @@ class RoomHttpTests {
         String body,
         String token
     ) throws Exception {
-        String route = path.startsWith("/api/") ? path : "/api/rooms" + path;
+        String route = path.startsWith("/api/") ? path : "/api/games/othello/rooms" + path;
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + route));
         if (token != null) request.header("Authorization", "Bearer " + token);
         if (body != null) request.header("Content-Type", "application/json");

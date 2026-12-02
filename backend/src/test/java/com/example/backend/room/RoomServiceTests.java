@@ -22,11 +22,10 @@ class RoomServiceTests {
     @Test
     // 방장은 흑, 두 번째 참가자는 백이어야 하며 ID와 비밀 토큰은 참가자마다 달라야 합니다.
     void createAndJoinAssignSeparateIdentitiesAndColors() {
-        Admission host = rooms.create(" 민서 ");
+        Admission host = rooms.create(" 민서 ", "othello");
         assertEquals("waiting", host.room().status());
         assertEquals("민서", host.room().players().getFirst().nickname());
         assertEquals("black", host.room().players().getFirst().color());
-        assertNull(host.room().players().getFirst().userId());
         assertEquals(1, rooms.preview(host.room().code()).playerCount());
         Admission guest = rooms.join(host.room().code(), "지훈");
         // 두 번째 참가자가 들어와도 준비·시작 전까지는 대기실에 머뭅니다.
@@ -53,23 +52,23 @@ class RoomServiceTests {
         }) {
             assertEquals(
                 "INVALID_NICKNAME",
-                assertThrows(RoomException.class, () -> rooms.create(nickname)).code()
+                assertThrows(RoomException.class, () -> rooms.create(nickname, "othello")).code()
             );
         }
-        assertThrows(RoomException.class, () -> rooms.create(null));
-        Admission host = rooms.create("Player");
+        assertThrows(RoomException.class, () -> rooms.create(null, "othello"));
+        Admission host = rooms.create("Player", "othello");
         assertEquals(
             "NICKNAME_TAKEN",
             assertThrows(RoomException.class, () -> rooms.join(host.room().code(), "player")).code()
         );
-        assertDoesNotThrow(() -> rooms.create("Player"));
+        assertDoesNotThrow(() -> rooms.create("Player", "othello"));
         assertDoesNotThrow(() -> rooms.join(host.room().code(), "다른이름"));
     }
 
     @Test
     // 두 스레드에서 동시에 마지막 자리를 요청해 한 사람만 성공하고 총원이 2명인지 검사합니다.
     void simultaneousJoinsNeverAllowMoreThanTwoPlayers() throws Exception {
-        Admission host = rooms.create("host");
+        Admission host = rooms.create("host", "othello");
         String code = host.room().code();
         try (var executor = Executors.newFixedThreadPool(2)) {
             List<Callable<Boolean>> requests = List.of(
@@ -102,8 +101,8 @@ class RoomServiceTests {
     @Test
     // 누락 토큰, 공개 ID, 다른 방의 정상 토큰 모두 이 방의 권한으로 사용할 수 없어야 합니다.
     void tokensAreRequiredAndAreBoundToTheirRoom() {
-        Admission first = rooms.create("first");
-        Admission other = rooms.create("other");
+        Admission first = rooms.create("first", "othello");
+        Admission other = rooms.create("other", "othello");
         for (String token : new String[] { null, "", first.playerId(), other.token() }) {
             assertEquals(
                 "INVALID_SESSION",
@@ -119,7 +118,7 @@ class RoomServiceTests {
     @Test
     // 대기 중 착수·상대 차례·잘못된 좌표·중복 버전을 거절하고 정상 수순만 상태를 바꾸는지 봅니다.
     void serverEnforcesWaitingTurnRevisionAndLegalMoves() {
-        Admission host = rooms.create("host");
+        Admission host = rooms.create("host", "othello");
         String code = host.room().code();
         assertEquals(
             "NOT_PLAYING",
@@ -151,8 +150,8 @@ class RoomServiceTests {
             ).code()
         );
         RoomView moved = rooms.move(code, host.token(), new MoveRequest(2, 3, revision));
-        assertEquals("white", moved.game().currentTurn());
-        assertEquals("black", moved.game().board()[3][3]);
+        assertEquals("white", moved.othello().currentTurn());
+        assertEquals("black", moved.othello().board()[3][3]);
         assertEquals(revision + 1, moved.revision());
         assertEquals(
             "STALE_ROOM",
@@ -165,23 +164,26 @@ class RoomServiceTests {
             guest.token(),
             new MoveRequest(2, 2, moved.revision())
         );
-        assertEquals("black", response.game().currentTurn());
-        assertEquals(2, rooms.state(code, host.token()).game().moveCount());
+        assertEquals("black", response.othello().currentTurn());
+        assertEquals(2, rooms.state(code, host.token()).othello().moveCount());
     }
 
     @Test
     // 응답으로 받은 배열을 일부러 수정해 서버 내부 배열과 참조가 분리되어 있는지 확인합니다.
     void returningSnapshotsCannotMutateTheServerBoard() {
-        Admission host = rooms.create("host");
-        host.room().game().board()[0][0] = "white";
-        assertNull(rooms.state(host.room().code(), host.token()).game().board()[0][0]);
+        Admission host = rooms.create("host", "othello");
+        // 판은 시작할 때 만들어지므로 대기실 응답에는 아직 보드가 없습니다.
+        assertNull(host.room().othello());
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
+        guest.room().othello().board()[0][0] = "white";
+        assertNull(rooms.state(host.room().code(), host.token()).othello().board()[0][0]);
     }
 
     @Test
     // 게임이 시작된 뒤 퇴장한 방도 기존 참가자는 최종 상태를 읽을 수 있지만 새 입장/게임은 허용하지 않습니다.
     // 대기실에서의 퇴장 규칙은 WaitingRoomLeaveTests에서 따로 검사합니다.
     void leavingClosesBothParticipantsAndInvalidatesTheInvite() {
-        Admission host = rooms.create("host");
+        Admission host = rooms.create("host", "othello");
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         rooms.leave(host.room().code(), guest.token());
         assertEquals("closed", rooms.state(host.room().code(), host.token()).status());
@@ -204,7 +206,7 @@ class RoomServiceTests {
         );
         var clock = new MutableClock();
         RoomService expiring = new RoomService(clock);
-        Admission host = expiring.create("host");
+        Admission host = expiring.create("host", "othello");
         clock.now = clock.now.plusSeconds(6 * 60 * 60);
         assertEquals(
             "ROOM_EXPIRED",
@@ -219,7 +221,7 @@ class RoomServiceTests {
     void closedRoomsAreKeptForTwentyMinutesThenRemoved() {
         var clock = new MutableClock();
         RoomService service = new RoomService(clock);
-        Admission host = service.create("host");
+        Admission host = service.create("host", "othello");
         String code = host.room().code();
         Admission guest = RoomTestSupport.joinAndStart(service, host, "guest");
         service.leave(code, guest.token());
@@ -243,11 +245,11 @@ class RoomServiceTests {
         RoomService service = new RoomService(clock);
         List<Admission> created = new ArrayList<>();
         for (int i = 0; i < 1000; i++) {
-            created.add(service.create("host"));
+            created.add(service.create("host", "othello"));
         }
         assertEquals(
             "ROOM_LIMIT",
-            assertThrows(RoomException.class, () -> service.create("late")).code()
+            assertThrows(RoomException.class, () -> service.create("late", "othello")).code()
         );
 
         // 첫 방을 먼저 닫고, 1초 뒤 두 번째 방을 닫습니다. 정리 순서는 닫힌 시각 기준입니다.
@@ -257,7 +259,7 @@ class RoomServiceTests {
         clock.now = clock.now.plusSeconds(1);
         service.leave(second.room().code(), second.token());
 
-        assertDoesNotThrow(() -> service.create("next"));
+        assertDoesNotThrow(() -> service.create("next", "othello"));
         assertEquals(
             "ROOM_NOT_FOUND",
             assertThrows(RoomException.class, () ->

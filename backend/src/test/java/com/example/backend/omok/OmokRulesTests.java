@@ -2,7 +2,7 @@ package com.example.backend.omok;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.omok.OmokState.Position;
+import com.example.backend.game.board.Position;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

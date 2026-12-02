@@ -22,7 +22,8 @@ public final class RoomDtos {
     // 방 입장 시 받는 닉네임입니다.
     public record NicknameRequest(String nickname) {}
 
-    // 방 생성 시에는 닉네임과 선택한 게임 종류를 함께 받습니다.
+    // 방 생성 요청입니다. 게임 종류는 주소(/api/games/{gameType}/rooms)로 정합니다.
+    // 본문의 gameType은 선택 항목이며, 보냈다면 주소의 게임 종류와 같아야 합니다.
     public record CreateRequest(String nickname, String gameType) {}
 
     // hole은 0~15번 구멍, moleId는 두더지 번호입니다. 빈 구멍을 눌렀다면 moleId는 null입니다.
@@ -56,7 +57,8 @@ public final class RoomDtos {
     public record ReadyRequest(Boolean ready) {}
 
     // 외부에 보여도 되는 참가자 정보입니다. 인증 토큰은 포함하지 않습니다.
-    public record Player(String playerId, String nickname, String userId, String color) {}
+    // color는 흑(선공)/백(후공)입니다. 턴제 판 게임이 아닌 게임에서는 참가 순서만 나타냅니다.
+    public record Player(String playerId, String nickname, String color) {}
 
     // 초대받은 사람에게 공개할 방 정보만 제공합니다.
     public record Preview(
@@ -73,11 +75,13 @@ public final class RoomDtos {
     // presence는 연결/복귀 기한, closeReason은 방 종료 이유, serverTime은 기기 시각 보정용입니다.
     // readyPlayerIds는 대기실에서 "준비"를 누른 참가자입니다. 방장은 포함하지 않으며 게임이 시작되면 비웁니다.
     // players의 첫 번째 참가자가 방장입니다. 서버는 참가 순서를 바꾸지 않습니다.
+    // othello·mole 등 게임별 필드에는 이 방 게임의 판 상태만 담기고 나머지는 null입니다.
+    // 판은 방장이 시작을 누를 때 만들어지므로 대기실(waiting)에서는 모두 null입니다.
     public record RoomView(
         String code,
         String status,
         List<Player> players,
-        OthelloState game,
+        OthelloState othello,
         int revision,
         Instant expiresAt,
         int gameNumber,

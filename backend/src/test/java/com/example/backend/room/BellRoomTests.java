@@ -36,7 +36,7 @@ class BellRoomTests {
     @Test
     void bothConnectionsAreRequiredBeforePreviewAndCountdownAndEarlyRingsAreRejected() {
         assertNull(host.room().bell());
-        assertNull(host.room().game());
+        assertNull(host.room().othello());
         rooms.subscribe(code, host.token(), ignored -> {});
         clock.now = clock.now.plusSeconds(20);
         rooms.tickRooms(GameType.BELL);
@@ -112,8 +112,16 @@ class BellRoomTests {
             second.get();
         }
         var ended = rooms.state(code, host.token());
+        assertEquals("finished", ended.status());
         atElapsed(prepared, 2000);
-        var duplicate = rooms.ring(code, host.token(), new RingRequest(1));
+        // 두 사람이 모두 쳐서 끝난 판에 늦게 도착한 중복 입력은 다른 HTTP 게임 입력과 같이 NOT_PLAYING으로 거절합니다.
+        assertEquals(
+            "NOT_PLAYING",
+            assertThrows(RoomException.class, () ->
+                rooms.ring(code, host.token(), new RingRequest(1))
+            ).code()
+        );
+        var duplicate = rooms.state(code, host.token());
         assertEquals(ended.revision(), duplicate.revision());
         assertEquals(ended.bell(), duplicate.bell());
         assertTrue(

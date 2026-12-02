@@ -1,12 +1,13 @@
-import { useRef } from 'react'
-import { Disc } from '../../othello/components/Disc'
+import { Disc } from '../../board/components/Disc'
 import type { Player, Room, RoomSession } from '../types'
 import { InviteLink } from './InviteLink'
+import { LeaveButton } from './LeaveButton'
 import styles from './WaitingRoom.module.scss'
 import { gameInfo } from '../model/gameType'
 import { roomApi } from '../api/roomApi'
 import { useGameMutation } from '../hooks/useGameMutation'
 import { useCooldown } from '../hooks/useCooldown'
+import { useSubmitLock } from '../hooks/useSubmitLock'
 import { allPlayersConnected } from '../recovery/recoveryState'
 
 // 준비 ↔ 준비 취소가 바뀐 직후 이 시간 동안 버튼을 막습니다. 빠른 연타로 상태가 휙휙 바뀌지 않게 합니다.
@@ -84,9 +85,7 @@ export function WaitingRoom({ room, session, connected, leaving, onLeave }: Wait
           leaving={leaving}
         />
       )}
-      <button type="button" className={styles.leave} disabled={leaving} onClick={onLeave}>
-        {leaving ? '나가는 중…' : '방 나가기'}
-      </button>
+      <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
     </main>
   )
 }
@@ -154,22 +153,15 @@ function StartAction({
   leaving: boolean
 }) {
   const start = useGameMutation(room.code, session, () => roomApi.start(room.code, session))
-  // 응답 전 두 번 눌러도 요청은 하나만 보냅니다.
-  const submitting = useRef(false)
+  // 응답 전 두 번 눌러도 요청은 하나만 보냅니다. 오류는 아래 alert에 표시합니다.
+  const submit = useSubmitLock()
   const disabled = !canStart || leaving || start.isPending
 
   async function begin() {
-    if (submitting.current || disabled) {
+    if (disabled) {
       return
     }
-    submitting.current = true
-    try {
-      await start.mutateAsync(undefined)
-    } catch {
-      /* 오류는 아래 alert에 표시합니다. */
-    } finally {
-      submitting.current = false
-    }
+    await submit(() => start.mutateAsync(undefined))
   }
 
   return (
@@ -213,23 +205,19 @@ function ReadyAction({
     roomApi.ready(room.code, session, next),
   )
   const [coolingDown, startCooldown] = useCooldown(READY_COOLDOWN_MS)
-  const submitting = useRef(false)
+  const submit = useSubmitLock()
   const disabled = !connected || leaving || change.isPending || coolingDown
 
   async function toggle() {
-    if (submitting.current || disabled) {
+    if (disabled) {
       return
     }
-    submitting.current = true
-    try {
+    await submit(async () => {
       // 토글이 아니라 원하는 상태(!ready)를 보내므로 같은 요청이 두 번 처리돼도 결과가 같습니다.
       await change.mutateAsync(!ready)
+      // 성공했을 때만 잠급니다. 실패하면 상태가 바뀌지 않았으므로 바로 다시 누를 수 있습니다.
       startCooldown()
-    } catch {
-      /* 오류는 아래 alert에 표시합니다. 상태가 바뀌지 않았으므로 잠그지 않습니다. */
-    } finally {
-      submitting.current = false
-    }
+    })
   }
 
   return (

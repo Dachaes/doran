@@ -70,7 +70,8 @@ public class RoomSocketHandler extends TextWebSocketHandler {
 
     @Override
     protected void handleTextMessage(WebSocketSession socket, TextMessage message) {
-        // 먼저 연결 객체를 찾고 URL 마지막 부분에서 방 코드를 읽습니다.
+        // 먼저 연결 객체를 찾고 URL(/ws/games/{게임 종류}/rooms/{방 코드})에서 게임 종류와 방 코드를 읽습니다.
+        // split 결과는 ["", "ws", "games", 게임 종류, "rooms", 방 코드]입니다.
         RoomSocketConnection connection = connections.get(socket.getId());
         if (connection == null) {
             return;
@@ -78,9 +79,6 @@ public class RoomSocketHandler extends TextWebSocketHandler {
         String[] path = socket.getUri().getPath().split("/");
         String code = path[path.length - 1];
         try {
-            if (path.length == 6 && "games".equals(path[2])) {
-                rooms.requireGameType(code, path[3]);
-            }
             var body = json.readTree(message.getPayload());
             String type = body.path("type").asString("");
             if (connection.token() == null) {
@@ -88,6 +86,9 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                     connection.fail("INVALID_SESSION", "먼저 참가 인증이 필요합니다.", 401);
                     return;
                 }
+                // 방의 게임 종류는 바뀌지 않으므로 인증할 때 한 번만 확인합니다.
+                // 패들·방향 입력처럼 초당 수십 번 오는 메시지마다 서비스 잠금을 한 번 더 잡지 않게 합니다.
+                rooms.requireGameType(code, path[3]);
                 String token = body.path("token").asString("");
                 // subscribe는 방이 바뀔 때 connection.state를 호출하도록 등록합니다.
                 // 반환된 Runnable은 나중에 run()을 호출하면 등록을 취소하는 정리 함수입니다.
@@ -105,7 +106,7 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                 if (connection.allowInput(System.nanoTime())) {
                     var targetX = body.path("targetX");
                     var gameNumber = body.path("gameNumber");
-                    // 숫자가 아닌 값은 null로 넘겨 서비스의 형식 검사가 INVALID_PADDLE로 거절하게 합니다.
+                    // 숫자가 아닌 값은 null로 넘깁니다. 서비스가 형식이 잘못된 입력으로 보고 오류 없이 버립니다.
                     rooms.steerPaddle(
                         code,
                         connection.token(),
@@ -121,7 +122,7 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                 if (connection.allowInput(System.nanoTime())) {
                     var direction = body.path("direction");
                     var gameNumber = body.path("gameNumber");
-                    // 문자열이 아닌 값은 null로 넘겨 서비스의 형식 검사가 INVALID_DIRECTION으로 거절하게 합니다.
+                    // 문자열이 아닌 값은 null로 넘깁니다. 서비스가 형식이 잘못된 입력으로 보고 오류 없이 버립니다.
                     rooms.steerSnake(
                         code,
                         connection.token(),

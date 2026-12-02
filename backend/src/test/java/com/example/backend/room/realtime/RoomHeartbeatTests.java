@@ -46,7 +46,7 @@ class RoomHeartbeatTests {
     @Test
     @Timeout(15)
     void silentSocketIsDetectedAndTheDeadlineIsPushedWithoutClientPolling() throws Exception {
-        var host = rooms.create("host");
+        var host = rooms.create("host", "othello");
         var guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         try (
             Peer black = connect(host.room().code());
@@ -71,13 +71,13 @@ class RoomHeartbeatTests {
             assertFalse(disconnected.path("presence").get(1).path("reconnectDeadline").isNull());
             var closed = black.awaitRoom(room -> "closed".equals(room.path("status").asString()));
             assertEquals("reconnect_timeout", closed.path("closeReason").asString());
-            assertEquals(0, closed.path("game").path("moveCount").asInt());
+            assertEquals(0, closed.path("othello").path("moveCount").asInt());
             heartbeat.shutdownNow();
             // 늦게 돌아온 참가자에게도 새 방 대신 같은 마지막 상태와 종료 사유를 전달합니다.
             try (Peer late = connect(host.room().code())) {
                 late.send("{\"type\":\"authenticate\",\"token\":\"" + guest.token() + "\"}");
                 var restored = late.awaitRoom(room -> true);
-                assertEquals(closed.path("game"), restored.path("game"));
+                assertEquals(closed.path("othello"), restored.path("othello"));
                 assertEquals(closed.path("revision"), restored.path("revision"));
                 assertEquals("closed", restored.path("status").asString());
             }
@@ -89,7 +89,10 @@ class RoomHeartbeatTests {
         peer.socket = http
             .newWebSocketBuilder()
             .header("Origin", "http://localhost:" + port)
-            .buildAsync(URI.create("ws://localhost:" + port + "/ws/rooms/" + code), peer)
+            .buildAsync(
+                URI.create("ws://localhost:" + port + "/ws/games/othello/rooms/" + code),
+                peer
+            )
             .get(3, TimeUnit.SECONDS);
         return peer;
     }

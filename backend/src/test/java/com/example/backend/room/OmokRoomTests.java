@@ -68,7 +68,7 @@ class OmokRoomTests {
         assertEquals("playing", started.status());
         assertEquals("omok", started.gameType());
         assertNotNull(started.omok());
-        assertNull(started.game());
+        assertNull(started.othello());
         assertEquals(15, started.omok().board().length);
         assertEquals("black", started.omok().currentTurn());
         assertFalse(started.omok().allowDoubleThree());

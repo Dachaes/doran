@@ -65,7 +65,7 @@ class ConnectFourRoomTests {
         assertEquals("playing", started.status());
         assertEquals("connect-four", started.gameType());
         assertNotNull(started.connectFour());
-        assertNull(started.game());
+        assertNull(started.othello());
         assertNull(started.omok());
         assertEquals(6, started.connectFour().board().length);
         assertEquals(7, started.connectFour().board()[0].length);

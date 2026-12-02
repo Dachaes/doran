@@ -1,3 +1,4 @@
+import { LeaveButton } from '../../room/components/LeaveButton'
 import styles from './GameActions.module.scss'
 
 // 힌트 상태와 퇴장 처리는 부모가 관리합니다. 여기서는 사용자 조작을 콜백으로 알립니다.
@@ -16,9 +17,7 @@ export function GameActions({ showHints, onToggleHints, onLeave, leaving }: Game
         <input type="checkbox" checked={showHints} onChange={onToggleHints} />
         놓을 수 있는 곳 표시
       </label>
-      <button type="button" className={styles.leave} disabled={leaving} onClick={onLeave}>
-        {leaving ? '나가는 중…' : '방 나가기'}
-      </button>
+      <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
     </div>
   )
 }

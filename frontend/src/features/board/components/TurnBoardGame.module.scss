@@ -1,4 +1,5 @@
-// 7×6 판은 가로가 조금 더 길어 오목과 같은 최대 480px 너비를 씁니다.
+// 오목·커넥트 4가 함께 쓰는 화면 틀(TurnBoardGame)의 스타일입니다.
+// 오목의 15줄 판이 너무 작아지지 않도록 오셀로보다 조금 넓은 최대 480px을 씁니다.
 // 좁은 화면에서는 좌우 16px 여백만 남겨 가로 스크롤 없이 판이 화면 너비에 맞춰 줄어듭니다.
 .game {
   width: min(100% - 32px, 480px);
@@ -39,6 +40,10 @@
   text-align: center;
   line-height: 1.5;
 }
+// 오목처럼 참가자 패널과 안내 사이에 규칙 선택이 있으면 그 아래에 바로 붙입니다.
+.afterOptions {
+  margin-top: 0;
+}
 .turnPiece {
   display: inline-flex;
 }
@@ -52,7 +57,8 @@
   text-align: center;
 }
 
-// 게임 종료 시 판 위에 나타나는 결과 카드입니다. 오셀로·오목 결과 카드와 같은 토큰을 씁니다.
+// 게임 종료 시 판 위에 나타나는 결과 카드입니다. 오셀로 결과 카드와 같은 토큰을 씁니다.
+// 나가기 버튼(.leave)은 LeaveButton에 className으로 넘깁니다.
 .result {
   margin-bottom: 16px;
   padding: 20px 16px;

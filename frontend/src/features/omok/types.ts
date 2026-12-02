@@ -1,7 +1,7 @@
-import type { DiscColor, Position } from '../othello/types'
+import type { PlayerColor, Position } from '../board/types'
 
-// 오목도 흑/백 두 색과 [행][열] 좌표를 사용하므로 오셀로와 같은 타입을 공유합니다.
-export type StoneColor = DiscColor
+// 오목도 흑/백 두 색과 [행][열] 좌표를 사용하므로 판 게임 공통 타입을 씁니다.
+export type StoneColor = PlayerColor
 export type { Position }
 // null은 빈 교차점입니다. 보드는 [행][열]로 접근하며 각 좌표는 0~14입니다.
 export type OmokCell = StoneColor | null

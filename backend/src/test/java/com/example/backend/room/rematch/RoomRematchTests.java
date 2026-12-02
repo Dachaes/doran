@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class RoomRematchTests {
 
     private final RoomService rooms = new RoomService();
-    private final Admission host = rooms.create("host");
+    private final Admission host = rooms.create("host", "othello");
     private final String code = host.room().code();
 
     @Test
@@ -26,7 +26,11 @@ class RoomRematchTests {
             rooms.rematch(code, host.playerId(), new RematchRequest(1, true))
         );
         assertError("INVALID_SESSION", () ->
-            rooms.rematch(code, rooms.create("other").token(), new RematchRequest(1, true))
+            rooms.rematch(
+                code,
+                rooms.create("other", "othello").token(),
+                new RematchRequest(1, true)
+            )
         );
         assertError("GAME_NOT_FINISHED", () ->
             rooms.rematch(code, host.token(), new RematchRequest(1, true))
@@ -53,7 +57,9 @@ class RoomRematchTests {
         assertEquals("finished", waiting.status());
         assertEquals(List.of(host.playerId()), waiting.rematchReadyPlayerIds());
         assertEquals(finished.revision() + 1, waiting.revision());
-        assertTrue(java.util.Arrays.deepEquals(finished.game().board(), waiting.game().board()));
+        assertTrue(
+            java.util.Arrays.deepEquals(finished.othello().board(), waiting.othello().board())
+        );
         // 같은 동의의 재전송은 별도 투표나 버전 증가로 취급하지 않습니다.
         assertEquals(
             waiting.revision(),
@@ -72,7 +78,6 @@ class RoomRematchTests {
         assertEquals("black", restarted.players().get(1).color());
         assertEquals(host.playerId(), restarted.players().getFirst().playerId());
         assertEquals("host", restarted.players().getFirst().nickname());
-        assertNull(restarted.players().getFirst().userId());
         assertEquals(guest.playerId(), restarted.players().get(1).playerId());
         assertEquals(restarted.revision(), rooms.state(code, guest.token()).revision());
         assertError("NOT_YOUR_TURN", () ->
@@ -169,7 +174,7 @@ class RoomRematchTests {
         }
         RoomView current = rooms.state(code, host.token());
         while ("playing".equals(current.status())) {
-            var game = current.game();
+            var game = current.othello();
             Player active = current
                 .players()
                 .stream()
@@ -201,13 +206,13 @@ class RoomRematchTests {
     private void assertNewGame(RoomView room, int gameNumber) {
         assertEquals(gameNumber, room.gameNumber());
         assertEquals("playing", room.status());
-        assertEquals("black", room.game().currentTurn());
-        assertEquals(0, room.game().moveCount());
-        assertNull(room.game().lastMove());
-        assertNull(room.game().passedPlayer());
+        assertEquals("black", room.othello().currentTurn());
+        assertEquals(0, room.othello().moveCount());
+        assertNull(room.othello().lastMove());
+        assertNull(room.othello().passedPlayer());
         assertTrue(room.rematchReadyPlayerIds().isEmpty());
         assertTrue(
-            java.util.Arrays.deepEquals(OthelloRules.initial().board(), room.game().board())
+            java.util.Arrays.deepEquals(OthelloRules.initial().board(), room.othello().board())
         );
     }
 

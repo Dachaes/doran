@@ -72,6 +72,20 @@ export function shouldSaveSnapshot(
 export const roomQueryKey = (code: string, playerId: string, gameType: GameType) =>
   ['room', gameType, code, playerId] as const
 
+// 저장 기록(savedSnapshots)과 화면 캐시에서 같은 방·참가자를 함께 찾기 위한 키입니다.
+const snapshotKey = (code: string, session: RoomSession) =>
+  `${session.gameType}:${code}:${session.playerId}`
+
+// 로비로 돌아갈 때 그 방의 화면 캐시와 저장 기록을 함께 지웁니다.
+// 저장 기록은 모듈 변수라 지우지 않으면 방을 옮겨 다닐수록 계속 쌓입니다.
+export function forgetRoom(client: QueryClient, code: string, session: RoomSession) {
+  savedSnapshots.delete(snapshotKey(code, session))
+  client.removeQueries({
+    queryKey: roomQueryKey(code, session.playerId, session.gameType),
+    exact: true,
+  })
+}
+
 // 메모리 캐시는 서버에서 받은 상태만 비교합니다. 디스크의 손상된 큰 revision이 서버를 이길 수 없습니다.
 // HTTP와 소켓 모두 이 함수를 거쳐 화면과 복구용 저장소에 같은 최신 상태를 남깁니다.
 export function receiveRoom(client: QueryClient, session: RoomSession, room: Room): Room {
@@ -83,7 +97,7 @@ export function receiveRoom(client: QueryClient, session: RoomSession, room: Roo
     previous => keepNewestRoom(previous, room),
   )
   if (accepted?.revision === room.revision) {
-    const key = `${room.gameType}:${room.code}:${session.playerId}`
+    const key = snapshotKey(room.code, session)
     const now = Date.now()
     if (shouldSaveSnapshot(room, now, savedSnapshots.get(key))) {
       saveRoomSnapshot(room, session)

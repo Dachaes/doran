@@ -2,6 +2,7 @@ package com.example.backend.othello;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.example.backend.game.board.Position;
 import java.util.Arrays;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
@@ -60,11 +61,11 @@ class OthelloRulesTests {
             var game = OthelloRules.initial();
             while ("playing".equals(game.status())) {
                 assertTrue(game.moveCount() < 60);
-                var moves = new java.util.ArrayList<OthelloState.Position>();
+                var moves = new java.util.ArrayList<Position>();
                 for (int row = 0; row < 8; row++) for (int col = 0; col < 8; col++) {
                     if (
                         !OthelloRules.flips(game.board(), game.currentTurn(), row, col).isEmpty()
-                    ) moves.add(new OthelloState.Position(row, col));
+                    ) moves.add(new Position(row, col));
                 }
                 assertFalse(moves.isEmpty());
                 var move = moves.get(random.nextInt(moves.size()));

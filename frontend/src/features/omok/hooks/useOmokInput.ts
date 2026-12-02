@@ -1,5 +1,5 @@
-import { useRef } from 'react'
-import { useGameMutation } from '../../room/hooks/useGameMutation'
+import { errorAtRevision, useGameMutation } from '../../room/hooks/useGameMutation'
+import { useSubmitLock } from '../../room/hooks/useSubmitLock'
 import type { Room, RoomSession } from '../../room/types'
 import { omokApi } from '../api'
 import type { Position } from '../types'
@@ -12,7 +12,8 @@ export function useOmokInput(
   canMove: boolean,
   canChangeRule: boolean,
 ) {
-  const submitting = useRef(false)
+  // 착수와 옵션 변경이 같은 잠금을 공유해 둘 중 하나만 처리 중이 됩니다.
+  const submit = useSubmitLock()
   const move = useGameMutation(
     room.code,
     session,
@@ -28,31 +29,18 @@ export function useOmokInput(
   )
   const pending = move.isPending || option.isPending
 
-  // React의 다음 렌더 전에 이어지는 클릭도 ref로 막습니다. 결과는 서버 응답으로만 화면에 반영합니다.
-  async function submit(action: () => Promise<unknown>) {
-    if (submitting.current || pending) {
-      return
-    }
-    submitting.current = true
-    try {
-      await action()
-    } catch {
-      /* 오류는 화면에 표시하고 최신 상태 재조회는 공통 mutation이 처리합니다. */
-    } finally {
-      submitting.current = false
-    }
-  }
-
   const play = (position: Position) =>
-    canMove ? submit(() => move.mutateAsync({ position, revision: room.revision })) : undefined
+    canMove && !pending
+      ? submit(() => move.mutateAsync({ position, revision: room.revision }))
+      : undefined
   const setAllowDoubleThree = (allowDoubleThree: boolean) =>
-    canChangeRule
+    canChangeRule && !pending
       ? submit(() => option.mutateAsync({ allowDoubleThree, revision: room.revision }))
       : undefined
 
   // 새 상태를 받은 뒤에는 이전 화면에서 난 오류를 숨깁니다. 더 최근에 보낸 요청의 오류를 우선합니다.
-  const moveError = room.revision === move.variables?.revision ? move.error : null
-  const optionError = room.revision === option.variables?.revision ? option.error : null
+  const moveError = errorAtRevision(move, room.revision)
+  const optionError = errorAtRevision(option, room.revision)
   const error =
     move.submittedAt >= option.submittedAt ? (moveError ?? optionError) : (optionError ?? moveError)
   return { play, setAllowDoubleThree, pending, error }

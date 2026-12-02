@@ -77,7 +77,8 @@ export const roomApi = {
 
   preview: (code: string, gameType: GameType, signal?: AbortSignal) =>
     preview(code, gameType, signal),
-  legacyPreview: (code: string, signal?: AbortSignal) => preview(code, undefined, signal),
+  // 초대번호(방 코드)만 알 때 어떤 게임의 방인지 찾습니다. 서버의 /api/rooms/{code}를 씁니다.
+  lookupInvite: (code: string, signal?: AbortSignal) => preview(code, undefined, signal),
   join: (code: string, nickname: string, gameType: GameType) =>
     checkedAdmission(
       request<Admission>(
@@ -90,33 +91,26 @@ export const roomApi = {
       code,
     ),
   state: (code: string, session: RoomSession, signal?: AbortSignal) =>
-    request<Room>(`/${code}/state`, { signal }, session).then(room =>
-      checkedRoom(room, session.gameType, code),
-    ),
+    requestRoom(code, session, '/state', { signal }),
 
+  // 퇴장 성공은 본문 없는 204 응답이므로 방 상태 검증(requestRoom)을 거치지 않습니다.
   leave: (code: string, session: RoomSession) =>
-    request<void>(`/${code}/players/me`, { method: 'DELETE' }, session),
+    request<void>(`/${encodeURIComponent(code)}/players/me`, { method: 'DELETE' }, session),
   // 대기실에서 방장이 아닌 참가자가 준비/준비 취소를 합니다. 토글이 아닌 원하는 상태를 보냅니다.
   ready: (code: string, session: RoomSession, ready: boolean) =>
-    request<Room>(
-      `/${code}/ready`,
-      { method: 'PUT', body: JSON.stringify({ ready }) },
-      session,
-    ).then(room => checkedRoom(room, session.gameType, code)),
+    requestRoom(code, session, '/ready', { method: 'PUT', body: JSON.stringify({ ready }) }),
   // 방장이 게임을 시작합니다. 다른 참가자가 모두 준비했는지는 서버가 최종 판단합니다.
   start: (code: string, session: RoomSession) =>
-    request<Room>(`/${code}/start`, { method: 'POST' }, session).then(room =>
-      checkedRoom(room, session.gameType, code),
-    ),
+    requestRoom(code, session, '/start', { method: 'POST' }),
   rematch: (code: string, session: RoomSession, gameNumber: number, ready: boolean) =>
-    request<Room>(
-      `/${code}/rematch`,
-      { method: 'PUT', body: JSON.stringify({ gameNumber, ready }) },
-      session,
-    ).then(room => checkedRoom(room, session.gameType, code)),
+    requestRoom(code, session, '/rematch', {
+      method: 'PUT',
+      body: JSON.stringify({ gameNumber, ready }),
+    }),
 }
 
-// 게임별 API가 공통 인증과 방 상태 검증을 거쳐 응답을 받도록 합니다.
+// 참가 후의 모든 방 API(공통 기능과 게임별 입력)가 공통 인증과 방 상태 검증을 거쳐 응답을 받도록 합니다.
+// 함수 선언은 호이스팅되므로 위의 roomApi에서도 사용할 수 있습니다.
 export async function requestRoom(
   code: string,
   session: RoomSession,

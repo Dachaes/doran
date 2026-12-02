@@ -1,4 +1,5 @@
 import type { GameProps } from '../room/game/types'
+import { LeaveButton } from '../room/components/LeaveButton'
 import type { MoleState } from './types'
 import { MoleHole } from './components/MoleHole'
 import { moleClock } from './model'
@@ -138,11 +139,7 @@ export function MoleGame({
           해요.
         </p>
       </details>
-      {!finished && (
-        <button type="button" className={styles.leave} disabled={leaving} onClick={onLeave}>
-          {leaving ? '나가는 중…' : '방 나가기'}
-        </button>
-      )}
+      {!finished && <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />}
     </main>
   )
 }

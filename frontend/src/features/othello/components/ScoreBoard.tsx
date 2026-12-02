@@ -1,6 +1,6 @@
-import { COLOR_LABEL } from '../model'
+import { STONE_LABEL } from '../../board/model'
 import type { DiscColor } from '../types'
-import { Disc } from './Disc'
+import { Disc } from '../../board/components/Disc'
 import styles from './ScoreBoard.module.scss'
 
 // 점수는 항상 흑-백 순서로, 차례 문구는 접속한 참가자 관점으로 표시합니다.
@@ -29,7 +29,7 @@ export function ScoreBoard({
       <span
         className={styles.turn}
         aria-label={
-          activityLabel ?? (currentTurn ? `${COLOR_LABEL[currentTurn]} 차례` : '게임 종료')
+          activityLabel ?? (currentTurn ? `${STONE_LABEL[currentTurn]} 차례` : '게임 종료')
         }
       >
         {activityLabel ??

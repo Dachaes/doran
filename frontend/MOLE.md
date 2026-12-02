@@ -15,9 +15,9 @@
 
 `POST /api/games/whack-a-mole/rooms`에 `{ "nickname": "민서", "gameType": "whack-a-mole" }`를 보냅니다. 오셀로는 `/api/games/othello/rooms`를 사용합니다. 공개 초대 정보와 방 상태의 `gameType`을 반드시 검증하며, 선택한 게임과 종류가 다르거나 누락되면 입장을 완료하지 않습니다. 경로와 본문의 게임 종류가 다른 생성 요청도 거절합니다.
 
-두더지 잡기 초대 주소는 `/games/whack-a-mole/room/{code}`, 실시간 경로는 `/ws/games/whack-a-mole/rooms/{code}`입니다. 반대 게임의 방 코드로 조회·입장·소켓 인증·착수·재대결·퇴장을 시도하면 차단합니다. 기존 `/room/{code}` 링크는 서버에서 게임 종류를 확인한 뒤 올바른 주소로 이동합니다. 이전 클라이언트용 `/api/rooms`, `/ws/rooms`도 유지합니다.
+두더지 잡기 초대 주소는 `/games/whack-a-mole/room/{code}`, 실시간 경로는 `/ws/games/whack-a-mole/rooms/{code}`입니다. 반대 게임의 방 코드로 조회·입장·소켓 인증·착수·재대결·퇴장을 시도하면 차단합니다. 게임 종류 없는 `/room/{code}` 주소(홈의 초대번호 입장, 예전 초대 링크)는 `GET /api/rooms/{code}`로 게임 종류를 확인한 뒤 올바른 주소로 이동합니다. 이 조회 외의 방 API와 소켓은 모두 게임별 주소만 씁니다.
 
-두더지 방의 `game`은 `null`이고, `mole`에는 `startsAt`, `endsAt`, `pausedAt`, `finished`, 16개 `holes`, 참가자별 `scores`가 포함됩니다. 구멍은 비어 있으면 `null`, 두더지가 있으면 고유 `id`와 등장/만료 시각, 잡은 사람 `claimedBy`, 획득 점수 `points`를 가집니다.
+두더지 방의 `othello` 등 다른 게임 필드는 `null`이고, 시작 후 `mole`에는 `startsAt`, `endsAt`, `pausedAt`, `finished`, 16개 `holes`, 참가자별 `scores`가 포함됩니다. 구멍은 비어 있으면 `null`, 두더지가 있으면 고유 `id`와 등장/만료 시각, 잡은 사람 `claimedBy`, 획득 점수 `points`를 가집니다.
 
 인증된 참가자는 `POST /api/games/whack-a-mole/rooms/{code}/hits`에 `{ "hole": 0, "moleId": 1, "gameNumber": 1 }`를 보냅니다. 구멍 번호는 0~15이고 빈 구멍은 `moleId: null`입니다. 참가 토큰은 기존과 같이 Authorization Bearer 헤더로 전달합니다. 점수·콤보·시간은 클라이언트에서 받지 않고 서버가 결정합니다. 다른 구멍을 동시에 누른 요청을 막지 않도록 방 revision 대신 두더지 ID와 게임 번호를 검증합니다.
 

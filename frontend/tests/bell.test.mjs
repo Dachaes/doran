@@ -97,7 +97,7 @@ test('room snapshots accept bell lifecycle and reject mismatched game status', (
     gameNumber: 1,
     rematchReadyPlayerIds: [],
     readyPlayerIds: [],
-    game: null,
+    othello: null,
     bell: game,
     players: [...ids].map((playerId, i) => ({
       playerId,

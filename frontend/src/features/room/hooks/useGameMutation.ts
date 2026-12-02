@@ -26,3 +26,13 @@ export function useGameMutation<Input>(
     retry: false,
   })
 }
+
+// 요청을 보낼 때 본 방 버전(revision)이 지금 화면의 버전과 같을 때만 오류를 돌려줍니다.
+// 새 상태를 받은 뒤에는 이전 화면에서 난 오류(예: STALE_ROOM)를 숨기기 위해 씁니다.
+// 입력값에 revision을 함께 넣어 mutateAsync를 호출해야 합니다.
+export function errorAtRevision(
+  mutation: { error: Error | null; variables?: { revision: number } },
+  revision: number,
+) {
+  return mutation.variables?.revision === revision ? mutation.error : null
+}

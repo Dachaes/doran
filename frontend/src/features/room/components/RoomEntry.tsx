@@ -1,39 +1,28 @@
-import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { RoomHeader } from './RoomHeader'
-import { Disc } from '../../othello/components/Disc'
+import { Disc } from '../../board/components/Disc'
 import { roomApi } from '../api/roomApi'
 import { isTerminalError } from '../api/request'
 import { navigate } from '../model/navigation'
 import type { Admission, GameType } from '../types'
-import { MoleIcon } from '../../mole/components/MoleIcon'
-import { BellIcon } from '../../bell/components/BellIcon'
-import { PongIcon } from '../../pong/components/PongIcon'
-import { MemoryIcon } from '../../memory/components/MemoryIcon'
-import { OmokIcon } from '../../omok/components/OmokIcon'
-import { SnakeIcon } from '../../snake/components/SnakeIcon'
-import { ConnectFourIcon } from '../../connect-four/components/ConnectFourIcon'
+import { gameIcons } from '../game/gameIcons'
 import { gameInfo } from '../model/gameType'
 import { NicknameForm } from './NicknameForm'
 import styles from './RoomEntry.module.scss'
 import { ResumeRoom } from '../recovery/ResumeRoom'
 
-// 입장 화면 맨 위의 게임 그림입니다. 오셀로는 흑돌·백돌 한 쌍, 나머지 게임은 각자의 아이콘을 보여 줍니다.
-// Record<GameType, …>이므로 새 게임의 그림이 빠지면 빌드 오류가 납니다.
-const entryIcons: Record<GameType, ReactNode> = {
-  othello: (
-    <>
-      <Disc color="black" />
-      <Disc color="white" />
-    </>
-  ),
-  'whack-a-mole': <MoleIcon className={styles.moleIcon} />,
-  'timing-bell': <BellIcon className={styles.moleIcon} />,
-  pong: <PongIcon className={styles.moleIcon} />,
-  'card-match': <MemoryIcon className={styles.moleIcon} />,
-  omok: <OmokIcon className={styles.moleIcon} />,
-  snake: <SnakeIcon className={styles.moleIcon} />,
-  'connect-four': <ConnectFourIcon className={styles.moleIcon} />,
+// 입장 화면 맨 위의 게임 그림입니다. 오셀로는 흑돌·백돌 한 쌍, 나머지 게임은 gameIcons의 아이콘을 보여 줍니다.
+function EntryIcon({ gameType }: { gameType: GameType }) {
+  if (gameType === 'othello') {
+    return (
+      <>
+        <Disc color="black" />
+        <Disc color="white" />
+      </>
+    )
+  }
+  const Icon = gameIcons[gameType]
+  return <Icon className={styles.moleIcon} />
 }
 
 // code가 없으면 방 생성, 있으면 초대받은 방 입장 화면으로 동작합니다.
@@ -76,7 +65,7 @@ export function RoomEntry({
       <RoomHeader code={code} />
       <main className={styles.card}>
         <div className={styles.discs} aria-hidden="true">
-          {entryIcons[gameType]}
+          <EntryIcon gameType={gameType} />
         </div>
         <p className={styles.eyebrow}>{code ? `둘이서, ${info.name}` : `${info.name} 로비`}</p>
         <h2>{code ? '친구가 기다리고 있어요' : '우리, 한 판 놀까요?'}</h2>

@@ -8,7 +8,7 @@ import { isPongState } from '../../pong/model.ts'
 import { isSnakeState } from '../../snake/model.ts'
 import type { GameType, Room } from '../types.ts'
 
-// 서버 응답(Room)은 게임마다 상태를 다른 필드에 담습니다. 오셀로는 game, 두더지 잡기는 mole처럼
+// 서버 응답(Room)은 게임마다 상태를 다른 필드에 담습니다. 오셀로는 othello, 두더지 잡기는 mole처럼
 // 필드 이름이 백엔드 RoomView와 같습니다. 이 파일은 게임마다 "어느 필드를 읽는지",
 // "형식이 맞는지", "정상 종료됐는지"를 한 항목으로 모읍니다.
 // 방 응답 검증(roomSnapshot.ts)과 종료 안내(recoveryState.ts)가 이 표를 함께 사용합니다.
@@ -16,14 +16,12 @@ import type { GameType, Room } from '../types.ts'
 // 한 게임의 상태를 다루는 방법입니다. S는 그 게임의 상태 타입입니다(예: 퐁은 PongState).
 // 메서드 문법(read(room): …)으로 적으면 S가 서로 다른 항목들을 한 Record에 담을 수 있습니다.
 interface GameStateRule<S> {
-  // 방 응답에서 이 게임의 상태를 꺼냅니다. 두 사람이 모이기 전에는 null 또는 undefined입니다.
+  // 방 응답에서 이 게임의 상태를 꺼냅니다. 방장이 시작을 누르기 전(대기실)에는 null 또는 undefined입니다.
   read(room: Partial<Room>): S | null | undefined
   // 외부 JSON이 이 게임의 상태 형식에 맞는지 확인합니다. playerIds는 방 참가자 ID 목록입니다.
   isState(value: unknown, playerIds: Set<string>): value is S
   // 규칙에 따라 정상 종료된 판인지 확인합니다. 퇴장·만료로 닫힌 방은 따로 판단합니다.
   isFinished(state: S): boolean
-  // 방을 만들 때 상태도 함께 만들어지는 게임입니다. 오셀로는 대기실에서도 빈 보드를 보여 줍니다.
-  createdWithRoom?: boolean
 }
 
 // 항목마다 S를 그 게임의 상태 타입으로 추론하게 돕는 함수입니다. 값은 바꾸지 않고 그대로 돌려줍니다.
@@ -33,10 +31,9 @@ const rule = <S>(definition: GameStateRule<S>): GameStateRule<unknown> => defini
 // Record<GameType, …>이므로 새 게임의 항목이 빠지면 빌드 오류가 납니다.
 export const gameStates: Record<GameType, GameStateRule<unknown>> = {
   othello: rule({
-    read: room => room.game,
+    read: room => room.othello,
     isState: isOthelloState,
     isFinished: state => state.status === 'finished',
-    createdWithRoom: true,
   }),
   'whack-a-mole': rule({
     read: room => room.mole,

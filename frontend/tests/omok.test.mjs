@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  coordinateLabel,
-  getOmokResult,
-  isOmokState,
-  ruleLabel,
-  ruleLocked,
-} from '../src/features/omok/model.ts'
+import { coordinateLabel, isOmokState, ruleLabel, ruleLocked } from '../src/features/omok/model.ts'
+import { boardResult } from '../src/features/board/model.ts'
 import { isRoomSnapshot } from '../src/features/room/model/roomSnapshot.ts'
 import { decodeRoomMessage } from '../src/features/room/realtime/protocol.ts'
 import { gameName, isGameType, roomPath } from '../src/features/room/model/gameType.ts'
@@ -45,7 +40,7 @@ const room = {
   gameNumber: 1,
   rematchReadyPlayerIds: [],
   readyPlayerIds: [],
-  game: null,
+  othello: null,
   omok: game,
   players: [
     { playerId: 'host', nickname: '민서', color: 'black' },
@@ -94,12 +89,9 @@ test('the rule is chosen only before the first move and is labeled for both play
 })
 
 test('results are described from each player’s own color', () => {
-  assert.equal(getOmokResult(won, 'black').outcome, 'win')
-  assert.equal(getOmokResult(won, 'white').outcome, 'lose')
-  assert.equal(
-    getOmokResult({ ...won, winner: null, winningLine: [] }, 'white').title,
-    '무승부예요',
-  )
+  assert.equal(boardResult(won.winner, 'black').outcome, 'win')
+  assert.equal(boardResult(won.winner, 'white').outcome, 'lose')
+  assert.equal(boardResult(null, 'white').title, '무승부예요')
 })
 
 test('room snapshots require omok state only after the host starts the game', () => {

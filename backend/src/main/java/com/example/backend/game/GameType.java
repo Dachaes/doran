@@ -12,24 +12,32 @@ import java.util.List;
 import java.util.random.RandomGenerator;
 
 // URL의 게임 이름과 한 판 생성 방법을 한곳에 모읍니다. 선언 순서는 개발 순서입니다.
+// 두 번째 값(turnBoard)은 흑·백이 번갈아 두는 판 게임인지입니다. true인 게임은
+// 착수 주소(/moves)를 함께 쓰고, 재대결 때 흑백을 바꿔 선공을 교대하며, 판이 TurnBoardMatch를 구현해야 합니다.
 public enum GameType {
-    OTHELLO("othello"),
-    MOLE("whack-a-mole"),
-    BELL("timing-bell"),
-    PONG("pong"),
-    MEMORY("card-match"),
-    OMOK("omok"),
-    SNAKE("snake"),
-    CONNECT_FOUR("connect-four");
+    OTHELLO("othello", true),
+    MOLE("whack-a-mole", false),
+    BELL("timing-bell", false),
+    PONG("pong", false),
+    MEMORY("card-match", false),
+    OMOK("omok", true),
+    SNAKE("snake", false),
+    CONNECT_FOUR("connect-four", true);
 
     private final String id;
+    private final boolean turnBoard;
 
-    GameType(String id) {
+    GameType(String id, boolean turnBoard) {
         this.id = id;
+        this.turnBoard = turnBoard;
     }
 
     public String id() {
         return id;
+    }
+
+    public boolean turnBoard() {
+        return turnBoard;
     }
 
     // 외부 문자열을 내부 종류로 바꿉니다. HTTP 오류로 바꾸는 일은 방 서비스가 담당합니다.
@@ -42,11 +50,8 @@ public enum GameType {
         throw new IllegalArgumentException("지원하지 않는 게임입니다.");
     }
 
-    // 첫 입장과 재대결 모두 같은 생성 경로를 거쳐 초기 상태가 달라지지 않게 합니다.
-    public GameMatch<?> createMatch(List<String> playerIds, RandomGenerator random) {
-        return createMatch(playerIds, random, null);
-    }
-
+    // 첫 판과 재대결 모두 같은 생성 경로를 거쳐 초기 상태가 달라지지 않게 합니다.
+    // previous는 직전 판입니다. 첫 판은 null이며, 카드 짝 맞추기처럼 직전 판의 선공을 이어받는 게임만 사용합니다.
     public GameMatch<?> createMatch(
         List<String> playerIds,
         RandomGenerator random,

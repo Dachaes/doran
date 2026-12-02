@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   columnLabel,
-  getConnectFourResult,
   isConnectFourState,
   landingRow,
   PIECE_LABEL,
 } from '../src/features/connect-four/model.ts'
+import { boardResult } from '../src/features/board/model.ts'
 import { isRoomSnapshot } from '../src/features/room/model/roomSnapshot.ts'
 import { decodeRoomMessage } from '../src/features/room/realtime/protocol.ts'
 import { gameInfo, gameName, isGameType, roomPath } from '../src/features/room/model/gameType.ts'
@@ -46,7 +46,7 @@ const room = {
   gameNumber: 1,
   rematchReadyPlayerIds: [],
   readyPlayerIds: [],
-  game: null,
+  othello: null,
   connectFour: game,
   players: [
     { playerId: 'host', nickname: '민서', color: 'black' },
@@ -104,12 +104,9 @@ test('the preview row is the lowest empty cell of a column and full columns have
 })
 
 test('results are described from each player’s own color', () => {
-  assert.equal(getConnectFourResult(won, 'black').outcome, 'win')
-  assert.equal(getConnectFourResult(won, 'white').outcome, 'lose')
-  assert.equal(
-    getConnectFourResult({ ...won, winner: null, winningLine: [] }, 'white').title,
-    '무승부예요',
-  )
+  assert.equal(boardResult(won.winner, 'black').outcome, 'win')
+  assert.equal(boardResult(won.winner, 'white').outcome, 'lose')
+  assert.equal(boardResult(null, 'white').title, '무승부예요')
 })
 
 test('room snapshots require connect four state only after the host starts the game', () => {

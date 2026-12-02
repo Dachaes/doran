@@ -2,8 +2,8 @@ package com.example.backend.room.realtime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.example.backend.game.board.Position;
 import com.example.backend.othello.OthelloRules;
-import com.example.backend.othello.OthelloState.Position;
 import com.example.backend.room.RoomDtos.*;
 import com.example.backend.room.RoomService;
 import com.example.backend.room.RoomTestSupport;
@@ -42,8 +42,8 @@ class RoomSocketTests {
 
     @Test
     void joinMoveAndLeaveArePushedOnlyToTheAuthenticatedRoom() throws Exception {
-        Admission host = rooms.create("host");
-        Admission stranger = rooms.create("other");
+        Admission host = rooms.create("host", "othello");
+        Admission stranger = rooms.create("other", "othello");
         try (
             Peer black = connect(host.room().code());
             Peer unrelated = connect(stranger.room().code())
@@ -95,8 +95,8 @@ class RoomSocketTests {
 
     @Test
     void invalidTokensOtherRoomTokensAndMalformedMessagesCannotSubscribe() throws Exception {
-        Admission host = rooms.create("host");
-        Admission other = rooms.create("other");
+        Admission host = rooms.create("host", "othello");
+        Admission other = rooms.create("other", "othello");
         for (String token : new String[] { "wrong", host.playerId(), other.token() }) {
             try (Peer peer = connect(host.room().code())) {
                 peer.authenticate(token);
@@ -118,13 +118,15 @@ class RoomSocketTests {
 
     @Test
     void foreignOriginsAreRejectedDuringTheHandshake() {
-        Admission host = rooms.create("host");
+        Admission host = rooms.create("host", "othello");
         assertThrows(Exception.class, () ->
             http
                 .newWebSocketBuilder()
                 .header("Origin", "https://unrelated.example")
                 .buildAsync(
-                    URI.create("ws://localhost:" + port + "/ws/rooms/" + host.room().code()),
+                    URI.create(
+                        "ws://localhost:" + port + "/ws/games/othello/rooms/" + host.room().code()
+                    ),
                     new Peer()
                 )
                 .get(3, TimeUnit.SECONDS)
@@ -133,7 +135,7 @@ class RoomSocketTests {
 
     @Test
     void authenticationTimeoutIsRetryableAndDoesNotRevokeTheParticipant() throws Exception {
-        Admission host = rooms.create("host");
+        Admission host = rooms.create("host", "othello");
         try (Peer stalled = connect(host.room().code())) {
             JsonNode timeout = stalled.next(8);
             assertEquals("AUTH_TIMEOUT", timeout.path("error").path("code").asString());
@@ -147,7 +149,7 @@ class RoomSocketTests {
 
     @Test
     void reconnectReceivesLatestSnapshotAndFullGameEndsWithMatchingBoards() throws Exception {
-        Admission host = rooms.create("host");
+        Admission host = rooms.create("host", "othello");
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         // 이전 연결에서 둔 수가 연결 교체 뒤에도 보존되어야 합니다.
         Runnable hostConnection = rooms.subscribe(host.room().code(), host.token(), ignored -> {});
@@ -165,7 +167,7 @@ class RoomSocketTests {
         guestConnection.run();
         try (Peer black = connect(host.room().code()); Peer white = connect(host.room().code())) {
             black.authenticate(host.token());
-            assertEquals(1, black.next().path("room").path("game").path("moveCount").asInt());
+            assertEquals(1, black.next().path("room").path("othello").path("moveCount").asInt());
             white.authenticate(guest.token());
             JsonNode whiteInitial = white.next();
             current = rooms.state(host.room().code(), host.token());
@@ -174,10 +176,10 @@ class RoomSocketTests {
             Random random = new Random(42);
             while ("playing".equals(current.status())) {
                 var moves = new ArrayList<Position>();
-                String color = current.game().currentTurn();
+                String color = current.othello().currentTurn();
                 for (int row = 0; row < 8; row++) for (int col = 0; col < 8; col++) {
                     if (
-                        !OthelloRules.flips(current.game().board(), color, row, col).isEmpty()
+                        !OthelloRules.flips(current.othello().board(), color, row, col).isEmpty()
                     ) moves.add(new Position(row, col));
                 }
                 assertFalse(moves.isEmpty());
@@ -191,8 +193,8 @@ class RoomSocketTests {
                 assertSnapshot(current, black.next());
                 assertSnapshot(current, white.next());
             }
-            assertEquals("finished", current.game().status());
-            assertNull(current.game().currentTurn());
+            assertEquals("finished", current.othello().status());
+            assertNull(current.othello().currentTurn());
             // 게임 종료 후에도 같은 소켓에서 동의·취소·다음 보드를 받아야 합니다.
             RoomView requested = rooms.rematch(
                 host.room().code(),
@@ -238,7 +240,7 @@ class RoomSocketTests {
             "code",
             "status",
             "players",
-            "game",
+            "othello",
             "revision",
             "expiresAt",
             "gameNumber",
@@ -265,7 +267,7 @@ class RoomSocketTests {
             peer.authenticate(mole.token());
             var state = peer.next().path("room");
             assertEquals("whack-a-mole", state.path("gameType").asString());
-            assertTrue(state.path("game").isNull());
+            assertTrue(state.path("othello").isNull());
         }
     }
 
@@ -298,13 +300,11 @@ class RoomSocketTests {
             assertEquals(moved, matching);
             assertFalse(moved.toString().contains("token"));
             assertEquals(400, moved.path("pong").path("paddles").get(1).path("x").asDouble());
-            // 숫자가 아닌 목표는 클라이언트 오류로 알리고 연결을 닫습니다.
+            // 형식이 잘못된 목표(숫자가 아님, 코트 밖)도 입력 하나 때문에 연결을 끊지 않고 버립니다.
             second.send("{\"type\":\"paddle\",\"gameNumber\":1,\"targetX\":\"far\"}");
-            JsonNode rejected;
-            do {
-                rejected = second.next();
-            } while (!"error".equals(rejected.path("type").asString()));
-            assertEquals("INVALID_PADDLE", rejected.path("error").path("code").asString());
+            second.send("{\"type\":\"paddle\",\"gameNumber\":1,\"targetX\":-50}");
+            assertStillConnected(second);
+            assertEquals(400, rooms.state(code, guest.token()).pong().paddles().get(1).x());
             rooms.leave(code, guest.token());
             try (Peer recovered = connectPath("/ws/games/pong/rooms/" + code)) {
                 recovered.authenticate(host.token());
@@ -354,14 +354,37 @@ class RoomSocketTests {
             assertEquals("UP", snakes.get(1).path("direction").asString());
             assertEquals(13, snakes.get(1).path("body").get(0).path("y").asInt());
             assertEquals("RIGHT", snakes.get(0).path("direction").asString());
-            // 문자열이 아닌 방향은 클라이언트 오류로 알리고 연결을 닫습니다.
+            // 형식이 잘못된 방향(문자열이 아님, 모르는 이름)도 연결을 끊지 않고 버립니다.
             second.send("{\"type\":\"direction\",\"gameNumber\":1,\"direction\":1}");
-            JsonNode rejected;
-            do {
-                rejected = second.next();
-            } while (!"error".equals(rejected.path("type").asString()));
-            assertEquals("INVALID_DIRECTION", rejected.path("error").path("code").asString());
+            second.send("{\"type\":\"direction\",\"gameNumber\":1,\"direction\":\"NORTH\"}");
+            assertStillConnected(second);
         }
+    }
+
+    // 다른 게임 방에 보낸 실시간 입력도 오류로 연결을 끊지 않고 버립니다. 다음 ping에 정상 응답해야 합니다.
+    @Test
+    void steeringInputSentToAnotherGameIsIgnoredWithoutClosingTheSocket() throws Exception {
+        Admission host = rooms.create("pongHost", "pong");
+        String code = host.room().code();
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "pongGuest");
+        try (Peer peer = connectPath("/ws/games/pong/rooms/" + code)) {
+            peer.authenticate(guest.token());
+            assertEquals("room", peer.next().path("type").asString());
+            peer.send("{\"type\":\"direction\",\"gameNumber\":1,\"direction\":\"UP\"}");
+            assertStillConnected(peer);
+        }
+    }
+
+    // ping을 보내 pong이 올 때까지 오류 알림 없이 연결이 유지되는지 확인합니다.
+    // 퐁·뱀은 tick마다 상태를 보내므로 pong 앞에 상태 알림이 섞여 올 수 있습니다.
+    private void assertStillConnected(Peer peer) throws Exception {
+        peer.send("{\"type\":\"ping\"}");
+        JsonNode frame;
+        do {
+            frame = peer.next();
+            assertNotEquals("error", frame.path("type").asString(), frame.toString());
+        } while (!"pong".equals(frame.path("type").asString()));
+        assertFalse(peer.closed.isDone());
     }
 
     @Test
@@ -400,7 +423,7 @@ class RoomSocketTests {
     }
 
     private Peer connect(String code) throws Exception {
-        return connectPath("/ws/rooms/" + code);
+        return connectPath("/ws/games/othello/rooms/" + code);
     }
 
     private Peer connectPath(String path) throws Exception {

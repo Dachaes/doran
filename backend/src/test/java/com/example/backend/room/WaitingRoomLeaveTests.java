@@ -26,6 +26,26 @@ class WaitingRoomLeaveTests {
     }
 
     @Test
+    // 나간 참가자의 연결은 자신이 빠진 마지막 상태까지만 받고, 그 뒤의 방 상태(다음 참가자 정보 등)는 받지 않습니다.
+    void guestWhoLeftStopsReceivingRoomUpdates() {
+        Admission guest = rooms.join(code, "guest");
+        var guestFrames = new ArrayList<RoomView>();
+        rooms.subscribe(code, guest.token(), guestFrames::add);
+        rooms.leave(code, guest.token());
+        RoomView last = guestFrames.getLast();
+        assertTrue(
+            last
+                .players()
+                .stream()
+                .noneMatch(player -> player.playerId().equals(guest.playerId()))
+        );
+        int received = guestFrames.size();
+
+        rooms.join(code, "next");
+        assertEquals(received, guestFrames.size());
+    }
+
+    @Test
     // 참가자가 나가면 방장은 대기실에 남고, 빈자리로 다른 친구가 들어와 시작할 수 있습니다.
     void guestLeavingKeepsTheHostWaitingAndFreesTheSeat() {
         var frames = new ArrayList<RoomView>();

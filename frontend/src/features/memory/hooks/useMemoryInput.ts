@@ -1,10 +1,11 @@
-import { useRef } from 'react'
-import { useGameMutation } from '../../room/hooks/useGameMutation'
+import { errorAtRevision, useGameMutation } from '../../room/hooks/useGameMutation'
+import { useSubmitLock } from '../../room/hooks/useSubmitLock'
 import type { Room, RoomSession } from '../../room/types'
 import { memoryApi } from '../api'
 
+// 카드 선택 요청을 관리합니다. 카드는 서버의 공개 응답을 받은 뒤에만 뒤집습니다.
 export function useMemoryInput(room: Room, session: RoomSession, enabled: boolean) {
-  const submitting = useRef(false)
+  const submit = useSubmitLock()
   const mutation = useGameMutation(
     room.code,
     session,
@@ -13,19 +14,11 @@ export function useMemoryInput(room: Room, session: RoomSession, enabled: boolea
   )
 
   async function select(index: number) {
-    // 렌더 전에 이어지는 클릭도 잠급니다. 카드는 서버의 공개 응답을 받은 뒤에만 뒤집습니다.
-    if (!enabled || submitting.current || mutation.isPending) {
+    if (!enabled || mutation.isPending) {
       return
     }
-    submitting.current = true
-    try {
-      await mutation.mutateAsync({ index, revision: room.revision })
-    } catch {
-      /* 공통 mutation이 최신 상태를 조회하고, 화면에서 오류를 표시합니다. */
-    } finally {
-      submitting.current = false
-    }
+    await submit(() => mutation.mutateAsync({ index, revision: room.revision }))
   }
-  const error = room.revision === mutation.variables?.revision ? mutation.error : null
-  return { select, error, pending: mutation.isPending }
+
+  return { select, error: errorAtRevision(mutation, room.revision), pending: mutation.isPending }
 }

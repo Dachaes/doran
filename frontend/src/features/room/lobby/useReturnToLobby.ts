@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { roomApi } from '../api/roomApi'
 import { isTerminalError } from '../api/request'
-import { roomQueryKey } from '../model/roomCache'
+import { forgetRoom } from '../model/roomCache'
 import { clearSession } from '../model/session'
 import type { Room, RoomSession } from '../types'
 
@@ -22,10 +22,7 @@ export function useReturnToLobby(
   // 이미 종료되었거나 참가 권한이 없는 방에서는 서버 요청 없이 로컬 정보만 정리할 수 있습니다.
   function goToLobby() {
     clearSession(code, session.gameType)
-    client.removeQueries({
-      queryKey: roomQueryKey(code, session.playerId, session.gameType),
-      exact: true,
-    })
+    forgetRoom(client, code, session)
     onHome()
   }
 

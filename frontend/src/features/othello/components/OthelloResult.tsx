@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { Disc } from './Disc'
-import { COLOR_LABEL, getGameResult } from '../model'
+import { Disc } from '../../board/components/Disc'
+import { STONE_LABEL } from '../../board/model'
+import { getGameResult } from '../model'
 import type { Player } from '../../room/types'
 import type { Board } from '../types'
 import styles from './OthelloResult.module.scss'
@@ -24,7 +25,7 @@ export function OthelloResult({ board, players, me, gameNumber, actions }: Othel
       <p className={styles.description}>
         {winner === 'draw'
           ? '두 사람의 돌 개수가 같아요.'
-          : `${winningPlayer?.nickname ?? COLOR_LABEL[winner]}님의 승리예요.`}
+          : `${winningPlayer?.nickname ?? STONE_LABEL[winner]}님의 승리예요.`}
       </p>
       {/* 순서를 흑/백으로 고정하고 실제 놓인 돌 개수를 보여줍니다. 빈칸은 점수에 더하지 않습니다. */}
       <div className={styles.scores}>
@@ -38,7 +39,7 @@ export function OthelloResult({ board, players, me, gameNumber, actions }: Othel
               <span className={styles.name}>
                 {player?.nickname} {player?.playerId === me.playerId ? '(나)' : ''}
               </span>
-              <strong aria-label={`${COLOR_LABEL[color]} 최종 ${score[color]}점`}>
+              <strong aria-label={`${STONE_LABEL[color]} 최종 ${score[color]}점`}>
                 {score[color]}
               </strong>
             </div>

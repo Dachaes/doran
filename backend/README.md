@@ -32,21 +32,24 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## API
 
+모든 방 API는 게임별 주소 `/api/games/{gameType}/rooms` 아래에 있습니다. `{gameType}`은 `othello`, `whack-a-mole`, `timing-bell`, `pong`, `card-match`, `omok`, `snake`, `connect-four` 중 하나이며, 다른 게임의 방 코드로 요청하면 `404 GAME_TYPE_MISMATCH`로 거절합니다. 아래 표의 `…`는 `/api/games/{gameType}/rooms`입니다.
+
 | 메서드 | 경로 | 내용 |
 | --- | --- | --- |
-| POST | `/api/rooms` | `{ nickname }`으로 방 생성, 흑 참가자와 토큰 발급 |
-| GET | `/api/rooms/{code}` | 공개 초대 정보, 입장 가능 여부 |
-| POST | `/api/rooms/{code}/players` | `{ nickname }`으로 백 참가자와 토큰 발급, 방은 대기실(`waiting`) 유지 |
-| PUT | `/api/rooms/{code}/ready` | `{ ready }` 대기실에서 방장이 아닌 참가자의 준비 설정/취소 |
-| POST | `/api/rooms/{code}/start` | 방장이 게임 시작, 다른 참가자가 모두 준비해야 함 |
-| GET | `/api/rooms/{code}/state` | 인증한 참가자의 최신 방·보드 조회 |
-| POST | `/api/rooms/{code}/moves` | `{ row, col, revision }` 착수, 좌표는 0부터 |
-| PUT | `/api/rooms/{code}/rematch` | `{ gameNumber, ready }` 본인의 재대결 동의 설정/취소 |
-| DELETE | `/api/rooms/{code}/players/me` | 참가자가 방 나가기, 방 종료 |
+| POST | `…` | `{ nickname }`으로 방 생성, 흑 참가자와 토큰 발급. 본문에 `gameType`을 보내면 주소와 같아야 함 |
+| GET | `…/{code}` | 공개 초대 정보, 입장 가능 여부 |
+| POST | `…/{code}/players` | `{ nickname }`으로 백 참가자와 토큰 발급, 방은 대기실(`waiting`) 유지 |
+| PUT | `…/{code}/ready` | `{ ready }` 대기실에서 방장이 아닌 참가자의 준비 설정/취소 |
+| POST | `…/{code}/start` | 방장이 게임 시작, 다른 참가자가 모두 준비해야 함. 모든 게임의 판은 이때 만들어짐 |
+| GET | `…/{code}/state` | 인증한 참가자의 최신 방·보드 조회 |
+| POST | `…/{code}/moves` | `{ row, col, revision }` 턴제 판 게임(오셀로·오목·커넥트 4) 착수, 좌표는 0부터 |
+| PUT | `…/{code}/rematch` | `{ gameNumber, ready }` 본인의 재대결 동의 설정/취소 |
+| DELETE | `…/{code}/players/me` | 참가자가 방 나가기, 방 종료 |
+| GET | `/api/rooms/{code}` | 게임 종류 없이 초대번호만으로 공개 초대 정보 조회. 홈의 "초대번호로 방 입장"이 응답의 `gameType`으로 게임별 주소를 찾음 |
 
 참가 후 요청에는 `Authorization: Bearer <token>`이 필요합니다. 토큰은 입장 응답에만 포함되며 초대 URL, 공개 방 정보, 일반 상태 응답에 포함하지 않습니다.
 
-`playerId`는 참가자를 식별하고 `nickname`은 표시용입니다. 계정은 사용하지 않으며 호환용 `userId`는 `null`입니다. 방 정원은 2명이며 같은 방 안에서 닉네임 중복을 검사합니다.
+`playerId`는 참가자를 식별하고 `nickname`은 표시용입니다. 계정은 사용하지 않습니다. 방 정원은 2명이며 같은 방 안에서 닉네임 중복을 검사합니다.
 
 ## 타이밍 벨 API와 규칙
 
@@ -56,7 +59,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 - 서버가 매 판 3~15초 중 정수 목표를 추첨합니다. 두 기기가 모두 연결되면 목표 안내 2초와 카운트다운 3초 뒤 시작합니다.
 - `POST /api/games/timing-bell/rooms/{code}/rings`에 `{ "gameNumber": 1 }`을 전송합니다. 참가 토큰이 필요하며 클라이언트의 시간·점수는 받지 않습니다.
-- 첫 요청을 서버가 처리한 시각과 `startsAt`의 차이를 밀리초 단위로 기록합니다. 네트워크 지연도 기록에 포함됩니다. 시작 전 입력은 `BELL_NOT_STARTED`, 지난 판 요청은 `STALE_GAME`으로 거절하며 중복 입력은 첫 기록을 유지합니다.
+- 첫 요청을 서버가 처리한 시각과 `startsAt`의 차이를 밀리초 단위로 기록합니다. 네트워크 지연도 기록에 포함됩니다. 카운트다운 중 입력은 `BELL_NOT_STARTED`, 지난 판 요청은 `STALE_GAME`, 대기실이나 이미 끝난 판의 입력은 `NOT_PLAYING`으로 거절하며 중복 입력은 첫 기록을 유지합니다. 처리 중에 마감 시각이 지나 끝나면 오류 없이 종료된 상태를 응답합니다.
 - `RoomView.bell`에는 `targetSeconds`, `startsAt`, `endsAt`, `pausedAt`, `finished`, `winnerPlayerId`, `results`가 있습니다. 다른 게임에는 `bell=null`입니다.
 - `results`는 참가자별 `playerId`, `rang`, `elapsedMillis`, `errorMillis`입니다. 시간과 오차는 종료 전까지 `null`이고, 종료 후 미입력자의 기록도 `null`입니다.
 - 두 사람이 누르거나 목표 시간 5초 뒤 마감하면 서버가 최소 절대 오차의 참가자를 승자로 정합니다. 동점 또는 모두 미입력이면 `winnerPlayerId=null`, 한 사람만 입력했다면 그 사람이 승리합니다.
@@ -66,8 +69,8 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ## 퐁 API와 규칙
 
 - 방 생성은 `POST /api/games/pong/rooms`, 입장·조회·재대결·퇴장은 같은 게임별 공통 경로를 사용합니다. 소켓 주소는 `/ws/games/pong/rooms/{code}`입니다.
-- 브라우저는 인증된 방 소켓으로 `{ "type": "paddle", "gameNumber": 1, "targetX": 400 }`을 보냅니다. 서버는 목표만 저장하고 응답·방송하지 않으며 다음 tick에서 이동합니다. 지난 판·경기 외·연결 대기 중 입력은 오류 없이 버리고, 잘못된 형식은 `INVALID_PADDLE` 오류 후 연결을 닫습니다.
-- 같은 입력을 `PUT /api/games/pong/rooms/{code}/paddle`에 `{ "gameNumber": 1, "targetX": 400 }`으로 보낼 수도 있습니다. 이 경로는 현재 시각까지 진행한 최신 상태를 응답합니다. 목표 x는 유한한 0~800이며 패들 중심은 가장자리에서 반폭만큼 제한합니다. 참가 ID, 실제 위치, 속도, 충돌, 점수, 클라이언트 시간은 입력으로 받지 않습니다. 지난 판 입력은 `STALE_GAME`, 잘못된 위치는 `INVALID_PADDLE`, 연결 단절 중 입력은 `PLAYER_DISCONNECTED`입니다.
+- 브라우저는 인증된 방 소켓으로 `{ "type": "paddle", "gameNumber": 1, "targetX": 400 }`을 보냅니다. 서버는 목표만 저장하고 응답·방송하지 않으며 다음 tick에서 이동합니다. 지난 판·경기 외·연결 대기 중 입력과 잘못된 형식·다른 게임 방으로 보낸 입력은 모두 오류 없이 버립니다. 입력 하나 때문에 연결을 닫으면 화면 전체가 종료되기 때문입니다. 방이 닫혔거나 토큰이 틀린 경우만 오류 후 연결을 닫습니다.
+- 같은 입력을 `PUT /api/games/pong/rooms/{code}/paddle`에 `{ "gameNumber": 1, "targetX": 400 }`으로 보낼 수도 있습니다. 브라우저는 쓰지 않고 응답과 오류 이유가 필요한 테스트·디버깅에 씁니다. 이 경로는 현재 시각까지 진행한 최신 상태를 응답합니다. 목표 x는 유한한 0~800이며 패들 중심은 가장자리에서 반폭만큼 제한합니다. 참가 ID, 실제 위치, 속도, 충돌, 점수, 클라이언트 시간은 입력으로 받지 않습니다. 지난 판 입력은 `STALE_GAME`, 잘못된 위치는 `INVALID_PADDLE`, 연결 단절 중 입력은 `PLAYER_DISCONNECTED`입니다.
 - 서버 경기장은 800×1000, 패들은 160×16, 공 반지름은 12입니다. 패들은 속도 제한 없이 다음 tick에 목표 x로 이동하며, 공 초기 속도는 초당 420, 최고 속도는 초당 1000입니다. 패들 충돌마다 1.02배로 가속하고 벽에서는 속도를 유지합니다. 중앙 타격은 수직, 가장자리 타격은 최대 60도로 반사합니다.
 - 방장은 서버 좌표 아래쪽, 상대는 위쪽입니다. 화면에서는 각자 아래에 보이도록 세로축만 뒤집습니다. 양쪽 연결 후 방장이 먼저, 이후 득점자가 1.2초 준비 뒤 서브하며 속도는 420으로 초기화합니다. 먼저 7점을 얻으면 종료합니다.
 - `RoomView.pong`에는 경기장 크기, 패들 크기, 공 반지름, `winningScore`, `paddles: [{ playerId, x, y, score }]`, `ball: { x, y }`, `speed`, `servingPlayerId`, `serveRemainingMillis`, `paused`, `finished`, `winnerPlayerId`가 있습니다. 참가 대기 중과 다른 게임에는 `pong=null`입니다.
@@ -99,7 +102,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ## 뱀 게임 API와 규칙
 
 - 방 생성은 `POST /api/games/snake/rooms`, 입장·조회·재대결·퇴장은 같은 게임별 공통 경로를 사용합니다. 소켓은 `/ws/games/snake/rooms/{code}`입니다.
-- 브라우저는 인증된 방 소켓으로 `{ "type": "direction", "gameNumber": 1, "direction": "UP" }`을 보냅니다. 방향은 `UP`·`DOWN`·`LEFT`·`RIGHT`(대문자)입니다. 서버는 방향만 예약하고 응답·방송하지 않으며 다음 전진에서 적용합니다. 지난 판·경기 외·연결 대기 중 입력은 오류 없이 버리고, 잘못된 형식은 `INVALID_DIRECTION` 오류 후 연결을 닫습니다. 퐁 패들과 같은 연결당 초당 120개 제한을 공유합니다.
+- 브라우저는 인증된 방 소켓으로 `{ "type": "direction", "gameNumber": 1, "direction": "UP" }`을 보냅니다. 방향은 `UP`·`DOWN`·`LEFT`·`RIGHT`(대문자)입니다. 서버는 방향만 예약하고 응답·방송하지 않으며 다음 전진에서 적용합니다. 지난 판·경기 외·연결 대기 중 입력과 잘못된 형식·다른 게임 방으로 보낸 입력은 퐁과 같이 오류 없이 버립니다. 퐁 패들과 같은 연결당 초당 120개 제한을 공유합니다.
 - 같은 입력을 `PUT /api/games/snake/rooms/{code}/direction`에 `{ "direction": "UP", "gameNumber": 1 }`으로 보낼 수도 있습니다. 현재 시각까지 진행한 최신 상태를 응답합니다. 잘못된 방향·게임 번호 `INVALID_DIRECTION`, 지난 판 `STALE_GAME`, 진행 중이 아님 `NOT_PLAYING`, 연결 끊김 `PLAYER_DISCONNECTED`, 다른 게임 방 `WRONG_GAME`입니다. 위치·길이·점수·시간은 입력으로 받지 않습니다.
 - 판은 20×20 격자이며 (0,0)이 왼쪽 위입니다. 방장은 (4,5)에서 오른쪽으로, 손님은 점대칭 위치 (15,14)에서 왼쪽으로 길이 3으로 출발합니다. 첫 먹이 두 개도 판 중심 기준 점대칭 빈 칸에 무작위로 놓습니다.
 - 두 사람이 연결되면 3초 카운트다운 뒤 150ms마다 두 뱀이 동시에 한 칸 전진합니다. 카운트다운 중에도 방향을 예약할 수 있습니다.
@@ -122,7 +125,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## 실시간 통신
 
-`/ws/rooms/{code}`는 같은 출처에서 연결하는 WebSocket 주소입니다. 토큰을 URL에 넣지 않고 연결 후 첫 JSON 메시지로 전달합니다.
+`/ws/games/{gameType}/rooms/{code}`는 같은 출처에서 연결하는 WebSocket 주소입니다. 게임 종류는 인증할 때 한 번 확인합니다. 토큰을 URL에 넣지 않고 연결 후 첫 JSON 메시지로 전달합니다.
 
 ```json
 { "type": "authenticate", "token": "입장 시 발급받은 참가 토큰" }
@@ -171,7 +174,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## 재대결과 로비 복귀
 
-종료된 게임에서 `PUT /api/rooms/{code}/rematch`를 호출합니다. 입력 예:
+종료된 게임에서 `PUT /api/games/{gameType}/rooms/{code}/rematch`를 호출합니다. 입력 예:
 
 ```json
 { "gameNumber": 1, "ready": true }
@@ -209,11 +212,11 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 `othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`, `snake/`, `connectfour/`는 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로·오목·커넥트 4는 보드 계산을 각각 `OthelloRules`, `OmokRules`, `ConnectFourRules`에 추가로 분리합니다.
 
-`game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오셀로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다.
+`game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오셀로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다. 턴제 판 게임(오셀로·오목·커넥트 4)은 `game/TurnBoardMatch`(현재 차례·착수)를 구현하고 `GameType`의 `turnBoard`를 `true`로 둡니다. `RoomService.move`는 이 인터페이스만 사용하므로 새 턴제 게임을 추가해도 착수 코드를 바꾸지 않습니다. 두 표시가 맞는지는 `GameTypeTests`가 확인합니다. 세 게임의 공통 판 계산(복사·경계·줄 찾기)은 `game/board/BoardGrid`, 좌표는 `game/board/Position`에 있습니다.
 
 방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨/카드 80ms, 퐁 20ms, 뱀 25ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
 
-내부 클래스 이름을 통일해도 기존 JSON 계약은 유지합니다. `RoomView.game`은 오셀로, `mole`, `bell`, `pong`, `memory`, `omok`, `snake`, `connectFour`는 각 게임의 상태이며 선택하지 않은 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
+`RoomView.othello`, `mole`, `bell`, `pong`, `memory`, `omok`, `snake`, `connectFour`는 각 게임의 상태이며 선택하지 않은 게임 필드와 대기실(`waiting`)의 모든 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
 
 ## 폴더
 

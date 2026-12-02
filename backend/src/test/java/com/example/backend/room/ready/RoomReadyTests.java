@@ -54,7 +54,7 @@ class RoomReadyTests {
         assertEquals("playing", started.status());
         assertEquals(1, started.gameNumber());
         assertTrue(started.readyPlayerIds().isEmpty());
-        assertEquals(type == GameType.OTHELLO, started.game() != null);
+        assertEquals(type == GameType.OTHELLO, started.othello() != null);
         assertEquals(type == GameType.MOLE, started.mole() != null);
         assertEquals(type == GameType.BELL, started.bell() != null);
         assertEquals(type == GameType.PONG, started.pong() != null);
@@ -67,7 +67,7 @@ class RoomReadyTests {
     @Test
     // 방장 혼자이거나, 상대가 준비하지 않았거나, 방장이 아닌 사람이 누르면 시작하지 않습니다.
     void onlyTheHostCanStartAndOnlyAfterEveryoneElseIsReady() {
-        Admission host = rooms.create("host");
+        Admission host = rooms.create("host", "othello");
         String code = host.room().code();
         assertError("NOT_ENOUGH_PLAYERS", () -> rooms.start(code, host.token()));
 
@@ -92,7 +92,7 @@ class RoomReadyTests {
     @Test
     // 같은 상태를 반복 요청하면 버전을 올리지 않고, 잘못된 형식은 거절합니다.
     void readyIsIdempotentAndValidatesTheRequest() {
-        Admission host = rooms.create("host");
+        Admission host = rooms.create("host", "othello");
         String code = host.room().code();
         Admission guest = rooms.join(code, "guest");
         for (ReadyRequest input : new ReadyRequest[] { null, new ReadyRequest(null) }) {
@@ -135,7 +135,7 @@ class RoomReadyTests {
     // 어느 쪽이 먼저든 "시작됐는데 상대는 준비 취소 상태"인 결과는 생기지 않습니다.
     void simultaneousCancelAndStartNeverStartWithAnUnreadyPlayer() throws Exception {
         for (int attempt = 0; attempt < 20; attempt++) {
-            Admission host = rooms.create("host");
+            Admission host = rooms.create("host", "othello");
             String code = host.room().code();
             Admission guest = rooms.join(code, "guest");
             rooms.ready(code, guest.token(), new ReadyRequest(true));

@@ -11,7 +11,7 @@ export function HomePage() {
   const [inviteCode, setInviteCode] = useState('')
   const [inviteError, setInviteError] = useState<string | null>(null)
 
-  // 번호만 받아도 기존 초대 경로에서 서버가 게임 종류와 방 상태를 확인합니다.
+  // 번호만 받아도 초대번호 주소(/room/{코드})에서 서버가 게임 종류를 확인해 그 게임의 방으로 보냅니다.
   function enterInvite(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const code = inviteCode.trim().toUpperCase()

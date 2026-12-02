@@ -17,7 +17,7 @@ type ScreenProps = GameContext & { finishedActions: ReactNode }
 // 상태가 아직 없으면(친구를 기다리는 중) 아무것도 그리지 않습니다.
 // Record<GameType, …>이므로 새 게임의 화면이 빠지면 빌드 오류가 납니다.
 const screens: Record<GameType, (props: ScreenProps) => ReactNode> = {
-  othello: props => props.room.game && <OthelloGame {...props} game={props.room.game} />,
+  othello: props => props.room.othello && <OthelloGame {...props} game={props.room.othello} />,
   'whack-a-mole': props => props.room.mole && <MoleGame {...props} game={props.room.mole} />,
   'timing-bell': props => props.room.bell && <BellGame {...props} game={props.room.bell} />,
   pong: props => props.room.pong && <PongGame {...props} game={props.room.pong} />,

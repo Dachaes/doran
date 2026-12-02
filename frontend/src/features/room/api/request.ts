@@ -29,6 +29,8 @@ export async function request<T>(
 ): Promise<T> {
   let response: Response
   try {
+    // 방 API는 모두 게임별 주소를 씁니다. 게임 종류를 모르는 경우는 초대번호로 게임을 찾는 조회
+    // (roomApi.lookupInvite → GET /api/rooms/{code}) 하나뿐입니다.
     const type = gameType ?? session?.gameType
     const base = type ? `/api/games/${type}/rooms` : '/api/rooms'
     response = await fetch(`${backendOrigin}${base}${path}`, {

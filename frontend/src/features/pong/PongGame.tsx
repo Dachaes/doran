@@ -1,5 +1,6 @@
 import { PongCourt } from './components/PongCourt'
 import type { GameProps } from '../room/game/types'
+import { LeaveButton } from '../room/components/LeaveButton'
 import type { PongState } from './types'
 import { pongView } from './model'
 import { usePongInput } from './hooks/usePongInput'
@@ -95,9 +96,7 @@ export function PongGame({
         </p>
       </details>
       {!game.finished && (
-        <button type="button" className={styles.leave} disabled={leaving} onClick={onLeave}>
-          {leaving ? '나가는 중…' : '방 나가기'}
-        </button>
+        <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
       )}
     </main>
   )

@@ -17,11 +17,18 @@ const room = {
   gameNumber: 1,
   rematchReadyPlayerIds: [],
   readyPlayerIds: [],
-  presence: [{ playerId: 'one', connected: true, reconnectDeadline: null }],
+  presence: [
+    { playerId: 'one', connected: true, reconnectDeadline: null },
+    { playerId: 'two', connected: true, reconnectDeadline: null },
+  ],
   closeReason: null,
   serverTime: '2026-11-10T00:00:00Z',
-  players: [{ playerId: 'one', nickname: '민서', color: 'black', userId: null }],
-  game: createInitialGame(),
+  // 진행 중인 판이 있으면 두 사람이 모두 있어야 올바른 응답입니다.
+  players: [
+    { playerId: 'one', nickname: '민서', color: 'black' },
+    { playerId: 'two', nickname: '지훈', color: 'white' },
+  ],
+  othello: createInitialGame(),
 }
 
 // 실제 전송 순서가 뒤집히거나 중복되어도 보드가 이전 버전으로 돌아가지 않아야 합니다.
@@ -57,7 +64,7 @@ test('malformed frames cannot become the rendered board', () => {
     '{}',
     '{"type":"unknown"}',
     JSON.stringify({ type: 'room', room: { ...room, revision: -1 } }),
-    JSON.stringify({ type: 'room', room: { ...room, game: { ...room.game, board: [] } } }),
+    JSON.stringify({ type: 'room', room: { ...room, othello: { ...room.othello, board: [] } } }),
     JSON.stringify({ type: 'room', room: { ...room, gameNumber: 0 } }),
     JSON.stringify({ type: 'room', room: { ...room, gameType: undefined } }),
     JSON.stringify({ type: 'room', room: { ...room, rematchReadyPlayerIds: ['outsider'] } }),

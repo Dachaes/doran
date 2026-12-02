@@ -1,7 +1,7 @@
-import type { DiscColor, Position } from '../othello/types'
+import type { PlayerColor, Position } from '../board/types'
 
 // 커넥트 4도 참가자 color와 같은 black(선공)/white(후공) 값을 씁니다. 화면에서는 빨강/노랑으로 그립니다.
-export type PieceColor = DiscColor
+export type PieceColor = PlayerColor
 export type { Position }
 // null은 빈 칸입니다. 보드는 [행][열]로 접근하며 0행이 맨 위, 5행이 맨 아래입니다.
 export type ConnectFourCell = PieceColor | null

@@ -44,7 +44,7 @@ test('two devices race for shared moles, recover, finish and rematch', async ({ 
     const hostSession = await sessionOf(host, code)
     const guestSession = await sessionOf(guest, code)
     const state = async (): Promise<Room> => {
-      const response = await host.request.get(`/api/rooms/${code}/state`, {
+      const response = await host.request.get(`/api/games/whack-a-mole/rooms/${code}/state`, {
         headers: { Authorization: `Bearer ${hostSession.token}` },
       })
       expect(response.ok()).toBe(true)
@@ -55,7 +55,7 @@ test('two devices race for shared moles, recover, finish and rematch', async ({ 
     const target = initial.mole!.holes.find(mole => mole && !mole.claimedBy)!
     const responses = await Promise.all(
       [hostSession, guestSession].map(session =>
-        host.request.post(`/api/rooms/${code}/hits`, {
+        host.request.post(`/api/games/whack-a-mole/rooms/${code}/hits`, {
           headers: { Authorization: `Bearer ${session.token}` },
           data: { hole: target.hole, moleId: target.id, gameNumber: 1 },
         }),

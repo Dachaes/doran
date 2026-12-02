@@ -22,10 +22,10 @@ public class RoomSocketConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        // * 부분은 실제 방 코드나 게임 종류에 해당합니다. 연결 이후의 인증은 handler에서 진행합니다.
+        // 주소는 /ws/games/{게임 종류}/rooms/{방 코드}입니다. 연결 이후의 인증은 handler에서 진행합니다.
         // 설정이 비어 있으면 같은 출처(프로토콜·호스트·포트)의 연결만 허용합니다.
         registry
-            .addHandler(handler, "/ws/rooms/*", "/ws/games/*/rooms/*")
+            .addHandler(handler, "/ws/games/*/rooms/*")
             .setAllowedOrigins(origins.allowedOrigins());
     }
 }

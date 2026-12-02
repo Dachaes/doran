@@ -28,7 +28,7 @@ class RoomGameLifecycleTests {
         Runnable disconnect = rooms.subscribe(code, guest.token(), ignored -> {});
         RoomView started = rooms.state(code, host.token());
 
-        assertEquals(type == GameType.OTHELLO, started.game() != null);
+        assertEquals(type == GameType.OTHELLO, started.othello() != null);
         assertEquals(type == GameType.MOLE, started.mole() != null);
         assertEquals(type == GameType.BELL, started.bell() != null);
         assertEquals(type == GameType.PONG, started.pong() != null);
