@@ -18,7 +18,7 @@ export function MemoryIcon({ className }: { className?: string }) {
         width="40"
         height="54"
         rx="8"
-        fill="#fff6e5"
+        fill="#e3d39d"
         stroke="var(--color-grid)"
         transform="rotate(9 52 45)"
       />
