@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { RoomHeader } from '../room/components/RoomHeader'
 import { navigate } from '../room/model/navigation'
-import { gameTypes } from '../room/model/gameType'
+import { gameGenres, gameTypes, type GameGenre } from '../room/model/gameType'
 import { ResumeRoom } from '../room/recovery/ResumeRoom'
 import { GameCards } from './components/GameCards'
 import styles from './HomePage.module.scss'
@@ -10,6 +10,15 @@ import styles from './HomePage.module.scss'
 export function HomePage() {
   const [inviteCode, setInviteCode] = useState('')
   const [inviteError, setInviteError] = useState<string | null>(null)
+  // 선택한 장르 목록입니다. 비어 있으면 '전체'가 선택된 것으로 봅니다.
+  const [selectedGenres, setSelectedGenres] = useState<GameGenre[]>([])
+
+  // 장르 버튼을 누르면 선택/해제를 번갈아 하며 여러 개를 동시에 고를 수 있습니다.
+  function toggleGenre(genre: GameGenre) {
+    setSelectedGenres(current =>
+      current.includes(genre) ? current.filter(item => item !== genre) : [...current, genre],
+    )
+  }
 
   // 번호만 받아도 초대번호 주소(/room/{코드})에서 서버가 게임 종류를 확인해 그 게임의 방으로 보냅니다.
   function enterInvite(event: FormEvent<HTMLFormElement>) {
@@ -60,7 +69,27 @@ export function HomePage() {
             <ResumeRoom key={gameType} gameType={gameType} />
           ))}
         </div>
-        <GameCards />
+        {/* 장르 필터입니다. '전체'는 선택을 모두 지우고, 나머지는 눌러서 켜고 끌 수 있습니다. */}
+        <div className={styles.filters} role="group" aria-label="게임 장르 필터">
+          <button
+            type="button"
+            aria-pressed={selectedGenres.length === 0}
+            onClick={() => setSelectedGenres([])}
+          >
+            전체
+          </button>
+          {gameGenres.map(genre => (
+            <button
+              type="button"
+              key={genre}
+              aria-pressed={selectedGenres.includes(genre)}
+              onClick={() => toggleGenre(genre)}
+            >
+              {genre}
+            </button>
+          ))}
+        </div>
+        <GameCards genres={selectedGenres} />
       </main>
     </div>
   )

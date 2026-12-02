@@ -1,4 +1,5 @@
 import { gameIcons } from '../../room/game/gameIcons'
+import type { GameGenre } from '../../room/model/gameType'
 import type { GameType } from '../../room/types'
 import { games } from '../catalog/games'
 import { navigate } from '../../room/model/navigation'
@@ -20,11 +21,20 @@ const iconClass = (gameType: GameType) => {
   return styles.mole
 }
 
+interface GameCardsProps {
+  // 선택된 장르입니다. 비어 있으면 전체를 보여 주고, 하나라도 겹치는 게임을 보여 줍니다.
+  genres: readonly GameGenre[]
+}
+
 // 게임 목록 데이터를 카드로 표시하고, 선택한 게임의 방 생성 화면으로 이동합니다.
-export function GameCards() {
+export function GameCards({ genres }: GameCardsProps) {
+  const visibleGames =
+    genres.length === 0
+      ? games
+      : games.filter(game => game.genres.some(genre => genres.includes(genre)))
   return (
     <section className={styles.games} aria-label="게임 목록">
-      {games.map(game => {
+      {visibleGames.map(game => {
         const Icon = gameIcons[game.id]
         return (
           <button

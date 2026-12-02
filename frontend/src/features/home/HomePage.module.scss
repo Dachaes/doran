@@ -89,6 +89,36 @@
   margin: 26px auto 0;
 }
 
+// 장르 필터 버튼입니다. 글자 수와 상관없이 너비가 같도록 고정하고, 좁은 화면에서는 줄바꿈합니다.
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 26px;
+
+  button {
+    flex: 0 0 76px;
+    min-height: 36px;
+    padding: 0 8px;
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 13px;
+
+    &:hover {
+      border-color: var(--color-primary);
+    }
+    &[aria-pressed='true'] {
+      border-color: var(--color-primary);
+      background: var(--color-primary);
+      color: var(--color-on-primary);
+      font-weight: 600;
+    }
+  }
+}
+
 // 게임이 늘어나면 같은 크기의 정사각형 카드가 가운데에서 여러 열로 배치됩니다.
 .games {
   display: grid;

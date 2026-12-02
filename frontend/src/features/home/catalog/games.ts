@@ -9,4 +9,5 @@ export const games = gameTypes.map(id => ({
   description: gameInfo[id].description,
   path: lobbyPath(id),
   detail: gameInfo[id].detail,
+  genres: gameInfo[id].genres,
 }))

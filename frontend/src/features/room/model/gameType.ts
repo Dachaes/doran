@@ -21,6 +21,11 @@ export const gameTypes = [
 // 배열에 적힌 값들로 타입을 만듭니다. gameTypes에 ID를 추가하면 GameType에도 자동으로 추가됩니다.
 export type GameType = (typeof gameTypes)[number]
 
+// 홈 화면 필터 버튼에 쓰는 게임 장르입니다. 버튼 너비를 맞추기 위해 5글자 이하로 적습니다.
+// 새 장르를 쓰려면 여기에 먼저 추가하세요. 버튼은 이 배열 순서대로 표시됩니다.
+export const gameGenres = ['전략', '순발력', '시간감각', '기억력', '보드', '아케이드'] as const
+export type GameGenre = (typeof gameGenres)[number]
+
 // 한 게임이 여러 화면에 보여 주는 이름과 안내 문구입니다.
 export interface GameInfo {
   // 화면에 보이는 이름입니다. URL에는 이름 대신 GameType ID를 씁니다.
@@ -28,6 +33,8 @@ export interface GameInfo {
   // 홈 화면 게임 카드의 한 줄 소개와 인원·규칙 요약입니다.
   description: string
   detail: string
+  // 홈 화면 필터에 쓰는 장르입니다. detail의 마지막 단어는 반드시 포함하고, 여러 개를 중복해서 넣을 수 있습니다.
+  genres: readonly GameGenre[]
   // 흑돌·백돌로 겨루는 게임인지 나타냅니다. 대기실 참가자 옆에 돌 그림을 그릴지 정합니다.
   stones: boolean
   // 방 만들기 화면(게임 로비)의 규칙 요약입니다.
@@ -56,6 +63,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     name: '오셀로',
     description: '돌을 뒤집으며 겨루어 봐요!',
     detail: '2명 · 8×8 보드 · 전략',
+    genres: ['전략', '보드'],
     stones: true,
     lobbyHint: '방을 만든 사람은 흑돌 · 흑이 먼저 둡니다',
     inviteHint: '나는 백돌',
@@ -67,6 +75,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     name: '두더지 잡기',
     description: '쏙쏙 올라오는 두더지를 잡아요!',
     detail: '2명 · 4×4 구멍 · 30초 · 순발력',
+    genres: ['순발력', '아케이드'],
     stones: false,
     lobbyHint: '4×4 구멍 · 30초 · 먼저 잡으면 내 점수!',
     inviteHint: '함께 두더지를 잡아요',
@@ -79,6 +88,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     name: '타이밍 벨',
     description: '시간 맞춰 종을 쳐요!',
     detail: '2명 · 3~15초 · 시간 감각',
+    genres: ['시간감각'],
     stones: false,
     lobbyHint: '3~15초 · 목표 시간에 가장 가깝게 종을 쳐요!',
     inviteHint: '함께 시간 감각을 겨뤄요',
@@ -91,6 +101,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     name: '퐁',
     description: '패들을 움직여 공을 주고받아요!',
     detail: '2명 · 7점 선취 · 순발력',
+    genres: ['순발력', '아케이드'],
     stones: false,
     lobbyHint: '패들로 공을 받아쳐요 · 7점 선취 · 방장부터 서브!',
     inviteHint: '아래가 내 패들이에요',
@@ -103,6 +114,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     name: '카드 짝 맞추기',
     description: '같은 과일을 찾아 짝을 맞춰요!',
     detail: '2명 · 4×4 카드 · 기억력',
+    genres: ['기억력'],
     stones: false,
     lobbyHint: '4×4 카드 · 과일 8쌍 · 맞히면 한 번 더!',
     inviteHint: '함께 과일 짝을 찾아요',
@@ -114,6 +126,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     name: '오목',
     description: '다섯 돌을 먼저 이어 봐요!',
     detail: '2명 · 15×15 판 · 전략',
+    genres: ['전략', '보드'],
     stones: true,
     lobbyHint: '15×15 · 다섯 돌을 먼저 이어요 · 방장이 흑돌로 먼저!',
     inviteHint: '나는 백돌',
@@ -125,6 +138,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     name: '뱀 게임',
     description: '방향키나 스와이프로 뱀을 움직여 먹이를 먹고 끝까지 버텨요!',
     detail: '2명 · 20×20 판 · 순발력',
+    genres: ['순발력', '아케이드'],
     stones: false,
     lobbyHint: '방향키·스와이프로 조작해요 · 먹이를 먹으면 길어져요 · 먼저 부딪히면 패배!',
     inviteHint: '초록색이 내 뱀이에요',
@@ -138,6 +152,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     name: '커넥트 4',
     description: '말을 떨어뜨려 네 개를 먼저 이어요!',
     detail: '2명 · 7×6 판 · 전략',
+    genres: ['전략', '보드'],
     stones: false,
     lobbyHint: '7×6 판 · 네 개를 먼저 이어요 · 방장이 빨간 말로 먼저!',
     inviteHint: '나는 노란 말',

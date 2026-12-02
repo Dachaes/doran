@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createInitialGame } from './fixtures/othello.ts'
 import {
+  gameGenres,
   gameInfo,
   gameName,
   gameTypes,
@@ -23,8 +24,12 @@ test('every listed game has a home card, display texts and a state rule', () => 
   assert.deepEqual(Object.keys(gameInfo).sort(), [...gameTypes].sort())
   assert.deepEqual(Object.keys(gameStates).sort(), [...gameTypes].sort())
   for (const gameType of gameTypes) {
-    const { stones, ...texts } = gameInfo[gameType]
+    const { stones, genres, ...texts } = gameInfo[gameType]
     assert.equal(typeof stones, 'boolean', gameType)
+    // 장르는 등록된 값만 쓰고, detail의 마지막 단어(예: '전략', '시간 감각')를 반드시 포함합니다.
+    assert.ok(genres.length > 0 && genres.every(genre => gameGenres.includes(genre)), gameType)
+    const lastDetail = texts.detail.split('·').at(-1).trim().replace(/\s/g, '')
+    assert.ok(genres.includes(lastDetail), `${gameType}.genres`)
     for (const [field, text] of Object.entries(texts)) {
       assert.ok(typeof text === 'string' && text.trim().length > 0, `${gameType}.${field}`)
     }
