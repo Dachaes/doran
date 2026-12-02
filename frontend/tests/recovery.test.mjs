@@ -150,6 +150,7 @@ test('finished games are read from the state field of each game type', () => {
     ['card-match', 'memory', { finished: true }, { finished: false }],
     ['omok', 'omok', { status: 'finished' }, { status: 'playing' }],
     ['snake', 'snake', { finished: true }, { finished: false }],
+    ['connect-four', 'connectFour', { status: 'finished' }, { status: 'playing' }],
   ]) {
     assert.equal(isGameFinished({ ...base, gameType, [field]: finished }), true, gameType)
     assert.equal(isGameFinished({ ...base, gameType, [field]: playing }), false, gameType)

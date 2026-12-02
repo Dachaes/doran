@@ -42,6 +42,7 @@ class RoomReadyTests {
         assertNull(joined.memory());
         assertNull(joined.omok());
         assertNull(joined.snake());
+        assertNull(joined.connectFour());
         // 정원이 찼으므로 대기실이라도 세 번째 사람은 들어올 수 없습니다.
         assertError("ROOM_FULL", () -> rooms.join(code, "third"));
 
@@ -60,6 +61,7 @@ class RoomReadyTests {
         assertEquals(type == GameType.MEMORY, started.memory() != null);
         assertEquals(type == GameType.OMOK, started.omok() != null);
         assertEquals(type == GameType.SNAKE, started.snake() != null);
+        assertEquals(type == GameType.CONNECT_FOUR, started.connectFour() != null);
     }
 
     @Test

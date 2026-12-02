@@ -1,6 +1,7 @@
 package com.example.backend.room;
 
 import com.example.backend.bell.BellMatch;
+import com.example.backend.connectfour.ConnectFourMatch;
 import com.example.backend.game.GameMatch;
 import com.example.backend.game.GameType;
 import com.example.backend.memory.MemoryMatch;
@@ -343,15 +344,15 @@ public class RoomService {
     }
 
     // 클라이언트가 보낸 완성 보드는 받지 않습니다. 좌표만 받아 서버가 직접 다음 상태를 계산합니다.
-    // 오셀로와 오목이 같은 착수 경로를 쓰며, 차례 확인과 규칙 적용만 게임별로 나눕니다.
+    // 오셀로·오목·커넥트 4가 같은 착수 경로를 쓰며, 차례 확인과 규칙 적용만 게임별로 나눕니다.
     public synchronized RoomView move(String code, String token, MoveRequest request) {
         Room room = find(code);
         Member member = authenticate(room, token);
-        if (!"othello".equals(room.gameType) && !"omok".equals(room.gameType)) {
+        if (!isTurnBoardGame(room.gameType)) {
             throw error(
                 HttpStatus.CONFLICT,
                 "WRONG_GAME",
-                "오셀로·오목 방에서만 돌을 둘 수 있습니다."
+                "오셀로·오목·커넥트 4 방에서만 돌을 둘 수 있습니다."
             );
         }
         if (!"playing".equals(room.status)) {
@@ -362,10 +363,12 @@ public class RoomService {
             );
         }
         requireConnected(room);
+        // 커넥트 4는 열만 고르면 서버가 놓일 행을 정하므로 row가 없어도 됩니다.
+        boolean columnOnly = room.match instanceof ConnectFourMatch;
         if (
             request == null ||
             request.revision() == null ||
-            request.row() == null ||
+            (!columnOnly && request.row() == null) ||
             request.col() == null
         ) {
             throw error(
@@ -382,20 +385,23 @@ public class RoomService {
                 "방 상태가 변경되었습니다. 최신 보드에서 다시 두어 주세요."
             );
         }
-        String currentTurn =
-            room.match instanceof OmokMatch omok
-                ? omok.currentTurn()
-                : ((OthelloMatch) room.match).currentTurn();
+        // switch의 case 패턴은 match의 실제 종류를 확인하고 그 타입의 변수로 꺼내 줍니다.
+        String currentTurn = switch (room.match) {
+            case OmokMatch omok -> omok.currentTurn();
+            case ConnectFourMatch connectFour -> connectFour.currentTurn();
+            default -> ((OthelloMatch) room.match).currentTurn();
+        };
         if (!member.player.color().equals(currentTurn)) {
             throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
         }
         try {
             // 순수 규칙 엔진이 좌표 유효성과 종료를 계산합니다.
-            // 오셀로는 뒤집기·패스를, 오목은 다섯 목·장목·쌍삼 금수를 판정합니다.
-            if (room.match instanceof OmokMatch omok) {
-                omok.play(request.row(), request.col());
-            } else {
-                ((OthelloMatch) room.match).play(request.row(), request.col());
+            // 오셀로는 뒤집기·패스를, 오목은 다섯 목·장목·쌍삼 금수를,
+            // 커넥트 4는 말이 놓일 행·가득 찬 열·네 개 연결을 판정합니다.
+            switch (room.match) {
+                case OmokMatch omok -> omok.play(request.row(), request.col());
+                case ConnectFourMatch connectFour -> connectFour.drop(request.col());
+                default -> ((OthelloMatch) room.match).play(request.row(), request.col());
             }
         } catch (IllegalArgumentException exception) {
             throw error(HttpStatus.BAD_REQUEST, "INVALID_MOVE", exception.getMessage());
@@ -813,11 +819,18 @@ public class RoomService {
         return publishChange(room);
     }
 
+    // 흑(선공)과 백(후공)이 차례로 돌을 두는 보드게임입니다. 착수 경로와 재대결 선공 교대를 함께 씁니다.
+    private static boolean isTurnBoardGame(String gameType) {
+        return (
+            "othello".equals(gameType) || "omok".equals(gameType) || "connect-four".equals(gameType)
+        );
+    }
+
     // 참가 ID·닉네임·토큰은 유지하고 돌 색상과 게임 상태만 초기화합니다.
     // 방 전체 revision은 초기화하지 않아 이전 판의 지연 응답이 새 보드를 덮어쓰지 못하게 합니다.
-    // 오셀로와 오목은 흑이 선공이므로 흑백을 바꿔 선공을 교대합니다.
+    // 오셀로·오목·커넥트 4는 흑이 선공이므로 흑백을 바꿔 선공을 교대합니다.
     private void startNextGame(Room room) {
-        if ("othello".equals(room.gameType) || "omok".equals(room.gameType)) {
+        if (isTurnBoardGame(room.gameType)) {
             room.members.replaceAll(member -> {
                 Player player = member.player;
                 String nextColor = "black".equals(player.color()) ? "white" : "black";
@@ -1150,7 +1163,8 @@ public class RoomService {
             room.match instanceof PongMatch match ? match.snapshot() : null,
             room.match instanceof MemoryMatch match ? match.snapshot() : null,
             room.match instanceof OmokMatch match ? match.snapshot() : null,
-            room.match instanceof SnakeMatch match ? match.snapshot() : null
+            room.match instanceof SnakeMatch match ? match.snapshot() : null,
+            room.match instanceof ConnectFourMatch match ? match.snapshot() : null
         );
     }
 

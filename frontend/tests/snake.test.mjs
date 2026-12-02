@@ -216,9 +216,10 @@ test('snake recovery snapshots skip move-only frames but save results at once', 
   assert.equal(shouldSaveSnapshot({ ...room, snake: { ...game, paused: true } }, 1100, saved), true)
 })
 
-test('snake is appended last in the catalog with its own route and texts', () => {
-  assert.equal(games.at(-1).id, 'snake')
-  assert.equal(games.at(-1).path, '/games/snake')
+test('snake is appended after omok in the catalog with its own route and texts', () => {
+  const catalogIds = games.map(game => game.id)
+  assert.equal(catalogIds.indexOf('snake'), catalogIds.indexOf('omok') + 1)
+  assert.equal(games.find(game => game.id === 'snake').path, '/games/snake')
   assert.equal(isGameType('snake'), true)
   assert.equal(gameName('snake'), '뱀 게임')
   assert.equal(gameInfo.snake.stones, false)

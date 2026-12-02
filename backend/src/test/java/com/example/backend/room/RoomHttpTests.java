@@ -580,6 +580,71 @@ class RoomHttpTests {
         }
     }
 
+    // 커넥트 4가 오셀로·오목과 같은 착수 주소에 열(col)만 보내 두고, 서버가 착지 행을 정하는지 확인합니다.
+    @Test
+    void connectFourHttpDropsIntoAColumnOnTheSameMovesRoute() throws Exception {
+        String base = "/api/games/connect-four/rooms";
+        var created = json.readTree(
+            call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
+        );
+        String code = created.path("room").path("code").asString();
+        String hostToken = created.path("token").asString();
+        assertTrue(created.path("room").path("connectFour").isNull());
+        base += "/" + code;
+        var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
+        assertEquals(201, joined.statusCode());
+        String guestToken = json.readTree(joined.body()).path("token").asString();
+        var started = readyAndStart(base, hostToken, guestToken);
+        assertEquals(6, started.path("connectFour").path("board").size());
+        assertEquals(7, started.path("connectFour").path("board").get(0).size());
+        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        try {
+            int revision = rooms.state(code, hostToken).revision();
+            String drop = "{\"col\":3,\"revision\":" + revision + "}";
+            assertEquals(401, call(hostDevice, "POST", base + "/moves", drop, null).statusCode());
+            assertEquals(
+                400,
+                call(
+                    hostDevice,
+                    "POST",
+                    base + "/moves",
+                    "{\"revision\":" + revision + "}",
+                    hostToken
+                ).statusCode()
+            );
+            assertEquals(
+                409,
+                call(guestDevice, "POST", base + "/moves", drop, guestToken).statusCode()
+            );
+            var moved = call(hostDevice, "POST", base + "/moves", drop, hostToken);
+            assertEquals(200, moved.statusCode());
+            var state = json.readTree(moved.body());
+            var connectFour = state.path("connectFour");
+            assertEquals("black", connectFour.path("board").get(5).get(3).asString());
+            assertEquals(5, connectFour.path("lastMove").path("row").asInt());
+            assertEquals("white", connectFour.path("currentTurn").asString());
+            assertEquals(1, connectFour.path("moveCount").asInt());
+            assertTrue(state.path("game").isNull());
+            assertTrue(state.path("omok").isNull());
+            assertFalse(moved.body().contains("token"));
+            // 다른 게임 주소로는 커넥트 4 방에 접근할 수 없습니다.
+            assertEquals(
+                404,
+                call(
+                    hostDevice,
+                    "POST",
+                    "/api/games/omok/rooms/" + code + "/moves",
+                    drop,
+                    hostToken
+                ).statusCode()
+            );
+        } finally {
+            first.run();
+            second.run();
+        }
+    }
+
     // 입장한 두 사람이 대기실에서 준비 → 시작을 실제 HTTP로 요청해 첫 판을 만듭니다.
     // roomBase는 방 코드까지 포함한 경로이며, 시작 응답(방 상태)을 돌려줍니다.
     private JsonNode readyAndStart(String roomBase, String hostToken, String guestToken)

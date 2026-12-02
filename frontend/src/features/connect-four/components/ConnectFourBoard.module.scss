@@ -1,0 +1,97 @@
+// 커넥트 4 판은 세워 둔 파란 틀에 둥근 구멍이 뚫린 모양입니다. 틀 색은 전역 주요 색(회청색)을 씁니다.
+// 열 7개를 같은 너비로 나누고, 칸은 정사각형(aspect-ratio)이라 판 높이는 너비에 맞춰 정해집니다.
+// --slot-gap은 칸 사이 간격입니다. 가로(열 사이)와 세로(칸 사이)에 같은 값을 써서 구멍 간격을 맞춥니다.
+.board {
+  --slot-gap: clamp(4px, 1.6vw, 8px);
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--slot-gap);
+  padding: calc(var(--slot-gap) * 1.5);
+  border-radius: 14px;
+  background: linear-gradient(
+    160deg,
+    rgb(from var(--color-primary) r g b / 88%),
+    var(--color-primary-hover)
+  );
+  box-shadow:
+    0 2px 6px rgb(from var(--color-shadow) r g b / 16%),
+    inset 0 1px 0 rgb(from var(--color-white) r g b / 20%);
+  // 손가락으로 빠르게 두 번 눌러도 화면이 확대되지 않게 합니다.
+  touch-action: manipulation;
+}
+
+// 열 버튼은 위에서 아래까지 6칸을 담습니다. 떨어지는 말이 판 위로 삐져나오지 않게 넘치는 부분을 가립니다.
+.column {
+  position: relative;
+  display: grid;
+  grid-template-rows: repeat(6, auto);
+  gap: var(--slot-gap);
+  min-width: 0;
+  padding: calc(var(--slot-gap) * 0.5) 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  overflow: hidden;
+  &[aria-disabled='true'] {
+    cursor: default;
+  }
+  &:focus-visible {
+    z-index: 1;
+    outline: 3px solid var(--color-white);
+    outline-offset: 1px;
+  }
+}
+
+// 둘 수 있는 열에만 마우스·터치 반응과 놓일 자리 미리 보기를 보여 줍니다.
+.playable {
+  @media (hover: hover) {
+    &:hover {
+      background: rgb(from var(--color-white) r g b / 14%);
+    }
+    &:hover .preview {
+      opacity: 0.45;
+    }
+  }
+  &:focus-visible .preview {
+    opacity: 0.45;
+  }
+  &:active {
+    background: rgb(from var(--color-white) r g b / 22%);
+  }
+}
+
+// 판에 뚫린 구멍입니다. 안쪽 그림자로 깊이감을 줍니다.
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-background);
+  box-shadow: inset 0 2px 4px rgb(from var(--color-shadow) r g b / 30%);
+}
+
+// 미리 보기 말은 실제 말과 같은 자리에 겹쳐 두고 평소에는 숨깁니다.
+.preview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+  pointer-events: none;
+}
+
+// 승리한 줄의 칸은 흰 고리로 강조합니다. 색만이 아니라 열의 접근성 이름으로도 알려줍니다.
+// 열 버튼이 넘치는 부분을 가리므로 고리는 구멍 안쪽 가장자리에 그립니다.
+.winning::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--color-white);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(from var(--color-shadow) r g b / 30%);
+  pointer-events: none;
+}

@@ -1,4 +1,5 @@
 import { isBellState } from '../../bell/model.ts'
+import { isConnectFourState } from '../../connect-four/model.ts'
 import { isMemoryState } from '../../memory/model.ts'
 import { isMoleState } from '../../mole/model.ts'
 import { isOmokState } from '../../omok/model.ts'
@@ -66,5 +67,10 @@ export const gameStates: Record<GameType, GameStateRule<unknown>> = {
     read: room => room.snake,
     isState: isSnakeState,
     isFinished: state => state.finished,
+  }),
+  'connect-four': rule({
+    read: room => room.connectFour,
+    isState: isConnectFourState,
+    isFinished: state => state.status === 'finished',
   }),
 }

@@ -1,0 +1,60 @@
+// 커넥트 4 전용 말 색상입니다. 전역 색상표의 차분한 톤에 맞춰 채도를 조금 낮춘 빨강·노랑을 씁니다.
+$red: #c9625a;
+$red-highlight: #dc8178;
+$yellow: #e3b94f;
+$yellow-highlight: #f0d27f;
+
+// 칸 너비에 비례하는 원형 말입니다. 원형 그라데이션의 밝은 지점을 왼쪽 위에 두어 오셀로 돌과 광원 방향을 맞춥니다.
+.piece {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow:
+    0 1px 2px rgb(from var(--color-shadow) r g b / 28%),
+    inset 0 -2px 3px rgb(from var(--color-shadow) r g b / 18%);
+}
+.black {
+  background: radial-gradient(circle at 35% 28%, $red-highlight, $red 70%);
+}
+.white {
+  background: radial-gradient(circle at 35% 28%, $yellow-highlight, $yellow 70%);
+}
+
+// 참가자 패널과 안내 문구에서는 보드 비율 대신 고정 크기를 사용합니다.
+.small {
+  width: 19px;
+  flex-shrink: 0;
+}
+
+// 가장 최근에 놓인 말 중앙의 작은 흰 점입니다. 빨강·노랑 모두에서 잘 보이도록 흰색을 씁니다.
+.lastMove {
+  width: 22%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-white);
+  box-shadow: 0 0 0 1px rgb(from var(--color-shadow) r g b / 25%);
+}
+
+// 마지막 수만 위에서 떨어지는 움직임을 재생합니다. --drop-rows는 Piece가 넘긴 낙하 칸 수입니다.
+// 한 칸 간격(말 + 칸 사이 여백)은 말 높이의 약 1.3배이므로 그만큼 곱해 출발 위치를 정합니다.
+.dropping {
+  animation: drop calc(140ms + var(--drop-rows) * 45ms) cubic-bezier(0.45, 0, 0.9, 0.55);
+}
+@keyframes drop {
+  from {
+    transform: translateY(calc(var(--drop-rows) * -130%));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+// 움직임 줄이기 설정을 켠 사용자에게는 애니메이션 없이 바로 보여 줍니다.
+@media (prefers-reduced-motion: reduce) {
+  .dropping {
+    animation: none;
+  }
+}

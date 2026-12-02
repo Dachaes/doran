@@ -12,6 +12,7 @@ test('home shows games in development order', async ({ page }) => {
     '카드 짝 맞추기',
     '오목',
     '뱀 게임',
+    '커넥트 4',
   ])
 })
 

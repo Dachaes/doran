@@ -1,6 +1,7 @@
 package com.example.backend.room;
 
 import com.example.backend.bell.BellState;
+import com.example.backend.connectfour.ConnectFourState;
 import com.example.backend.memory.MemoryState;
 import com.example.backend.mole.MoleState;
 import com.example.backend.omok.OmokState;
@@ -38,6 +39,7 @@ public final class RoomDtos {
     public record DirectionRequest(String direction, Integer gameNumber) {}
 
     // Integer는 누락된 필드를 null로 구분할 수 있습니다. int로 받으면 기본값 0과 구분하기 어렵습니다.
+    // 커넥트 4는 열(col)만 고르고 놓일 행은 서버가 정하므로 row를 보내지 않아도 되며, 보내도 무시합니다.
     public record MoveRequest(Integer row, Integer col, Integer revision) {}
 
     // 카드 위치와 화면에서 본 판/버전만 받습니다. 과일·점수·참가자는 서버가 결정합니다.
@@ -90,7 +92,8 @@ public final class RoomDtos {
         PongState pong,
         MemoryState memory,
         OmokState omok,
-        SnakeState snake
+        SnakeState snake,
+        ConnectFourState connectFour
     ) {}
 
     // 생성/입장 요청자에게만 반환하는 비밀 토큰 포함 응답입니다.

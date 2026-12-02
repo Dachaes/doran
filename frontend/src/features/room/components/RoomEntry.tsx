@@ -12,6 +12,7 @@ import { PongIcon } from '../../pong/components/PongIcon'
 import { MemoryIcon } from '../../memory/components/MemoryIcon'
 import { OmokIcon } from '../../omok/components/OmokIcon'
 import { SnakeIcon } from '../../snake/components/SnakeIcon'
+import { ConnectFourIcon } from '../../connect-four/components/ConnectFourIcon'
 import { gameInfo } from '../model/gameType'
 import { NicknameForm } from './NicknameForm'
 import styles from './RoomEntry.module.scss'
@@ -32,6 +33,7 @@ const entryIcons: Record<GameType, ReactNode> = {
   'card-match': <MemoryIcon className={styles.moleIcon} />,
   omok: <OmokIcon className={styles.moleIcon} />,
   snake: <SnakeIcon className={styles.moleIcon} />,
+  'connect-four': <ConnectFourIcon className={styles.moleIcon} />,
 }
 
 // code가 없으면 방 생성, 있으면 초대받은 방 입장 화면으로 동작합니다.

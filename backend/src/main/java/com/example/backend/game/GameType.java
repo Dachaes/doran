@@ -1,6 +1,7 @@
 package com.example.backend.game;
 
 import com.example.backend.bell.BellMatch;
+import com.example.backend.connectfour.ConnectFourMatch;
 import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
 import com.example.backend.omok.OmokMatch;
@@ -18,7 +19,8 @@ public enum GameType {
     PONG("pong"),
     MEMORY("card-match"),
     OMOK("omok"),
-    SNAKE("snake");
+    SNAKE("snake"),
+    CONNECT_FOUR("connect-four");
 
     private final String id;
 
@@ -62,6 +64,8 @@ public enum GameType {
             case OMOK -> new OmokMatch();
             // 재대결도 출발 위치·점수를 초기화한 새 판이며 첫 먹이는 다시 무작위로 놓습니다.
             case SNAKE -> new SnakeMatch(playerIds, random);
+            // 재대결도 빈 판에서 시작합니다. 선공 교대는 방 서비스가 흑백을 바꿔 처리합니다.
+            case CONNECT_FOUR -> new ConnectFourMatch();
         };
     }
 }

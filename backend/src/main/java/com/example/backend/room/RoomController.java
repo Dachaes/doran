@@ -131,7 +131,7 @@ public class RoomController {
         return rooms.state(code, bearer(authorization));
     }
 
-    // 오셀로와 오목의 착수입니다. 인증 토큰과 착수 좌표/버전을 전달합니다. 토큰으로 누구의 요청인지 서버가 결정합니다.
+    // 오셀로·오목·커넥트 4의 착수입니다. 커넥트 4는 열(col)만 보냅니다. 인증 토큰과 착수 좌표/버전을 전달합니다. 토큰으로 누구의 요청인지 서버가 결정합니다.
     @PostMapping("/{code}/moves")
     public RoomView move(
         @PathVariable String code,

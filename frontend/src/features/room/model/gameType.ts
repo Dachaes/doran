@@ -15,6 +15,7 @@ export const gameTypes = [
   'card-match',
   'omok',
   'snake',
+  'connect-four',
 ] as const
 
 // 배열에 적힌 값들로 타입을 만듭니다. gameTypes에 ID를 추가하면 GameType에도 자동으로 추가됩니다.
@@ -43,7 +44,7 @@ export interface GameInfo {
   pausedHint: string
 }
 
-// 차례대로 두는 게임(오셀로·카드 짝 맞추기·오목)은 시간이 흐르지 않으므로 복구 안내가 같습니다.
+// 차례대로 두는 게임(오셀로·카드 짝 맞추기·오목·커넥트 4)은 시간이 흐르지 않으므로 복구 안내가 같습니다.
 const turnBasedRecovery = {
   reconnectHint: '연결을 확인한 뒤 같은 참가자와 차례로 이어갑니다.',
   pausedHint: '게임을 잠시 멈췄어요. 돌아오면 같은 보드와 차례로 이어갑니다.',
@@ -131,6 +132,18 @@ export const gameInfo: Record<GameType, GameInfo> = {
     rematchHint: '출발 위치와 먹이를 초기화하고 카운트다운부터 다시 시작해요.',
     reconnectHint: '두 사람이 다시 연결되면 멈춘 뱀과 먹이, 점수에서 이어갑니다.',
     pausedHint: '경기를 잠시 멈췄어요. 돌아오면 멈춘 뱀과 먹이, 점수에서 이어갑니다.',
+  },
+  // 서버의 흑(선공)·백(후공)을 화면에서는 빨강·노랑 말로 보여 줍니다. 돌 그림이 아니므로 stones는 false입니다.
+  'connect-four': {
+    name: '커넥트 4',
+    description: '말을 떨어뜨려 네 개를 먼저 이어요!',
+    detail: '2명 · 7×6 판 · 전략',
+    stones: false,
+    lobbyHint: '7×6 판 · 네 개를 먼저 이어요 · 방장이 빨간 말로 먼저!',
+    inviteHint: '나는 노란 말',
+    waitingHint: '빨강(방장)이 먼저 말을 떨어뜨려요.',
+    rematchHint: '재대결은 빨강·노랑을 바꿔, 직전 판의 노랑이 먼저 둬요.',
+    ...turnBasedRecovery,
   },
 }
 
