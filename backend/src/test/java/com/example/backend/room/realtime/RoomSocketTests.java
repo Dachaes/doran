@@ -306,6 +306,51 @@ class RoomSocketTests {
     }
 
     @Test
+    void snakeSocketDirectionsTurnOnlyTheSenderAndBothPlayersReceiveTheSameSteps()
+        throws Exception {
+        Admission host = rooms.create("snakeHost", "snake");
+        String code = host.room().code();
+        Admission guest = rooms.join(code, "snakeGuest");
+        String path = "/ws/games/snake/rooms/" + code;
+        try (Peer first = connectPath(path); Peer second = connectPath(path)) {
+            first.authenticate(host.token());
+            assertTrue(first.next().path("room").path("snake").path("paused").asBoolean());
+            second.authenticate(guest.token());
+            var initial = second.next().path("room");
+            assertFalse(initial.path("snake").path("paused").asBoolean());
+            assertEquals(initial, first.next().path("room"));
+            // 브라우저와 같은 소켓 입력으로 방향을 보냅니다. 지난 판 입력은 연결을 끊지 않고 무시합니다.
+            first.send("{\"type\":\"direction\",\"gameNumber\":9,\"direction\":\"DOWN\"}");
+            second.send("{\"type\":\"direction\",\"gameNumber\":1,\"direction\":\"UP\"}");
+            // 카운트다운 3초 뒤 첫 전진에서 손님만 위로 꺾습니다.
+            JsonNode moved;
+            do {
+                moved = first.next(5).path("room");
+            } while (
+                moved.path("snake").path("snakes").get(1).path("body").get(0).path("y").asInt() ==
+                14
+            );
+            JsonNode matching;
+            do {
+                matching = second.next().path("room");
+            } while (matching.path("revision").asInt() < moved.path("revision").asInt());
+            assertEquals(moved, matching);
+            assertFalse(moved.toString().contains("token"));
+            var snakes = moved.path("snake").path("snakes");
+            assertEquals("UP", snakes.get(1).path("direction").asString());
+            assertEquals(13, snakes.get(1).path("body").get(0).path("y").asInt());
+            assertEquals("RIGHT", snakes.get(0).path("direction").asString());
+            // 문자열이 아닌 방향은 클라이언트 오류로 알리고 연결을 닫습니다.
+            second.send("{\"type\":\"direction\",\"gameNumber\":1,\"direction\":1}");
+            JsonNode rejected;
+            do {
+                rejected = second.next();
+            } while (!"error".equals(rejected.path("type").asString()));
+            assertEquals("INVALID_DIRECTION", rejected.path("error").path("code").asString());
+        }
+    }
+
+    @Test
     void memorySocketsOnlyExposePublicCardsAndRestoreSelectionOnReconnect() throws Exception {
         Admission host = rooms.create("host", "card-match");
         String code = host.room().code();

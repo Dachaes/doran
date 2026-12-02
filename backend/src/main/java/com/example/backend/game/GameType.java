@@ -6,6 +6,7 @@ import com.example.backend.mole.MoleMatch;
 import com.example.backend.omok.OmokMatch;
 import com.example.backend.othello.OthelloMatch;
 import com.example.backend.pong.PongMatch;
+import com.example.backend.snake.SnakeMatch;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
@@ -16,7 +17,8 @@ public enum GameType {
     BELL("timing-bell"),
     PONG("pong"),
     MEMORY("card-match"),
-    OMOK("omok");
+    OMOK("omok"),
+    SNAKE("snake");
 
     private final String id;
 
@@ -58,6 +60,8 @@ public enum GameType {
                 : new MemoryMatch(playerIds, random);
             // 재대결도 새 판을 만들어 쌍삼 규칙을 기본값(금지)으로 되돌립니다.
             case OMOK -> new OmokMatch();
+            // 재대결도 출발 위치·점수를 초기화한 새 판이며 첫 먹이는 다시 무작위로 놓습니다.
+            case SNAKE -> new SnakeMatch(playerIds, random);
         };
     }
 }

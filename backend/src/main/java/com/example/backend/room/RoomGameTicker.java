@@ -27,4 +27,11 @@ public class RoomGameTicker {
     public void tickPong() {
         rooms.tickRooms(GameType.PONG);
     }
+
+    // 뱀은 150ms마다 한 칸 전진합니다. 25ms마다 확인해 전진 간격이 최대 25ms 안에서만 흔들리게 합니다.
+    // 상태는 전진·카운트다운 초 변경·일시정지 때만 바뀌므로 확인이 잦아도 방송 횟수는 늘지 않습니다.
+    @Scheduled(fixedDelay = 25)
+    public void tickSnake() {
+        rooms.tickRooms(GameType.SNAKE);
+    }
 }

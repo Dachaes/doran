@@ -125,9 +125,10 @@ test('room snapshots require omok state only after both players joined', () => {
   )
 })
 
-test('omok is appended last in the catalog with its own route and game type', () => {
-  assert.equal(games.at(-1).id, 'omok')
-  assert.equal(games.at(-1).path, '/games/omok')
+test('omok is appended after card matching in the catalog with its own route and game type', () => {
+  const ids = games.map(game => game.id)
+  assert.equal(ids.indexOf('omok'), ids.indexOf('card-match') + 1)
+  assert.equal(games.find(game => game.id === 'omok').path, '/games/omok')
   assert.equal(isGameType('omok'), true)
   assert.equal(gameName('omok'), '오목')
   assert.equal(roomPath('omok', room.code), '/games/omok/room/ABCDEF')

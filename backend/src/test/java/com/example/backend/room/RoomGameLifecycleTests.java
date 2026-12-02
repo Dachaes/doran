@@ -34,6 +34,7 @@ class RoomGameLifecycleTests {
         assertEquals(type == GameType.PONG, started.pong() != null);
         assertEquals(type == GameType.MEMORY, started.memory() != null);
         assertEquals(type == GameType.OMOK, started.omok() != null);
+        assertEquals(type == GameType.SNAKE, started.snake() != null);
 
         disconnect.run();
         RoomView paused = rooms.state(code, host.token());
@@ -56,7 +57,7 @@ class RoomGameLifecycleTests {
     }
 
     @ParameterizedTest
-    @EnumSource(value = GameType.class, names = { "MOLE", "BELL", "PONG", "MEMORY" })
+    @EnumSource(value = GameType.class, names = { "MOLE", "BELL", "PONG", "MEMORY", "SNAKE" })
     void tickerClosesExpiredRoomsBeforeAdvancingOrScoring(GameType type) {
         MutableClock clock = new MutableClock();
         RoomService rooms = new RoomService(clock);
@@ -76,6 +77,7 @@ class RoomGameLifecycleTests {
         if (closed.bell() != null) assertFalse(closed.bell().finished());
         if (closed.pong() != null) assertFalse(closed.pong().finished());
         if (closed.memory() != null) assertFalse(closed.memory().finished());
+        if (closed.snake() != null) assertFalse(closed.snake().finished());
         int count = frames.size();
         rooms.tickRooms(type);
         assertEquals(count, frames.size());

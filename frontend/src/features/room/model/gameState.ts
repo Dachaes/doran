@@ -4,6 +4,7 @@ import { isMoleState } from '../../mole/model.ts'
 import { isOmokState } from '../../omok/model.ts'
 import { isOthelloState } from '../../othello/model.ts'
 import { isPongState } from '../../pong/model.ts'
+import { isSnakeState } from '../../snake/model.ts'
 import type { GameType, Room } from '../types.ts'
 
 // 서버 응답(Room)은 게임마다 상태를 다른 필드에 담습니다. 오셀로는 game, 두더지 잡기는 mole처럼
@@ -60,5 +61,10 @@ export const gameStates: Record<GameType, GameStateRule<unknown>> = {
     read: room => room.omok,
     isState: isOmokState,
     isFinished: state => state.status === 'finished',
+  }),
+  snake: rule({
+    read: room => room.snake,
+    isState: isSnakeState,
+    isFinished: state => state.finished,
   }),
 }

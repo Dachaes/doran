@@ -219,7 +219,7 @@ test('socket and recovery snapshots accept the lifecycle and older HTTP input re
 test('pong is appended after existing games and has its own route and session type', () => {
   assert.deepEqual(
     games.map(game => game.id),
-    ['othello', 'whack-a-mole', 'timing-bell', 'pong', 'card-match', 'omok'],
+    ['othello', 'whack-a-mole', 'timing-bell', 'pong', 'card-match', 'omok', 'snake'],
   )
   assert.equal(isGameType('pong'), true)
   assert.equal(gameName('pong'), '퐁')

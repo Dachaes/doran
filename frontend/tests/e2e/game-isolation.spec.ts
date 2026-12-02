@@ -4,7 +4,15 @@ import { createInitialGame } from '../fixtures/othello'
 test('home shows games in development order', async ({ page }) => {
   await page.goto('/')
   const names = page.getByRole('region', { name: '게임 목록' }).locator('button strong')
-  await expect(names).toHaveText(['오셀로', '두더지 잡기', '타이밍 벨', '퐁', '카드 짝 맞추기', '오목'])
+  await expect(names).toHaveText([
+    '오셀로',
+    '두더지 잡기',
+    '타이밍 벨',
+    '퐁',
+    '카드 짝 맞추기',
+    '오목',
+    '뱀 게임',
+  ])
 })
 
 test('home aligns the invite fields with three game columns on desktop and two on mobile', async ({
@@ -25,7 +33,10 @@ test('home aligns the invite fields with three game columns on desktop and two o
 
     // The input and button together follow the visible card edges at each viewport width.
     const firstCard = (await games.getByRole('button').first().boundingBox())!
-    const lastCardInRow = (await games.getByRole('button').nth(columns - 1).boundingBox())!
+    const lastCardInRow = (await games
+      .getByRole('button')
+      .nth(columns - 1)
+      .boundingBox())!
     const fields = (await inviteFields.boundingBox())!
     expect(Math.abs(fields.x - firstCard.x)).toBeLessThan(1)
     expect(Math.abs(fields.x + fields.width - lastCardInRow.x - lastCardInRow.width)).toBeLessThan(
@@ -79,9 +90,10 @@ test('one tab keeps separate game lobbies, invites, tokens and recovery', async 
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 })
     const input = (await page.getByLabel('초대번호로 방 입장').boundingBox())!
-    const recovery = (
-      await page.getByRole('region', { name: '이전 방 복귀', exact: true }).first().boundingBox()
-    )!
+    const recovery = (await page
+      .getByRole('region', { name: '이전 방 복귀', exact: true })
+      .first()
+      .boundingBox())!
     expect(Math.abs(recovery.width - input.width)).toBeLessThan(1)
     expect(Math.abs(recovery.x - input.x)).toBeLessThan(1)
   }

@@ -1,13 +1,17 @@
 import type { GameType, Room } from '../types.ts'
 import { isRoomSnapshot } from '../model/roomSnapshot.ts'
+import type { SnakeDirection } from '../../snake/types.ts'
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'offline' | 'closed'
 export type RoomSocketMessage =
   | { type: 'room'; room: Room }
   | { type: 'pong' }
   | { type: 'error'; error: { code: string; message: string }; status: number }
-// 브라우저가 인증 이후 보내는 게임 입력입니다. 서버는 목표만 받고 위치·판정은 직접 계산합니다.
-export type RoomClientMessage = { type: 'paddle'; gameNumber: number; targetX: number }
+// 브라우저가 인증 이후 보내는 게임 입력입니다. 서버는 목표·방향만 받고 위치·판정은 직접 계산합니다.
+// paddle은 퐁 패들의 목표 x, direction은 뱀이 다음에 꺾을 방향입니다.
+export type RoomClientMessage =
+  | { type: 'paddle'; gameNumber: number; targetX: number }
+  | { type: 'direction'; gameNumber: number; direction: SnakeDirection }
 
 // 연결 확인(heartbeat) 시간입니다. 서버 설정(room.recovery.heartbeat-timeout-ms=45000)과 맞춰 둡니다.
 // 15초마다 ping을 보내고, 45초 동안 아무것도 받지 못하면 서버도 이미 연결을 끊었다고 봅니다.

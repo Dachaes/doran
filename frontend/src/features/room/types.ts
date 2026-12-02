@@ -5,6 +5,7 @@ import type { BellState } from '../bell/types'
 import type { PongState } from '../pong/types'
 import type { MemoryState } from '../memory/types'
 import type { OmokState } from '../omok/types'
+import type { SnakeState } from '../snake/types'
 import type { GameType } from './model/gameType'
 
 // 참가자 식별자와 표시 이름을 분리합니다. 닉네임은 인증에 사용하지 않습니다.
@@ -42,6 +43,7 @@ export interface Room {
   pong?: PongState | null
   memory?: MemoryState | null
   omok?: OmokState | null
+  snake?: SnakeState | null
   code: string
   status: RoomStatus
   players: Player[]

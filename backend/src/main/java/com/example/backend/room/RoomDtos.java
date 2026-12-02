@@ -7,6 +7,7 @@ import com.example.backend.omok.OmokState;
 import com.example.backend.othello.OthelloState;
 import com.example.backend.pong.PongState;
 import com.example.backend.room.recovery.RoomPresence.PresenceView;
+import com.example.backend.snake.SnakeState;
 import java.time.Instant;
 import java.util.List;
 
@@ -31,6 +32,10 @@ public final class RoomDtos {
 
     // 서버 좌표계의 목표 x만 받습니다. 실제 위치, 속도, 충돌과 점수는 서버가 결정합니다.
     public record PaddleRequest(Double targetX, Integer gameNumber) {}
+
+    // 뱀이 꺾을 방향 이름(UP/DOWN/LEFT/RIGHT)만 받습니다. 위치·충돌·점수는 서버가 결정합니다.
+    // 문자열로 받아 잘못된 이름도 서비스가 INVALID_DIRECTION으로 일관되게 거절하게 합니다.
+    public record DirectionRequest(String direction, Integer gameNumber) {}
 
     // Integer는 누락된 필드를 null로 구분할 수 있습니다. int로 받으면 기본값 0과 구분하기 어렵습니다.
     public record MoveRequest(Integer row, Integer col, Integer revision) {}
@@ -78,7 +83,8 @@ public final class RoomDtos {
         BellState bell,
         PongState pong,
         MemoryState memory,
-        OmokState omok
+        OmokState omok,
+        SnakeState snake
     ) {}
 
     // 생성/입장 요청자에게만 반환하는 비밀 토큰 포함 응답입니다.

@@ -13,15 +13,32 @@ export function keepNewestRoom(previous: Room | undefined, incoming: Room): Room
     : incoming
 }
 
-// 퐁은 위치만 바뀐 상태가 초당 약 50번 옵니다. 매번 sessionStorage에 동기로 쓰면 메인 스레드가 막혀
-// 화면이 끊길 수 있으므로, 위치 외의 정보가 바뀌었거나 마지막 저장 후 1초가 지났을 때만 저장합니다.
+// 퐁은 위치만 바뀐 상태가 초당 약 50번, 뱀은 한 칸 전진마다(초당 약 7번) 옵니다.
+// 매번 sessionStorage에 동기로 쓰면 메인 스레드가 막혀 화면이 끊길 수 있으므로,
+// 위치 외의 정보가 바뀌었거나 마지막 저장 후 1초가 지났을 때만 저장합니다.
 // 다른 게임은 모든 상태 변경이 의미 있으므로 지금처럼 매번 저장합니다.
 const SNAPSHOT_INTERVAL_MS = 1000
 const savedSnapshots = new Map<string, { at: number; milestone: string }>()
 
-// 공·패들 위치와 서버 시각을 뺀, 복구 화면에 의미 있는 정보만 모은 비교용 문자열입니다.
-function pongMilestone(room: Room) {
-  const pong = room.pong
+// 위치가 자주 바뀌는 게임마다, 위치를 뺀 "복구 화면에 의미 있는 정보"를 고릅니다.
+// 이 표에 없는 게임은 모든 상태를 바로 저장합니다.
+const frequentGames: Partial<Record<GameType, (room: Room) => unknown[]>> = {
+  pong: room => [
+    room.pong?.paused,
+    room.pong?.finished,
+    room.pong?.servingPlayerId,
+    room.pong?.paddles.map(paddle => paddle.score),
+  ],
+  snake: room => [
+    room.snake?.paused,
+    room.snake?.finished,
+    room.snake?.winnerPlayerId,
+    room.snake?.snakes.map(snake => [snake.alive, snake.score]),
+  ],
+}
+
+// 위치와 서버 시각을 뺀, 복구 화면에 의미 있는 정보만 모은 비교용 문자열입니다.
+function milestone(room: Room) {
   return JSON.stringify([
     room.status,
     room.gameNumber,
@@ -29,16 +46,13 @@ function pongMilestone(room: Room) {
     room.players,
     room.presence,
     room.rematchReadyPlayerIds,
-    pong?.paused,
-    pong?.finished,
-    pong?.servingPlayerId,
-    pong?.paddles.map(paddle => paddle.score),
+    frequentGames[room.gameType]?.(room),
   ])
 }
 
 // 마지막으로 저장한 시각과 비교용 문자열을 기록합니다.
 export function snapshotRecord(room: Room, now: number) {
-  return { at: now, milestone: pongMilestone(room) }
+  return { at: now, milestone: milestone(room) }
 }
 
 export function shouldSaveSnapshot(
@@ -47,10 +61,10 @@ export function shouldSaveSnapshot(
   previous: { at: number; milestone: string } | undefined,
 ) {
   return (
-    room.gameType !== 'pong' ||
+    !frequentGames[room.gameType] ||
     !previous ||
     now - previous.at >= SNAPSHOT_INTERVAL_MS ||
-    previous.milestone !== pongMilestone(room)
+    previous.milestone !== milestone(room)
   )
 }
 
@@ -72,7 +86,7 @@ export function receiveRoom(client: QueryClient, session: RoomSession, room: Roo
     const now = Date.now()
     if (shouldSaveSnapshot(room, now, savedSnapshots.get(key))) {
       saveRoomSnapshot(room, session)
-      if (room.gameType === 'pong') {
+      if (frequentGames[room.gameType]) {
         savedSnapshots.set(key, snapshotRecord(room, now))
       }
     }

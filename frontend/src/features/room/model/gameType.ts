@@ -14,6 +14,7 @@ export const gameTypes = [
   'pong',
   'card-match',
   'omok',
+  'snake',
 ] as const
 
 // 배열에 적힌 값들로 타입을 만듭니다. gameTypes에 ID를 추가하면 GameType에도 자동으로 추가됩니다.
@@ -118,6 +119,18 @@ export const gameInfo: Record<GameType, GameInfo> = {
     waitingHint: '흑인 내가 쌍삼 규칙을 정하고 첫 수를 둬요.',
     rematchHint: '흑백을 바꿔 시작하고, 새 흑이 첫 수 전에 쌍삼 규칙을 다시 정해요.',
     ...turnBasedRecovery,
+  },
+  snake: {
+    name: '뱀 게임',
+    description: '먹이를 먹고 길어지며 끝까지 버텨요!',
+    detail: '2명 · 20×20 판 · 순발력',
+    stones: false,
+    lobbyHint: '20×20 판 · 먹이를 먹으면 길어져요 · 먼저 부딪히면 패배!',
+    inviteHint: '초록색이 내 뱀이에요',
+    waitingHint: '3초 카운트다운 뒤 두 뱀이 동시에 출발해요.',
+    rematchHint: '출발 위치와 먹이를 초기화하고 카운트다운부터 다시 시작해요.',
+    reconnectHint: '두 사람이 다시 연결되면 멈춘 뱀과 먹이, 점수에서 이어갑니다.',
+    pausedHint: '경기를 잠시 멈췄어요. 돌아오면 멈춘 뱀과 먹이, 점수에서 이어갑니다.',
   },
 }
 

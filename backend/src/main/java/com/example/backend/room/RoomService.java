@@ -10,6 +10,7 @@ import com.example.backend.othello.OthelloMatch;
 import com.example.backend.pong.PongMatch;
 import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
+import com.example.backend.room.RoomDtos.DirectionRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.OmokOptionsRequest;
@@ -23,6 +24,8 @@ import com.example.backend.room.realtime.RoomUpdates;
 import com.example.backend.room.recovery.RecoveryPolicy;
 import com.example.backend.room.recovery.RoomPresence;
 import com.example.backend.room.rematch.RematchVotes;
+import com.example.backend.snake.Direction;
+import com.example.backend.snake.SnakeMatch;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -486,6 +489,88 @@ public class RoomService {
         }
     }
 
+    // HTTP 방향 입력입니다. 방향만 예약하므로 요청을 많이 보내도 뱀이 더 빨리 움직이지 않습니다.
+    // 브라우저는 소켓 입력(steerSnake)을 쓰고, 이 경로는 응답으로 최신 상태가 필요한 호출에 남겨 둡니다.
+    // 검사 순서: 인증 → 게임 종류·형식 → 판 번호 → 진행 상태 → 연결 → 현재 시각까지 진행 → 방향 예약.
+    public synchronized RoomView direction(String code, String token, DirectionRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        Direction direction = requireDirectionRequest(room, request);
+        if (request.gameNumber() != room.gameNumber) {
+            throw error(HttpStatus.CONFLICT, "STALE_GAME", "이미 다음 게임으로 바뀌었습니다.");
+        }
+        if (!"playing".equals(room.status) || room.match == null) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "NOT_PLAYING",
+                "진행 중인 뱀 대결에서만 방향을 바꿀 수 있습니다."
+            );
+        }
+        requireConnected(room);
+        // 새 방향이 이미 지난 전진에 소급 적용되지 않도록 먼저 현재 시각까지 진행합니다.
+        SnakeMatch match = (SnakeMatch) room.match;
+        boolean changed = advanceGame(room, clock.instant());
+        if (!match.finished()) {
+            match.turn(member.player.playerId(), direction);
+        }
+        if (changed) {
+            publishChange(room);
+        }
+        return view(room);
+    }
+
+    // 소켓 방향 입력입니다. 방향만 예약하고 응답·방송은 하지 않습니다. 실제 전진과 상태 전송은 tick이 맡습니다.
+    // 지난 판, 경기 외 시간, 연결 대기 중에 늦게 도착한 입력은 퐁과 같이 오류 없이 버립니다.
+    public synchronized void steerSnake(String code, String token, DirectionRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        Direction direction = requireDirectionRequest(room, request);
+        if (
+            request.gameNumber() != room.gameNumber ||
+            !"playing".equals(room.status) ||
+            !(room.match instanceof SnakeMatch match) ||
+            match.finished() ||
+            !room.presence.allConnected()
+        ) {
+            return;
+        }
+        match.turn(member.player.playerId(), direction);
+    }
+
+    // 두 입력 경로가 같은 형식 검사를 사용합니다. 잘못된 값은 클라이언트 버그이므로 오류로 알립니다.
+    // 검사를 통과하면 문자열을 방향 값으로 바꿔 돌려줍니다.
+    private Direction requireDirectionRequest(Room room, DirectionRequest request) {
+        if (!"snake".equals(room.gameType)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "WRONG_GAME",
+                "뱀 대결 방에서만 방향을 바꿀 수 있습니다."
+            );
+        }
+        if (
+            request == null ||
+            request.direction() == null ||
+            request.gameNumber() == null ||
+            request.gameNumber() < 1
+        ) {
+            throw invalidDirection();
+        }
+        try {
+            // valueOf는 대소문자까지 정확히 같은 이름만 받습니다. 예: "UP"은 허용, "up"·"NORTH"는 거절.
+            return Direction.valueOf(request.direction());
+        } catch (IllegalArgumentException exception) {
+            throw invalidDirection();
+        }
+    }
+
+    private static RoomException invalidDirection() {
+        return error(
+            HttpStatus.BAD_REQUEST,
+            "INVALID_DIRECTION",
+            "방향(UP·DOWN·LEFT·RIGHT)과 게임 번호를 확인해 주세요."
+        );
+    }
+
     // 인증·판 번호·버전을 먼저 확인해 중복 클릭이나 지연 요청이 다음 선택으로 처리되지 않게 합니다.
     public synchronized RoomView selectCard(String code, String token, CardRequest request) {
         Room room = find(code);
@@ -944,7 +1029,8 @@ public class RoomService {
             room.match instanceof BellMatch match ? match.snapshot() : null,
             room.match instanceof PongMatch match ? match.snapshot() : null,
             room.match instanceof MemoryMatch match ? match.snapshot() : null,
-            room.match instanceof OmokMatch match ? match.snapshot() : null
+            room.match instanceof OmokMatch match ? match.snapshot() : null,
+            room.match instanceof SnakeMatch match ? match.snapshot() : null
         );
     }
 

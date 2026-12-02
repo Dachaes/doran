@@ -1,5 +1,6 @@
 package com.example.backend.room.realtime;
 
+import com.example.backend.room.RoomDtos.DirectionRequest;
 import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomException;
 import com.example.backend.room.RoomService;
@@ -110,6 +111,22 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                         connection.token(),
                         new PaddleRequest(
                             targetX.isNumber() ? targetX.asDouble() : null,
+                            gameNumber.isInt() ? gameNumber.asInt() : null
+                        )
+                    );
+                }
+            } else if ("direction".equals(type)) {
+                // 뱀 방향 예약입니다. 퐁 패들과 같은 처리량 제한을 적용합니다.
+                connection.heardFromClient();
+                if (connection.allowInput(System.nanoTime())) {
+                    var direction = body.path("direction");
+                    var gameNumber = body.path("gameNumber");
+                    // 문자열이 아닌 값은 null로 넘겨 서비스의 형식 검사가 INVALID_DIRECTION으로 거절하게 합니다.
+                    rooms.steerSnake(
+                        code,
+                        connection.token(),
+                        new DirectionRequest(
+                            direction.isString() ? direction.asString() : null,
                             gameNumber.isInt() ? gameNumber.asInt() : null
                         )
                     );

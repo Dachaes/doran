@@ -1,0 +1,195 @@
+// 내 뱀은 초록, 상대 뱀은 주황입니다. 점수판의 색 표시와 판의 뱀이 같은 색을 씁니다.
+$mine: #7fdc9f;
+$mine-head: #3fbf6f;
+$opponent: #ffb27a;
+$opponent-head: #f2874b;
+
+.game {
+  width: min(100% - 32px, 480px);
+  margin: 20px auto 0;
+  padding-bottom: 32px;
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  h1 {
+    font-size: 1.7rem;
+  }
+  span {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+}
+.score {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  margin-top: 12px;
+  color: var(--color-muted);
+  span {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  strong {
+    color: var(--color-text);
+    font-size: 2rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.mineChip,
+.opponentChip {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.mineChip {
+  background: $mine-head;
+}
+.opponentChip {
+  background: $opponent-head;
+}
+.message {
+  min-height: 24px;
+  margin: 8px 0 12px;
+  text-align: center;
+  font-size: 0.875rem;
+}
+.boardWrap {
+  position: relative;
+  // 판이 화면 높이를 넘지 않도록 너비를 제한해 모바일에서도 방향 버튼까지 한 화면에 보이게 합니다.
+  width: min(100%, 52svh);
+  margin: 0 auto;
+}
+.board {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #1f3326;
+  border-radius: 8px;
+  // 판을 밀어 조작하는 동안 페이지가 스크롤되거나 확대되지 않게 합니다.
+  touch-action: none;
+  user-select: none;
+}
+.grid {
+  fill: none;
+  stroke: #2e4a37;
+  stroke-width: 0.04;
+}
+.food {
+  fill: #ff6b7f;
+}
+.mine rect {
+  fill: $mine;
+}
+.mine .head {
+  fill: $mine-head;
+}
+.opponent rect {
+  fill: $opponent;
+}
+.opponent .head {
+  fill: $opponent-head;
+}
+// 쓰러진 뱀은 흐리게 그려 누가 부딪혔는지 알 수 있게 합니다.
+.crashed {
+  opacity: 0.35;
+}
+.countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  font-size: 4rem;
+  font-weight: 700;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+.pad {
+  display: grid;
+  grid-template-columns: repeat(3, 56px);
+  grid-template-areas:
+    '. up .'
+    'left . right'
+    '. down .';
+  gap: 6px;
+  justify-content: center;
+  margin-top: 14px;
+  button {
+    width: 56px;
+    height: 48px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 1.1rem;
+    touch-action: manipulation;
+    &:disabled {
+      opacity: 0.45;
+    }
+    &:focus-visible {
+      outline: 3px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+  }
+}
+.padUP {
+  grid-area: up;
+}
+.padDOWN {
+  grid-area: down;
+}
+.padLEFT {
+  grid-area: left;
+}
+.padRIGHT {
+  grid-area: right;
+}
+.hint {
+  margin-top: 12px;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--color-muted);
+  text-align: center;
+}
+.result {
+  margin-top: 24px;
+  text-align: center;
+  h2 {
+    font-size: 1.4rem;
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin-top: 6px;
+    color: var(--color-muted);
+  }
+}
+.rules {
+  margin-top: 20px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 16px;
+  line-height: 1.7;
+  summary {
+    cursor: pointer;
+  }
+  p {
+    margin-top: 10px;
+    color: var(--color-muted);
+  }
+}
+.leave {
+  display: block;
+  margin: 16px auto 0;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+}

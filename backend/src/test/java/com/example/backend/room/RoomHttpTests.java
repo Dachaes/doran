@@ -506,6 +506,71 @@ class RoomHttpTests {
         }
     }
 
+    // 뱀 방향 API가 게임별 주소에 연결되고, 방향 이름만 받아 서버 상태를 JSON으로 돌려주는지 확인합니다.
+    @Test
+    void snakeHttpQueuesDirectionsAndRejectsInvalidOrForeignRequests() throws Exception {
+        String base = "/api/games/snake/rooms";
+        var created = json.readTree(
+            call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
+        );
+        String code = created.path("room").path("code").asString();
+        String hostToken = created.path("token").asString();
+        assertTrue(created.path("room").path("snake").isNull());
+        base += "/" + code;
+        var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
+        assertEquals(201, joined.statusCode());
+        String guestToken = json.readTree(joined.body()).path("token").asString();
+        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        try {
+            String up = "{\"direction\":\"UP\",\"gameNumber\":1}";
+            assertEquals(401, call(hostDevice, "PUT", base + "/direction", up, null).statusCode());
+            var invalid = call(
+                hostDevice,
+                "PUT",
+                base + "/direction",
+                "{\"direction\":\"BACK\",\"gameNumber\":1}",
+                hostToken
+            );
+            assertEquals(400, invalid.statusCode());
+            assertEquals("INVALID_DIRECTION", field(invalid.body(), "code"));
+            var stale = call(
+                hostDevice,
+                "PUT",
+                base + "/direction",
+                "{\"direction\":\"UP\",\"gameNumber\":2}",
+                hostToken
+            );
+            assertEquals(409, stale.statusCode());
+            assertEquals("STALE_GAME", field(stale.body(), "code"));
+            var turned = call(guestDevice, "PUT", base + "/direction", up, guestToken);
+            assertEquals(200, turned.statusCode());
+            var state = json.readTree(turned.body());
+            var snake = state.path("snake");
+            assertEquals(20, snake.path("width").asInt());
+            assertEquals(2, snake.path("snakes").size());
+            assertEquals("LEFT", snake.path("snakes").get(1).path("direction").asString());
+            assertEquals(15, snake.path("snakes").get(1).path("body").get(0).path("x").asInt());
+            assertTrue(state.path("game").isNull());
+            assertTrue(state.path("pong").isNull());
+            assertFalse(turned.body().contains("token"));
+            // 다른 게임 주소로는 뱀 방에 접근할 수 없습니다.
+            assertEquals(
+                404,
+                call(
+                    hostDevice,
+                    "PUT",
+                    "/api/games/pong/rooms/" + code + "/direction",
+                    up,
+                    hostToken
+                ).statusCode()
+            );
+        } finally {
+            first.run();
+            second.run();
+        }
+    }
+
     private HttpResponse<String> call(
         HttpClient client,
         String method,

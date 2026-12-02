@@ -4,6 +4,7 @@ import com.example.backend.config.ClientIpResolver;
 import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.CreateRequest;
+import com.example.backend.room.RoomDtos.DirectionRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.NicknameRequest;
@@ -148,6 +149,16 @@ public class RoomController {
         @RequestBody PaddleRequest request
     ) {
         return rooms.paddle(code, bearer(authorization), request);
+    }
+
+    // 뱀이 꺾을 방향만 받고 실제 전진과 충돌은 서버 경기 모델이 계산합니다.
+    @PutMapping("/{code}/direction")
+    public RoomView direction(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody DirectionRequest request
+    ) {
+        return rooms.direction(code, bearer(authorization), request);
     }
 
     @PostMapping("/{code}/cards")

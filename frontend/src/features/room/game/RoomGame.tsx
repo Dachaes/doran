@@ -5,6 +5,7 @@ import { BellGame } from '../../bell/BellGame'
 import { PongGame } from '../../pong/PongGame'
 import { MemoryGame } from '../../memory/MemoryGame'
 import { OmokGame } from '../../omok/OmokGame'
+import { SnakeGame } from '../../snake/SnakeGame'
 import { RematchPanel } from '../rematch/RematchPanel'
 import type { GameType } from '../types'
 import type { GameContext } from './types'
@@ -21,6 +22,7 @@ const screens: Record<GameType, (props: ScreenProps) => ReactNode> = {
   pong: props => props.room.pong && <PongGame {...props} game={props.room.pong} />,
   'card-match': props => props.room.memory && <MemoryGame {...props} game={props.room.memory} />,
   omok: props => props.room.omok && <OmokGame {...props} game={props.room.omok} />,
+  snake: props => props.room.snake && <SnakeGame {...props} game={props.room.snake} />,
 }
 
 // 공통 방 문맥과 해당 게임의 상태를 연결하는 유일한 화면 분기입니다.
