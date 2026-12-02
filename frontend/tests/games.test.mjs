@@ -57,6 +57,7 @@ test('room snapshots of unknown game types are rejected', () => {
     revision: 1,
     gameNumber: 1,
     rematchReadyPlayerIds: [],
+    readyPlayerIds: [],
     closeReason: null,
     serverTime: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 60000).toISOString(),

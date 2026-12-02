@@ -46,6 +46,7 @@ function milestone(room: Room) {
     room.players,
     room.presence,
     room.rematchReadyPlayerIds,
+    room.readyPlayerIds,
     frequentGames[room.gameType]?.(room),
   ])
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Room } from '../../src/features/room/types'
-import { sessionOf } from './helpers/game'
+import { readyAndStart, sessionOf } from './helpers/game'
 import { controlRoomConnection } from './helpers/connection'
 
 // 뱀은 서버가 150ms마다 움직이므로 결과는 실제 서버 규칙으로 정해집니다.
@@ -42,6 +42,7 @@ test('desktop keyboard and mobile pad/swipe play server snake, pause, finish and
     await expect(guest.getByText('둘이서, 뱀 게임', { exact: true })).toBeVisible()
     await guest.getByLabel('닉네임', { exact: true }).fill('지훈')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
+    await readyAndStart(host, guest)
     await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     for (const page of [host, guest]) {
       await expect(page.getByRole('group', { name: '뱀 경기장' })).toBeVisible()

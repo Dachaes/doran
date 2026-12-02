@@ -21,12 +21,14 @@
   font-size: 14px;
   color: var(--color-muted);
 }
-// 방장과 빈 상대 자리를 위아래 카드로 보여줍니다.
+// 방장과 상대(또는 빈 자리)를 위아래 카드로 보여줍니다. 목록 기본 점과 들여쓰기는 없앱니다.
 .players {
   display: flex;
   flex-direction: column;
   gap: 12px;
   margin: 32px 0;
+  padding: 0;
+  list-style: none;
 }
 // 돌·닉네임·방장 표시를 가로 배치합니다. 닉네임은 말줄임하고 상태 표시는 줄어들지 않게 합니다.
 .player {
@@ -56,6 +58,55 @@
 .empty {
   color: var(--color-muted);
   border-style: dashed;
+}
+// 준비를 마친 참가자는 테두리와 상태 글자를 강조색으로 표시합니다.
+.ready {
+  border-color: var(--color-primary);
+  small {
+    color: var(--color-primary-hover);
+  }
+}
+// 시작/준비 버튼과 그 아래 안내 문구입니다.
+.actions {
+  margin-top: 20px;
+  button {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px 18px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+.primary {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.primary:enabled:hover {
+  background: var(--color-primary-hover);
+}
+.secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.secondary:enabled:hover {
+  border-color: var(--color-primary);
+}
+.status {
+  margin-top: 10px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.error {
+  margin-top: 8px;
+  color: var(--color-error);
+  font-size: 12px;
 }
 // 초대보다 덜 강조되는 방 나가기 버튼입니다. 터치 영역은 충분히 유지합니다.
 .leave {

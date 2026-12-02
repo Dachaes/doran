@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Room, RoomSession } from '../../src/features/room/types'
-import { sessionOf } from './helpers/game'
+import { readyAndStart, sessionOf } from './helpers/game'
 
 // 두 기기(데스크톱 방장, 모바일 손님)로 쌍삼 옵션 동기화, 첫 수 후 잠금, 승리, 재대결 후 재선택을 확인합니다.
 test('black chooses the double-three rule before the first move and chooses again after each rematch', async ({
@@ -30,6 +30,7 @@ test('black chooses the double-three rule before the first move and chooses agai
     await guest.goto(host.url())
     await guest.getByLabel('닉네임', { exact: true }).fill('지훈')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
+    await readyAndStart(host, guest)
     await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     await expect(host.getByRole('grid', { name: '오목 15 × 15 판' })).toBeVisible()
 

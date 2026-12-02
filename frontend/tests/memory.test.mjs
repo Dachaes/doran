@@ -46,6 +46,7 @@ const room = {
   revision: 1,
   gameNumber: 1,
   rematchReadyPlayerIds: [],
+  readyPlayerIds: [],
   game: null,
   memory: game,
   players: [...ids].map((playerId, i) => ({

@@ -24,7 +24,7 @@ class OmokRoomTests {
     );
     private final Admission host = rooms.create("host", "omok");
     private final String code = host.room().code();
-    private final Admission guest = rooms.join(code, "guest");
+    private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final List<RoomView> frames = new ArrayList<>();
 
     // 두 참가자를 실시간 연결 상태로 만듭니다. 반환값은 손님 연결을 끊는 함수입니다.

@@ -54,7 +54,8 @@ export function RoomEntry({
     refetchInterval: query => (isTerminalError(query.state.error) ? false : 3000),
   })
   // 조회가 끝나기 전이나 오류/정원 초과 상태에서는 입장 폼을 보여주지 않습니다.
-  const full = preview.data && preview.data.status !== 'waiting'
+  // 대기실이어도 두 사람이 이미 들어와 준비 중이면 정원이 찬 방입니다.
+  const full = preview.data && (preview.data.status !== 'waiting' || preview.data.playerCount >= 2)
   const ready = !code || (preview.data && !preview.isError && !full)
   // 게임 이름과 안내 문구는 gameType.ts의 gameInfo 한 곳에서 읽습니다.
   const info = gameInfo[gameType]

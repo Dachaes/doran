@@ -17,9 +17,11 @@ import com.example.backend.room.RoomDtos.OmokOptionsRequest;
 import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomDtos.Player;
 import com.example.backend.room.RoomDtos.Preview;
+import com.example.backend.room.RoomDtos.ReadyRequest;
 import com.example.backend.room.RoomDtos.RematchRequest;
 import com.example.backend.room.RoomDtos.RingRequest;
 import com.example.backend.room.RoomDtos.RoomView;
+import com.example.backend.room.ready.ReadyPlayers;
 import com.example.backend.room.realtime.RoomUpdates;
 import com.example.backend.room.recovery.RecoveryPolicy;
 import com.example.backend.room.recovery.RoomPresence;
@@ -208,11 +210,83 @@ public class RoomService {
         Member guest = member(name, "white");
         room.members.add(guest);
         room.presence.admit(guest.player.playerId(), clock.instant(), recovery.gracePeriod());
-        // 두 명이 모였으므로 게임을 시작합니다. revision 증가를 통해 클라이언트도 변경을 구분합니다.
-        room.status = "playing";
-        initializeMatch(room);
+        // 두 명이 모여도 바로 시작하지 않고 대기실(waiting)에 머뭅니다.
+        // 참가자가 "준비"를 누르고 방장이 "시작"을 눌러야 게임이 만들어집니다(ready → start).
+        // revision 증가를 통해 방장 화면도 새 참가자가 들어온 것을 알 수 있습니다.
         publishChange(room);
         return new Admission(view(room), guest.player.playerId(), guest.token);
+    }
+
+    // 대기실에서 방장이 아닌 참가자가 준비/준비 취소를 합니다.
+    // 검사 순서: 인증 → 입력 형식 → 대기실 여부 → 방장 여부 → 상태 변경.
+    // 연결 여부는 검사하지 않습니다. 시작 후 게임은 두 사람이 모두 연결될 때까지 시간이 흐르지 않기 때문입니다.
+    public synchronized RoomView ready(String code, String token, ReadyRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        if (request == null || request.ready() == null) {
+            throw error(HttpStatus.BAD_REQUEST, "INVALID_READY", "준비 여부가 필요합니다.");
+        }
+        requireWaiting(room);
+        if (isHost(room, member)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "HOST_CANNOT_READY",
+                "방장은 준비 대신 시작을 눌러 주세요."
+            );
+        }
+        // 같은 상태를 반복 요청하면 버전을 올리거나 알림을 중복 전송하지 않습니다.
+        if (!room.ready.setReady(member.player.playerId(), request.ready())) {
+            return view(room);
+        }
+        return publishChange(room);
+    }
+
+    // 방장이 "시작"을 누르면 게임을 만듭니다. 다른 참가자가 모두 준비해야 합니다.
+    // 준비 취소와 시작이 동시에 와도 같은 잠금 안에서 순서대로 처리되므로, 준비하지 않은 상대와 시작하지 않습니다.
+    public synchronized RoomView start(String code, String token) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        requireWaiting(room);
+        if (!isHost(room, member)) {
+            throw error(HttpStatus.FORBIDDEN, "NOT_HOST", "방장만 게임을 시작할 수 있어요.");
+        }
+        if (room.members.size() < 2) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "NOT_ENOUGH_PLAYERS",
+                "친구가 입장한 뒤 시작할 수 있어요."
+            );
+        }
+        // 방장(첫 번째 참가자)을 뺀 나머지만 준비 대상입니다.
+        List<String> guestIds = room.members
+            .stream()
+            .skip(1)
+            .map(value -> value.player.playerId())
+            .toList();
+        if (!room.ready.everyoneReady(guestIds)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "PLAYERS_NOT_READY",
+                "모든 플레이어가 준비 상태여야 합니다."
+            );
+        }
+        // 대기실 준비 상태는 더 이상 쓰지 않으므로 비우고 첫 판을 만듭니다.
+        room.ready.clear();
+        room.status = "playing";
+        initializeMatch(room);
+        return publishChange(room);
+    }
+
+    // 준비·시작은 대기실에서만 할 수 있습니다. 이미 시작했거나 끝난 방이면 늦게 도착한 요청으로 보고 거절합니다.
+    private void requireWaiting(Room room) {
+        if (!"waiting".equals(room.status)) {
+            throw error(HttpStatus.CONFLICT, "NOT_WAITING", "이미 게임이 시작되었습니다.");
+        }
+    }
+
+    // 방을 만든 사람은 항상 members의 첫 번째입니다. 재대결로 돌 색이 바뀌어도 순서는 그대로입니다.
+    private static boolean isHost(Room room, Member member) {
+        return room.members.getFirst() == member;
     }
 
     // 전체 보드는 해당 방의 유효한 참가 토큰을 가진 사람에게만 반환합니다.
@@ -769,11 +843,53 @@ public class RoomService {
         room.match = GameType.fromId(room.gameType).createMatch(playerIds, gameRandom, room.match);
     }
 
-    // 명시적 퇴장 시 남은 참가자에게도 즉시 종료 상태를 전달합니다. 최종 보드는 그대로 보존합니다.
+    // 명시적 퇴장입니다. 게임 시작 전(대기실)과 후의 처리가 다릅니다.
+    // - 대기실에서 참가자가 나가면: 그 사람만 내보내고 방장은 대기실에 남아 다른 친구를 기다립니다.
+    // - 대기실에서 방장이 나가면: 방을 닫고(host_left) 남은 참가자에게 알려 함께 나가게 합니다.
+    // - 게임이 시작된 뒤에는: 누가 나가든 방을 닫습니다. 최종 보드는 그대로 보존합니다.
     public synchronized void leave(String code, String token) {
         Room room = find(code);
-        authenticate(room, token);
+        Member member = authenticate(room, token);
+        if ("waiting".equals(room.status)) {
+            if (isHost(room, member)) {
+                closeRoom(room, "host_left");
+            } else {
+                removeGuest(room, member);
+                publishChange(room);
+            }
+            return;
+        }
         closeRoom(room, "left");
+    }
+
+    // 대기실에서 참가자 한 명을 내보냅니다. 토큰도 함께 사라지므로 그 사람은 이 방에 다시 요청할 수 없습니다.
+    // 자리가 비므로 초대 링크로 다른 사람이 다시 들어올 수 있습니다.
+    private void removeGuest(Room room, Member guest) {
+        String playerId = guest.player.playerId();
+        room.members.remove(guest);
+        room.presence.remove(playerId);
+        room.ready.setReady(playerId, false);
+    }
+
+    // 복귀 기한이 지난 참가자가 있을 때의 처리입니다.
+    // 대기실에서는 돌아오지 않은 참가자만 내보내고, 방장이 돌아오지 않은 경우에만 방을 닫습니다.
+    // 게임이 시작된 뒤에는 승패 없이 방을 닫습니다.
+    private void expireRecovery(Room room, Instant now) {
+        if ("waiting".equals(room.status)) {
+            List<Member> gone = room.members
+                .stream()
+                .skip(1)
+                .filter(member -> room.presence.expired(member.player.playerId(), now))
+                .toList();
+            gone.forEach(member -> removeGuest(room, member));
+            if (!gone.isEmpty()) {
+                publishChange(room);
+            }
+            if (!room.presence.recoveryExpired(now)) {
+                return;
+            }
+        }
+        closeRoom(room, "reconnect_timeout");
     }
 
     // 조회/복구는 종료된 보드를 허용하지만, 입장·착수·재대결·퇴장은 열린 방에서만 허용합니다.
@@ -783,9 +899,11 @@ public class RoomService {
             throw error(
                 HttpStatus.GONE,
                 "ROOM_CLOSED",
-                "reconnect_timeout".equals(room.closeReason)
-                    ? "재접속 대기 시간이 지나 종료된 방입니다."
-                    : "참가자가 나가서 종료된 방입니다."
+                switch (room.closeReason) {
+                    case "reconnect_timeout" -> "재접속 대기 시간이 지나 종료된 방입니다.";
+                    case "host_left" -> "방장이 나가서 종료된 방입니다.";
+                    default -> "참가자가 나가서 종료된 방입니다.";
+                }
             );
         }
         return room;
@@ -815,7 +933,7 @@ public class RoomService {
         }
         // 스케줄러 실행 사이의 경계에서도 기한이 지난 재접속으로 방이 되살아나지 않게 합니다.
         if (!"closed".equals(room.status) && room.presence.recoveryExpired(clock.instant())) {
-            closeRoom(room, "reconnect_timeout");
+            expireRecovery(room, clock.instant());
         }
         return room;
     }
@@ -830,6 +948,7 @@ public class RoomService {
         // 보관 기한(CLOSED_RETENTION)과 정원 초과 시 정리 순서를 이 시각으로 계산합니다.
         room.closedAt = clock.instant();
         room.rematch.clear();
+        room.ready.clear();
         room.presence.close();
         publishChange(room);
     }
@@ -908,7 +1027,7 @@ public class RoomService {
             return true;
         }
         if (!"closed".equals(room.status) && room.presence.recoveryExpired(now)) {
-            closeRoom(room, "reconnect_timeout");
+            expireRecovery(room, now);
         }
         return false;
     }
@@ -1021,6 +1140,7 @@ public class RoomService {
             room.expiresAt,
             room.gameNumber,
             room.rematch.snapshot(),
+            room.ready.snapshot(),
             room.presence.snapshot(),
             room.closeReason,
             clock.instant(),
@@ -1056,6 +1176,8 @@ public class RoomService {
         int revision = 0;
         int gameNumber = 1;
         final RematchVotes rematch = new RematchVotes();
+        // 첫 판 시작 전 대기실에서 "준비"를 누른 참가자입니다. 재대결 동의(rematch)와는 별개입니다.
+        final ReadyPlayers ready = new ReadyPlayers();
         final RoomPresence presence = new RoomPresence();
         String closeReason;
         // 방이 닫힌 시각입니다. 열린 방은 null이며, 닫힌 방의 보관 기한 계산에 사용합니다.

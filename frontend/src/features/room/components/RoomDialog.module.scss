@@ -1,0 +1,82 @@
+// 화면 중앙 대화상자입니다. showModal()로 띄우면 브라우저가 가운데에 배치합니다.
+.dialog {
+  width: min(100% - 40px, 340px);
+  padding: 28px 22px 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-align: center;
+  box-shadow: 0 18px 48px rgb(36 43 35 / 22%);
+  animation: appear 160ms ease-out;
+
+  h2 {
+    font-size: 19px;
+    font-weight: 650;
+  }
+  p {
+    margin-top: 10px;
+    color: var(--color-muted);
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+  }
+}
+// 뒤쪽 화면은 어둡고 살짝 흐리게 처리해 대화상자에 집중하게 합니다.
+.dialog::backdrop {
+  background: rgb(36 43 35 / 42%);
+  backdrop-filter: blur(2px);
+}
+
+// 버튼은 가로로 나란히 두되, 아주 좁은 화면에서는 줄바꿈합니다.
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 22px;
+  button {
+    flex: 1 1 120px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+}
+.primary {
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.primary:hover {
+  background: var(--color-primary-hover);
+}
+.danger {
+  border: 1px solid var(--color-error);
+  background: var(--color-error);
+  color: var(--color-on-primary);
+}
+.danger:hover {
+  filter: brightness(0.92);
+}
+.secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+.secondary:hover {
+  border-color: var(--color-primary);
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+// 움직임을 줄이도록 설정한 사용자에게는 등장 효과를 끕니다.
+@media (prefers-reduced-motion: reduce) {
+  .dialog {
+    animation: none;
+  }
+}

@@ -33,7 +33,7 @@ export interface GameInfo {
   lobbyHint: string
   // 초대 링크로 들어온 사람이 방 코드 옆에서 보는 안내입니다.
   inviteHint: string
-  // 방장이 친구를 기다리는 대기실 안내입니다. "초대 링크로 친구가 입장하면" 다음 줄에 이어집니다.
+  // 방장과 참가자가 함께 보는 대기실 안내입니다. "모두 준비하고 방장이 시작하면" 다음 줄에 이어집니다.
   waitingHint: string
   // 판이 끝난 뒤 재대결 버튼 위에 보이는 안내입니다.
   rematchHint: string
@@ -116,7 +116,7 @@ export const gameInfo: Record<GameType, GameInfo> = {
     stones: true,
     lobbyHint: '15×15 · 다섯 돌을 먼저 이어요 · 방장이 흑돌로 먼저!',
     inviteHint: '나는 백돌',
-    waitingHint: '흑인 내가 쌍삼 규칙을 정하고 첫 수를 둬요.',
+    waitingHint: '흑(방장)이 쌍삼 규칙을 정하고 첫 수를 둬요.',
     rematchHint: '흑백을 바꿔 시작하고, 새 흑이 첫 수 전에 쌍삼 규칙을 다시 정해요.',
     ...turnBasedRecovery,
   },

@@ -54,6 +54,9 @@ export interface Room {
   gameNumber: number
   // 현재 종료된 판에서 재대결에 동의한 참가자들입니다. 다음 판 시작/퇴장 시 비웁니다.
   rematchReadyPlayerIds: string[]
+  // 대기실에서 "준비"를 누른 참가자들입니다. 방장은 준비 대신 "시작"을 누르므로 포함되지 않으며,
+  // 게임이 시작되면 서버가 비웁니다. 방장은 players의 첫 번째 참가자입니다.
+  readyPlayerIds: string[]
   // 서버의 만료 시각을 표현한 ISO 8601 문자열입니다.
   expiresAt: string
   presence: PlayerPresence[]

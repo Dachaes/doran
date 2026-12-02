@@ -50,6 +50,9 @@ public final class RoomDtos {
     // 게임 번호로 지난 판에서 늦게 도착한 재대결 요청을 구분합니다. ready=false는 본인의 동의 취소입니다.
     public record RematchRequest(Integer gameNumber, Boolean ready) {}
 
+    // 대기실에서 방장이 아닌 참가자의 준비 여부입니다. 토글이 아닌 원하는 값을 보내므로 반복 요청해도 결과가 같습니다.
+    public record ReadyRequest(Boolean ready) {}
+
     // 외부에 보여도 되는 참가자 정보입니다. 인증 토큰은 포함하지 않습니다.
     public record Player(String playerId, String nickname, String userId, String color) {}
 
@@ -66,6 +69,8 @@ public final class RoomDtos {
     // 참가자 전용 상태 응답입니다. revision으로 새 응답과 오래된 응답을 구분합니다.
     // gameNumber는 재대결 시작 시에만 증가하고 revision은 모든 방 상태 변경 시 증가합니다.
     // presence는 연결/복귀 기한, closeReason은 방 종료 이유, serverTime은 기기 시각 보정용입니다.
+    // readyPlayerIds는 대기실에서 "준비"를 누른 참가자입니다. 방장은 포함하지 않으며 게임이 시작되면 비웁니다.
+    // players의 첫 번째 참가자가 방장입니다. 서버는 참가 순서를 바꾸지 않습니다.
     public record RoomView(
         String code,
         String status,
@@ -75,6 +80,7 @@ public final class RoomDtos {
         Instant expiresAt,
         int gameNumber,
         List<String> rematchReadyPlayerIds,
+        List<String> readyPlayerIds,
         List<PresenceView> presence,
         String closeReason,
         Instant serverTime,

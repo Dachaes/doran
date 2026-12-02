@@ -96,6 +96,18 @@ export const roomApi = {
 
   leave: (code: string, session: RoomSession) =>
     request<void>(`/${code}/players/me`, { method: 'DELETE' }, session),
+  // 대기실에서 방장이 아닌 참가자가 준비/준비 취소를 합니다. 토글이 아닌 원하는 상태를 보냅니다.
+  ready: (code: string, session: RoomSession, ready: boolean) =>
+    request<Room>(
+      `/${code}/ready`,
+      { method: 'PUT', body: JSON.stringify({ ready }) },
+      session,
+    ).then(room => checkedRoom(room, session.gameType, code)),
+  // 방장이 게임을 시작합니다. 다른 참가자가 모두 준비했는지는 서버가 최종 판단합니다.
+  start: (code: string, session: RoomSession) =>
+    request<Room>(`/${code}/start`, { method: 'POST' }, session).then(room =>
+      checkedRoom(room, session.gameType, code),
+    ),
   rematch: (code: string, session: RoomSession, gameNumber: number, ready: boolean) =>
     request<Room>(
       `/${code}/rematch`,

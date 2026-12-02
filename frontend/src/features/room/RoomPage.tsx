@@ -9,6 +9,7 @@ import { readSession, saveSession } from './model/session'
 import { useReturnToLobby } from './lobby/useReturnToLobby'
 import { RoomGame } from './game/RoomGame'
 import { RecoveryNotice } from './recovery/RecoveryNotice'
+import { RoomDialog } from './components/RoomDialog'
 import { allPlayersConnected } from './recovery/recoveryState'
 import type { Admission, GameType, RoomSession } from './types'
 import { admissionSession } from './model/gameType'
@@ -61,6 +62,12 @@ function ConnectedRoom({
   const roomError = connection.error
   const terminal = isTerminalError(roomError) || (connection.status === 'closed' && !!roomError)
   const bothConnected = !!room && allPlayersConnected(room)
+  // 대기실에서 방장이 나가 방이 닫혔고, 나는 방장이 아닌 경우입니다. 알림창을 띄우고 로비로 보냅니다.
+  // 새로고침해도 서버가 같은 종료 사유를 돌려주므로 다시 알림창이 뜹니다.
+  const hostLeft =
+    room?.status === 'closed' &&
+    room.closeReason === 'host_left' &&
+    room.players[0]?.playerId !== session.playerId
   // 대기실과 게임 종류에 맞는 화면을 선택합니다. 연결·퇴장 로직은 모든 게임이 공유합니다.
   function renderGame() {
     if (!room || !me) {
@@ -68,12 +75,13 @@ function ConnectedRoom({
     }
     const onLeave = () => void lobby.returnToLobby()
 
+    // 게임 시작 전에는 방장과 참가자 모두 대기실에서 준비·시작을 기다립니다.
     if (room.status === 'waiting') {
       return (
         <WaitingRoom
-          code={code}
-          host={me}
-          gameType={room.gameType}
+          room={room}
+          session={session}
+          connected={connection.status === 'connected' && !terminal}
           onLeave={onLeave}
           leaving={lobby.pending}
         />
@@ -98,8 +106,16 @@ function ConnectedRoom({
   return (
     <div className={styles.page}>
       <RoomHeader code={code} />
-      {/* 참가 권한 상실/방 종료와 일시적인 통신 오류를 구분하여 안내합니다. */}
-      {terminal ? (
+      {/* 1) 방장이 나간 대기실은 다른 안내보다 먼저, 화면 중앙 알림창으로만 알립니다.
+          2) 참가 권한 상실/방 종료와 일시적인 통신 오류를 구분하여 안내합니다. */}
+      {hostLeft ? (
+        <RoomDialog
+          title="방장이 방을 나갔어요"
+          message="대기실이 닫혀 로비로 돌아갑니다."
+          confirmLabel="확인"
+          onConfirm={lobby.goToLobby}
+        />
+      ) : terminal ? (
         <main className={styles.state}>
           <h2>이 방에 참여할 수 없어요</h2>
           <p role="alert">{roomError?.message}</p>
@@ -128,8 +144,20 @@ function ConnectedRoom({
               방에 연결하는 중…
             </main>
           )}
-          {/* 상대가 입장해 서버 상태가 playing으로 바뀌면 대기실에서 보드로 전환됩니다. */}
+          {/* 방장이 시작을 눌러 서버 상태가 playing으로 바뀌면 두 사람 모두 대기실에서 게임 화면으로 전환됩니다. */}
           {renderGame()}
+          {/* 진행 중인 게임에서 "나가기"를 누르면 브라우저 기본 confirm 대신 이 확인창을 띄웁니다. */}
+          {lobby.confirming && (
+            <RoomDialog
+              title="게임을 나갈까요?"
+              message="방을 나가면 두 사람의 게임이 종료됩니다."
+              confirmLabel="나가기"
+              cancelLabel="계속하기"
+              danger
+              onConfirm={() => void lobby.confirmLeave()}
+              onCancel={lobby.cancelLeave}
+            />
+          )}
         </>
       )}
     </div>

@@ -17,7 +17,7 @@ class PongRoomTests {
     private final RoomService rooms = new RoomService(clock);
     private final Admission host = rooms.create("host", "pong");
     private final String code = host.room().code();
-    private final Admission guest = rooms.join(code, "guest");
+    private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
 
     private RoomView state() {
         return rooms.state(code, host.token());
@@ -238,7 +238,7 @@ class PongRoomTests {
             ).code()
         );
         var other = rooms.create("other", "pong");
-        rooms.join(other.room().code(), "friend");
+        RoomTestSupport.joinAndStart(rooms, other, "friend");
         var before = rooms.state(other.room().code(), other.token()).pong();
         rooms.leave(other.room().code(), other.token());
         tick(20);

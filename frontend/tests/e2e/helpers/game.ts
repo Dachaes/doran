@@ -2,7 +2,17 @@ import { expect, type Page } from '@playwright/test'
 import { getLegalMoves } from '../../../src/features/othello/model'
 import type { Room, RoomSession } from '../../../src/features/room/types'
 
-// 실제 폼으로 두 기기를 입장시킵니다. 테스트별로 독립된 브라우저 context를 만들어 호출합니다.
+// 두 사람이 대기실에 모인 뒤 실제 버튼으로 참가자 준비 → 방장 시작을 눌러 게임을 시작합니다.
+// 상대가 준비하기 전에는 시작 버튼이 막혀 있어야 합니다.
+export async function readyAndStart(host: Page, guest: Page) {
+  const start = host.getByRole('button', { name: '시작', exact: true })
+  await expect(start).toBeDisabled()
+  // click은 버튼이 활성화될 때(참가자의 실시간 연결 완료)까지 기다린 뒤 누릅니다.
+  await guest.getByRole('button', { name: '준비', exact: true }).click()
+  await start.click()
+}
+
+// 실제 폼으로 두 기기를 입장시키고 첫 판을 시작합니다. 테스트별로 독립된 브라우저 context를 만들어 호출합니다.
 export async function enterGame(host: Page, guest: Page) {
   await host.goto('/games/othello')
   await host.getByLabel('닉네임', { exact: true }).fill('민서')
@@ -11,6 +21,7 @@ export async function enterGame(host: Page, guest: Page) {
   await guest.goto(host.url())
   await guest.getByLabel('닉네임', { exact: true }).fill('지훈')
   await guest.getByRole('button', { name: '방 입장하기' }).click()
+  await readyAndStart(host, guest)
   await expect(guest.getByRole('grid')).toBeVisible()
   await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
 }

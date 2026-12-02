@@ -6,6 +6,7 @@ import com.example.backend.othello.OthelloRules;
 import com.example.backend.othello.OthelloState.Position;
 import com.example.backend.room.RoomDtos.*;
 import com.example.backend.room.RoomService;
+import com.example.backend.room.RoomTestSupport;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -54,7 +55,20 @@ class RoomSocketTests {
             unrelated.authenticate(stranger.token());
             unrelated.next();
             Admission guest = rooms.join(host.room().code(), "guest");
-            assertEquals("playing", black.next().path("room").path("status").asString());
+            // 입장만으로는 시작하지 않습니다. 대기실 그대로 두 사람이 보여야 합니다.
+            JsonNode joined = black.next().path("room");
+            assertEquals("waiting", joined.path("status").asString());
+            assertEquals(2, joined.path("players").size());
+            // 상대의 준비와 방장의 시작도 같은 방 소켓으로 전달됩니다.
+            rooms.ready(host.room().code(), guest.token(), new ReadyRequest(true));
+            assertEquals(
+                guest.playerId(),
+                black.next().path("room").path("readyPlayerIds").get(0).asString()
+            );
+            rooms.start(host.room().code(), host.token());
+            JsonNode started = black.next().path("room");
+            assertEquals("playing", started.path("status").asString());
+            assertTrue(started.path("readyPlayerIds").isEmpty());
             try (Peer white = connect(host.room().code())) {
                 white.authenticate(guest.token());
                 white.next();
@@ -134,7 +148,7 @@ class RoomSocketTests {
     @Test
     void reconnectReceivesLatestSnapshotAndFullGameEndsWithMatchingBoards() throws Exception {
         Admission host = rooms.create("host");
-        Admission guest = rooms.join(host.room().code(), "guest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         // 이전 연결에서 둔 수가 연결 교체 뒤에도 보존되어야 합니다.
         Runnable hostConnection = rooms.subscribe(host.room().code(), host.token(), ignored -> {});
         Runnable guestConnection = rooms.subscribe(
@@ -259,7 +273,7 @@ class RoomSocketTests {
     void pongTickerPushesMatchingFramesToBothPlayersAndClosedRoomCanBeRecovered() throws Exception {
         Admission host = rooms.create("pongHost", "pong");
         String code = host.room().code();
-        Admission guest = rooms.join(code, "pongGuest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "pongGuest");
         try (
             Peer first = connectPath("/ws/games/pong/rooms/" + code);
             Peer second = connectPath("/ws/games/pong/rooms/" + code)
@@ -310,7 +324,7 @@ class RoomSocketTests {
         throws Exception {
         Admission host = rooms.create("snakeHost", "snake");
         String code = host.room().code();
-        Admission guest = rooms.join(code, "snakeGuest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "snakeGuest");
         String path = "/ws/games/snake/rooms/" + code;
         try (Peer first = connectPath(path); Peer second = connectPath(path)) {
             first.authenticate(host.token());
@@ -354,7 +368,7 @@ class RoomSocketTests {
     void memorySocketsOnlyExposePublicCardsAndRestoreSelectionOnReconnect() throws Exception {
         Admission host = rooms.create("host", "card-match");
         String code = host.room().code();
-        Admission guest = rooms.join(code, "guest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         String path = "/ws/games/card-match/rooms/" + code;
         try (Peer first = connectPath(path); Peer second = connectPath(path)) {
             first.authenticate(host.token());

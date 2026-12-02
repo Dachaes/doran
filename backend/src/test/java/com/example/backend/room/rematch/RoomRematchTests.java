@@ -6,6 +6,7 @@ import com.example.backend.othello.OthelloRules;
 import com.example.backend.room.RoomDtos.*;
 import com.example.backend.room.RoomException;
 import com.example.backend.room.RoomService;
+import com.example.backend.room.RoomTestSupport;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -46,7 +47,7 @@ class RoomRematchTests {
 
     @Test
     void oneVoteCanBeCancelledAndTwoVotesRestartWithSwappedColors() {
-        Admission guest = rooms.join(code, "guest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         RoomView finished = finishGame(guest);
         RoomView waiting = rooms.rematch(code, host.token(), new RematchRequest(1, true));
         assertEquals("finished", waiting.status());
@@ -84,7 +85,7 @@ class RoomRematchTests {
 
     @Test
     void simultaneousVotesStartExactlyOneNewGameAndOldRequestsStayInvalid() throws Exception {
-        Admission guest = rooms.join(code, "guest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         RoomView finished = finishGame(guest);
         var barrier = new CyclicBarrier(2);
         try (var executor = Executors.newFixedThreadPool(2)) {
@@ -125,7 +126,7 @@ class RoomRematchTests {
 
     @Test
     void leavingDuringAcceptanceAlwaysClosesTheRoom() throws Exception {
-        Admission guest = rooms.join(code, "guest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         finishGame(guest);
         rooms.rematch(code, host.token(), new RematchRequest(1, true));
         var barrier = new CyclicBarrier(2);

@@ -35,7 +35,7 @@ class MemoryRoomTests {
     );
     private final Admission host = rooms.create("host", "card-match");
     private final String code = host.room().code();
-    private final Admission guest = rooms.join(code, "guest");
+    private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final List<RoomView> frames = new ArrayList<>();
 
     private Runnable connect() {

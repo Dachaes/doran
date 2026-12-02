@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readyAndStart } from './helpers/game'
 
 // 실제 브라우저와 실행 중인 백엔드를 연결해 사용자 흐름 전체를 확인하는 E2E 테스트입니다.
 test('two devices create, copy an invite, join, play only their turns, reload and leave', async ({
@@ -65,6 +66,41 @@ test('two devices create, copy an invite, join, play only their turns, reload an
     await expect(guest.getByRole('alert')).toContainText('사용 중인 닉네임')
     await guest.getByLabel('닉네임', { exact: true }).fill('지훈')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
+
+    // 입장해도 바로 시작하지 않고 두 사람 모두 대기실에 머뭅니다.
+    await expect(guest.getByRole('heading', { name: '준비를 눌러 주세요' })).toBeVisible()
+    await expect(host.getByRole('heading', { name: '친구의 준비를 기다리는 중' })).toBeVisible()
+    await expect(host.getByRole('grid')).toHaveCount(0)
+    // 두 사람이 모였으므로 초대 링크는 숨깁니다.
+    await expect(host.getByRole('button', { name: /초대 링크 복사/ })).toHaveCount(0)
+    // 상대가 준비하기 전에는 방장의 시작 버튼이 막혀 있고 이유를 안내합니다.
+    const start = host.getByRole('button', { name: '시작', exact: true })
+    await expect(start).toBeDisabled()
+    await expect(host.getByText('모든 플레이어가 준비 상태여야 합니다.')).toBeVisible()
+    // 참가자에게는 시작 버튼이 없고 준비 버튼만 있습니다.
+    await expect(guest.getByRole('button', { name: '시작', exact: true })).toHaveCount(0)
+    await guest.screenshot({ path: 'test-results/waiting-guest-mobile.png', fullPage: true })
+
+    // 준비하면 버튼이 "준비 취소"로 바뀌고, 휙휙 바뀌지 않도록 약 1초 동안 눌리지 않습니다.
+    await guest.getByRole('button', { name: '준비', exact: true }).click()
+    const cancel = guest.getByRole('button', { name: '준비 취소', exact: true })
+    await expect(cancel).toBeDisabled()
+    const lockedAt = Date.now()
+    await expect(start).toBeEnabled()
+    await expect(host.getByText('준비 완료', { exact: true })).toBeVisible()
+    await expect(cancel).toBeEnabled()
+    expect(Date.now() - lockedAt).toBeGreaterThan(500)
+
+    // 준비를 취소하면 시작 버튼이 다시 막힙니다. 취소 직후에도 같은 잠금이 걸립니다.
+    await cancel.click()
+    const ready = guest.getByRole('button', { name: '준비', exact: true })
+    await expect(ready).toBeDisabled()
+    await expect(start).toBeDisabled()
+    await expect(host.getByText('모든 플레이어가 준비 상태여야 합니다.')).toBeVisible()
+
+    // 다시 준비하고 방장이 시작하면 두 화면 모두 보드로 바뀝니다.
+    await ready.click()
+    await start.click()
     await expect(guest.getByRole('grid')).toBeVisible()
     await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     await expect(host.getByRole('grid')).toBeVisible()
@@ -106,9 +142,18 @@ test('two devices create, copy an invite, join, play only their turns, reload an
     ).toBe(true)
     await host.screenshot({ path: 'test-results/game-desktop.png', fullPage: true })
     await guest.screenshot({ path: 'test-results/game-mobile.png', fullPage: true })
-    // 퇴장 확인창을 수락하면 본인은 홈으로, 남은 상대는 종료 안내로 전환되어야 합니다.
-    guest.once('dialog', dialog => dialog.accept())
+    // 진행 중에 나가려 하면 브라우저 기본 confirm 대신 화면 중앙 확인창이 뜹니다.
+    // "계속하기"를 누르면 아무 일 없이 게임으로 돌아갑니다.
     await guest.getByRole('button', { name: '방 나가기' }).click()
+    const confirmLeave = guest.getByRole('alertdialog', { name: '게임을 나갈까요?' })
+    await expect(confirmLeave).toBeVisible()
+    await guest.screenshot({ path: 'test-results/leave-confirm-mobile.png' })
+    await confirmLeave.getByRole('button', { name: '계속하기', exact: true }).click()
+    await expect(confirmLeave).toHaveCount(0)
+    await expect(guest.getByRole('grid')).toBeVisible()
+    // 확인창에서 "나가기"를 누르면 본인은 홈으로, 남은 상대는 종료 안내로 전환되어야 합니다.
+    await guest.getByRole('button', { name: '방 나가기' }).click()
+    await confirmLeave.getByRole('button', { name: '나가기', exact: true }).click()
     await expect(guest.getByRole('heading', { name: '오늘은 무엇을 할까요?' })).toBeVisible()
     await expect(host.getByRole('alert')).toContainText('종료된 방')
     expect(errors).toEqual([])
@@ -158,6 +203,7 @@ test('a disconnected player cannot move and reconnects to the latest board witho
     await guest.goto(host.url())
     await guest.getByLabel('닉네임', { exact: true }).fill('백기사')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
+    await readyAndStart(host, guest)
     await expect(host.getByRole('button', { name: /놓을 수 있음/ })).toHaveCount(4)
 
     // 본인 차례여도 연결이 끊기면 착수할 수 없습니다. 연결이 돌아오면 자동 재시도합니다.
@@ -218,4 +264,66 @@ test('invalid links and nickname validation stay recoverable on a small phone', 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   )
+})
+
+test('the host stays when the guest leaves the waiting room, and the guest is told when the host leaves', async ({
+  browser,
+}) => {
+  const hostContext = await browser.newContext()
+  const guestContext = await browser.newContext({ viewport: { width: 375, height: 740 } })
+  const host = await hostContext.newPage()
+  const guest = await guestContext.newPage()
+  try {
+    await host.goto('/games/whack-a-mole')
+    await host.getByLabel('닉네임', { exact: true }).fill('민서')
+    await host.getByRole('button', { name: '방 만들기', exact: true }).click()
+    await expect(host.getByText('실시간 연결됨', { exact: true })).toBeVisible()
+    const invite = host.url()
+    const joinAs = async (nickname: string) => {
+      await guest.goto(invite)
+      await guest.getByLabel('닉네임', { exact: true }).fill(nickname)
+      await guest.getByRole('button', { name: '방 입장하기' }).click()
+      await expect(guest.getByRole('heading', { name: '준비를 눌러 주세요' })).toBeVisible()
+    }
+    await joinAs('지훈')
+    await guest.getByRole('button', { name: '준비', exact: true }).click()
+    await expect(host.getByText('준비 완료', { exact: true })).toBeVisible()
+
+    // 대기실의 참가자는 확인창 없이 바로 나가고, 방장은 대기실에 남아 다시 초대할 수 있습니다.
+    await guest.getByRole('button', { name: '방 나가기' }).click()
+    await expect(guest.getByRole('heading', { name: '오늘은 무엇을 할까요?' })).toBeVisible()
+    await expect(host.getByRole('heading', { name: '친구를 기다리는 중' })).toBeVisible()
+    await expect(host.getByRole('button', { name: /초대 링크 복사/ })).toBeVisible()
+    await expect(host.getByRole('button', { name: '시작', exact: true })).toBeDisabled()
+    await expect(host.getByRole('alertdialog')).toHaveCount(0)
+
+    // 같은 초대 링크로 다시 들어올 수 있습니다.
+    await joinAs('서윤')
+    await expect(host.getByRole('heading', { name: '친구의 준비를 기다리는 중' })).toBeVisible()
+
+    // 방장이 나가면 참가자 화면 중앙에 알림창이 뜨고, 확인을 누르면 로비로 나갑니다.
+    await host.getByRole('button', { name: '방 나가기' }).click()
+    await expect(host.getByRole('heading', { name: '오늘은 무엇을 할까요?' })).toBeVisible()
+    const notice = guest.getByRole('alertdialog', { name: '방장이 방을 나갔어요' })
+    await expect(notice).toBeVisible()
+    // 등장 효과(살짝 올라오는 움직임)가 끝난 뒤 위치를 잽니다.
+    await notice.evaluate(element =>
+      Promise.all(element.getAnimations().map(animation => animation.finished)),
+    )
+    const box = (await notice.boundingBox())!
+    const viewport = guest.viewportSize()!
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2)
+    expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThan(2)
+    await guest.screenshot({ path: 'test-results/host-left-mobile.png' })
+    // 알림창은 Esc로 닫히지 않고 확인을 눌러야 합니다.
+    await guest.keyboard.press('Escape')
+    await expect(notice).toBeVisible()
+    await notice.getByRole('button', { name: '확인', exact: true }).click()
+    await expect(guest.getByRole('heading', { name: '오늘은 무엇을 할까요?' })).toBeVisible()
+    // 참가 정보도 지워져 초대 링크로 다시 가면 닫힌 방 안내만 보입니다.
+    await guest.goto(invite)
+    await expect(guest.getByRole('alert')).toContainText('방장이 나가서 종료된 방입니다.')
+  } finally {
+    await Promise.all([hostContext.close(), guestContext.close()])
+  }
 })

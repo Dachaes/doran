@@ -21,7 +21,7 @@ class BellRoomTests {
     private final RoomService rooms = new RoomService(clock);
     private final Admission host = rooms.create("host", "timing-bell");
     private final String code = host.room().code();
-    private final Admission guest = rooms.join(code, "guest");
+    private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
 
     private RoomView connect() {
         rooms.subscribe(code, host.token(), ignored -> {});

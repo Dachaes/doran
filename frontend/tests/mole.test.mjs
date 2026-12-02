@@ -66,6 +66,7 @@ test('room protocol accepts waiting and active mole rooms without an othello boa
     revision: 1,
     gameNumber: 1,
     rematchReadyPlayerIds: [],
+    readyPlayerIds: [],
     players: [...ids].map((playerId, i) => ({
       playerId,
       nickname: playerId,

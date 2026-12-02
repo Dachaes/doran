@@ -41,11 +41,14 @@ export function isRoomSnapshot(value: unknown): value is Room {
   if (playerIds.size !== room.players.length) {
     return false
   }
-  if (
-    !Array.isArray(room.rematchReadyPlayerIds) ||
-    new Set(room.rematchReadyPlayerIds).size !== room.rematchReadyPlayerIds.length ||
-    !room.rematchReadyPlayerIds.every(id => playerIds.has(id))
-  ) {
+  // 재대결 동의와 대기실 준비 목록은 모두 이 방 참가자의 ID만 한 번씩 담아야 합니다.
+  const isPlayerIdList = (ids: unknown) =>
+    Array.isArray(ids) && new Set(ids).size === ids.length && ids.every(id => playerIds.has(id))
+  if (!isPlayerIdList(room.rematchReadyPlayerIds) || !isPlayerIdList(room.readyPlayerIds)) {
+    return false
+  }
+  // 방장(첫 번째 참가자)은 준비 대신 시작을 누르므로 준비 목록에 있으면 잘못된 응답입니다.
+  if (room.readyPlayerIds!.includes(room.players[0].playerId)) {
     return false
   }
   // 각 참가자의 접속 정보가 하나씩 있어야 합니다. 연결된 사람에게 복귀 기한이 있으면 잘못된 응답입니다.
@@ -66,7 +69,7 @@ export function isRoomSnapshot(value: unknown): value is Room {
   }
   if (
     room.status === 'closed'
-      ? !['left', 'reconnect_timeout', 'expired'].includes(room.closeReason!)
+      ? !['left', 'host_left', 'reconnect_timeout', 'expired'].includes(room.closeReason!)
       : room.closeReason !== null
   ) {
     return false
@@ -81,9 +84,10 @@ export function isRoomSnapshot(value: unknown): value is Room {
   if (rule.createdWithRoom) {
     return rule.isState(state, playerIds)
   }
-  // 나머지 게임은 두 사람이 입장해야 판이 생깁니다. 대기실(또는 대기 중 종료)에는 상태가 없습니다.
+  // 나머지 게임은 방장이 시작을 눌러야 판이 생깁니다. 대기실(또는 대기 중 종료)에는 상태가 없습니다.
+  // 대기실에는 방장 혼자 있을 수도, 상대가 들어와 준비 중일 수도 있습니다.
   if (state == null) {
-    return (room.status === 'waiting' || room.status === 'closed') && room.players.length === 1
+    return room.status === 'waiting' || room.status === 'closed'
   }
   // 판이 있으면 두 사람이 모두 있어야 하고, 방 상태와 판의 종료 여부가 서로 맞아야 합니다.
   // 퇴장·만료로 닫힌 방은 판 도중에도 닫힐 수 있으므로 종료 여부 비교에서 뺍니다.

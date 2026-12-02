@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Room } from '../../src/features/room/types'
-import { sessionOf } from './helpers/game'
+import { readyAndStart, sessionOf } from './helpers/game'
 import { controlRoomConnection } from './helpers/connection'
 
 test('two devices count down, ring once, recover, see the same result and rematch', async ({
@@ -32,6 +32,7 @@ test('two devices count down, ring once, recover, see the same result and rematc
     await expect(guest.getByText('둘이서, 타이밍 벨', { exact: true })).toBeVisible()
     await guest.getByLabel('닉네임', { exact: true }).fill('지훈')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
+    await readyAndStart(host, guest)
     const hostBell = host.getByRole('button', { name: '종 치기', exact: true })
     const guestBell = guest.getByRole('button', { name: '종 치기', exact: true })
     await expect(host.getByRole('region', { name: '목표 시간' })).toBeVisible()
@@ -106,7 +107,6 @@ test('two devices count down, ring once, recover, see the same result and rematc
     await expect(host.getByRole('region', { name: '게임 결과' })).toBeVisible({ timeout: 22000 })
     await expect(host.getByRole('heading', { name: '내가 이겼어요!' })).toBeVisible()
     await expect(guest.getByRole('region', { name: '지훈 기록' })).toContainText('미입력')
-    guest.once('dialog', dialog => dialog.accept())
     await guest.getByRole('button', { name: '로비로 돌아가기', exact: true }).click()
     await expect(guest.getByRole('heading', { name: '오늘은 무엇을 할까요?' })).toBeVisible()
     await expect(host.getByRole('region', { name: '방 종료 안내' })).toBeVisible()

@@ -19,7 +19,7 @@ class MoleRoomTests {
     private final MutableClock clock = new MutableClock();
     private final RoomService rooms = new RoomService(clock);
     private final Admission host = rooms.create("host", "whack-a-mole");
-    private final Admission guest = rooms.join(host.room().code(), "guest");
+    private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final String code = host.room().code();
 
     private RoomView start() {

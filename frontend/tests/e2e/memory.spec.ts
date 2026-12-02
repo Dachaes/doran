@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { Room } from '../../src/features/room/types'
 import { fruits } from '../../src/features/memory/model'
-import { sessionOf } from './helpers/game'
+import { readyAndStart, sessionOf } from './helpers/game'
 
 test('two devices reveal cards, recover, score, finish and alternate the rematch starter', async ({
   browser,
@@ -30,6 +30,7 @@ test('two devices reveal cards, recover, score, finish and alternate the rematch
     await guest.goto(host.url())
     await guest.getByLabel('닉네임', { exact: true }).fill('지훈')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
+    await readyAndStart(host, guest)
     await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     const sessions = [await sessionOf(host, code), await sessionOf(guest, code)]
     const base = `/api/games/card-match/rooms/${code}`

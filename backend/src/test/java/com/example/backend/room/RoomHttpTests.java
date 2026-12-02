@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 // 임의의 빈 포트로 실제 서버를 띄워 JSON 변환, URL 연결, HTTP 상태까지 함께 검증합니다.
@@ -66,8 +67,11 @@ class RoomHttpTests {
         assertEquals(201, joined.statusCode());
         var guest = json.readTree(joined.body());
         String guestToken = guest.path("token").asString();
-        assertEquals(16, guest.path("room").path("memory").path("cards").size());
-        for (var card : guest.path("room").path("memory").path("cards"))
+        // 입장 직후는 대기실이므로 카드가 아직 없습니다. 준비·시작을 거쳐야 판이 만들어집니다.
+        assertTrue(guest.path("room").path("memory").isNull());
+        var started = readyAndStart(base, hostToken, guestToken);
+        assertEquals(16, started.path("memory").path("cards").size());
+        for (var card : started.path("memory").path("cards"))
             assertTrue(card.path("fruitId").isNull() && card.path("revealedByPlayerId").isNull());
         var preview = json.readTree(call(hostDevice, "GET", base, null, null).body());
         assertFalse(preview.has("memory"));
@@ -134,6 +138,7 @@ class RoomHttpTests {
         assertEquals(201, joined.statusCode());
         String guestToken = field(joined.body(), "token");
         assertNotEquals(hostToken, guestToken);
+        readyAndStart("/" + code, hostToken, guestToken);
         // 이 테스트는 HTTP 계층을 검증하므로 서비스 구독으로 연결을 준비합니다. 소켓 자체는 별도 테스트합니다.
         Runnable hostConnection = rooms.subscribe(code, hostToken, ignored -> {});
         Runnable guestConnection = rooms.subscribe(code, guestToken, ignored -> {});
@@ -328,6 +333,7 @@ class RoomHttpTests {
         );
         assertEquals(201, joined.statusCode());
         String guestToken = json.readTree(joined.body()).path("token").asString();
+        readyAndStart(base + "/" + code, token, guestToken);
         Runnable hostConnection = rooms.subscribe(code, token, ignored -> {});
         Runnable guestConnection = rooms.subscribe(code, guestToken, ignored -> {});
         try {
@@ -379,6 +385,7 @@ class RoomHttpTests {
             null
         );
         assertEquals(201, joined.statusCode());
+        readyAndStart(base + "/" + code, token, field(joined.body(), "token"));
         Runnable hostConnection = rooms.subscribe(code, token, ignored -> {});
         Runnable guestConnection = rooms.subscribe(
             code,
@@ -455,6 +462,7 @@ class RoomHttpTests {
         var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
         assertEquals(201, joined.statusCode());
         String guestToken = json.readTree(joined.body()).path("token").asString();
+        readyAndStart(base, hostToken, guestToken);
         Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
         Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
         try {
@@ -520,6 +528,7 @@ class RoomHttpTests {
         var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
         assertEquals(201, joined.statusCode());
         String guestToken = json.readTree(joined.body()).path("token").asString();
+        readyAndStart(base, hostToken, guestToken);
         Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
         Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
         try {
@@ -569,6 +578,17 @@ class RoomHttpTests {
             first.run();
             second.run();
         }
+    }
+
+    // 입장한 두 사람이 대기실에서 준비 → 시작을 실제 HTTP로 요청해 첫 판을 만듭니다.
+    // roomBase는 방 코드까지 포함한 경로이며, 시작 응답(방 상태)을 돌려줍니다.
+    private JsonNode readyAndStart(String roomBase, String hostToken, String guestToken)
+        throws Exception {
+        var ready = call(guestDevice, "PUT", roomBase + "/ready", "{\"ready\":true}", guestToken);
+        assertEquals(200, ready.statusCode());
+        var started = call(hostDevice, "POST", roomBase + "/start", null, hostToken);
+        assertEquals(200, started.statusCode());
+        return json.readTree(started.body());
     }
 
     private HttpResponse<String> call(

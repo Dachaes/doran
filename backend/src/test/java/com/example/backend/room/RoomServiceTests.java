@@ -29,7 +29,9 @@ class RoomServiceTests {
         assertNull(host.room().players().getFirst().userId());
         assertEquals(1, rooms.preview(host.room().code()).playerCount());
         Admission guest = rooms.join(host.room().code(), "지훈");
-        assertEquals("playing", guest.room().status());
+        // 두 번째 참가자가 들어와도 준비·시작 전까지는 대기실에 머뭅니다.
+        assertEquals("waiting", guest.room().status());
+        assertTrue(guest.room().readyPlayerIds().isEmpty());
         assertEquals("white", guest.room().players().get(1).color());
         assertNotEquals(host.playerId(), guest.playerId());
         assertNotEquals(host.token(), guest.token());
@@ -125,7 +127,7 @@ class RoomServiceTests {
                 rooms.move(code, host.token(), new MoveRequest(2, 3, 0))
             ).code()
         );
-        Admission guest = rooms.join(code, "guest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         // 실제 연결이 있어야 게임할 수 있으므로 서비스 테스트에서도 두 구독을 먼저 등록합니다.
         rooms.subscribe(code, host.token(), ignored -> {});
         rooms.subscribe(code, guest.token(), ignored -> {});
@@ -176,10 +178,11 @@ class RoomServiceTests {
     }
 
     @Test
-    // 퇴장한 방도 기존 참가자는 최종 상태를 읽을 수 있지만 새 입장/게임은 허용하지 않습니다.
+    // 게임이 시작된 뒤 퇴장한 방도 기존 참가자는 최종 상태를 읽을 수 있지만 새 입장/게임은 허용하지 않습니다.
+    // 대기실에서의 퇴장 규칙은 WaitingRoomLeaveTests에서 따로 검사합니다.
     void leavingClosesBothParticipantsAndInvalidatesTheInvite() {
         Admission host = rooms.create("host");
-        Admission guest = rooms.join(host.room().code(), "guest");
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         rooms.leave(host.room().code(), guest.token());
         assertEquals("closed", rooms.state(host.room().code(), host.token()).status());
         assertEquals(
@@ -218,7 +221,7 @@ class RoomServiceTests {
         RoomService service = new RoomService(clock);
         Admission host = service.create("host");
         String code = host.room().code();
-        Admission guest = service.join(code, "guest");
+        Admission guest = RoomTestSupport.joinAndStart(service, host, "guest");
         service.leave(code, guest.token());
 
         clock.now = clock.now.plusSeconds(20 * 60 - 1);

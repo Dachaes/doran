@@ -11,6 +11,7 @@ import com.example.backend.room.RoomDtos.NicknameRequest;
 import com.example.backend.room.RoomDtos.OmokOptionsRequest;
 import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomDtos.Preview;
+import com.example.backend.room.RoomDtos.ReadyRequest;
 import com.example.backend.room.RoomDtos.RematchRequest;
 import com.example.backend.room.RoomDtos.RingRequest;
 import com.example.backend.room.RoomDtos.RoomView;
@@ -100,6 +101,25 @@ public class RoomController {
     @ResponseStatus(HttpStatus.CREATED)
     public Admission join(@PathVariable String code, @RequestBody NicknameRequest request) {
         return rooms.join(code, request.nickname());
+    }
+
+    // 대기실에서 방장이 아닌 참가자가 준비/준비 취소를 합니다. 누구의 요청인지는 토큰으로 서버가 결정합니다.
+    @PutMapping("/{code}/ready")
+    public RoomView ready(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody ReadyRequest request
+    ) {
+        return rooms.ready(code, bearer(authorization), request);
+    }
+
+    // 방장이 대기실에서 게임을 시작합니다. 다른 참가자가 모두 준비했는지는 서비스가 검사합니다.
+    @PostMapping("/{code}/start")
+    public RoomView start(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization
+    ) {
+        return rooms.start(code, bearer(authorization));
     }
 
     // 참가 후 상태 조회입니다. 헤더가 빠져도 서비스가 일관된 인증 오류 응답을 만들도록 허용합니다.

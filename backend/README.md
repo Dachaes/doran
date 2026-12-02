@@ -36,7 +36,9 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 | --- | --- | --- |
 | POST | `/api/rooms` | `{ nickname }`으로 방 생성, 흑 참가자와 토큰 발급 |
 | GET | `/api/rooms/{code}` | 공개 초대 정보, 입장 가능 여부 |
-| POST | `/api/rooms/{code}/players` | `{ nickname }`으로 백 참가자와 토큰 발급 |
+| POST | `/api/rooms/{code}/players` | `{ nickname }`으로 백 참가자와 토큰 발급, 방은 대기실(`waiting`) 유지 |
+| PUT | `/api/rooms/{code}/ready` | `{ ready }` 대기실에서 방장이 아닌 참가자의 준비 설정/취소 |
+| POST | `/api/rooms/{code}/start` | 방장이 게임 시작, 다른 참가자가 모두 준비해야 함 |
 | GET | `/api/rooms/{code}/state` | 인증한 참가자의 최신 방·보드 조회 |
 | POST | `/api/rooms/{code}/moves` | `{ row, col, revision }` 착수, 좌표는 0부터 |
 | PUT | `/api/rooms/{code}/rematch` | `{ gameNumber, ready }` 본인의 재대결 동의 설정/취소 |
@@ -179,9 +181,14 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## 상태와 범위
 
-- `waiting` → 상대 입장 → `playing` → 양쪽 모두 착수 불가 → `finished`.
+- `waiting` → 상대 입장(여전히 `waiting`) → 참가자 준비 → 방장 시작 → `playing` → 판 종료 → `finished`.
+- 대기실 준비 상태는 `RoomView.readyPlayerIds`입니다. 방장(`players`의 첫 번째)은 포함하지 않으며, 시작하거나 방이 닫히면 비웁니다. 같은 값을 반복 요청하면 `revision`을 올리지 않습니다.
+- 준비·시작 오류: 형식 오류 `INVALID_READY`(400), 방장의 준비 `HOST_CANNOT_READY`(409), 방장이 아닌 사람의 시작 `NOT_HOST`(403), 혼자인 방 `NOT_ENOUGH_PLAYERS`(409), 준비 안 됨 `PLAYERS_NOT_READY`(409), 이미 시작한 방 `NOT_WAITING`(409).
+- 게임별 상태(`mole`, `pong` 등)는 시작 후에 만들어집니다. 오셀로만 방을 만들 때 빈 보드가 있습니다.
 - `finished` → 두 참가자 재대결 동의 → 흑백 교대 후 `playing`.
-- 어느 참가자든 명시적으로 나가면 방을 닫고 상대에게 종료를 알립니다.
+- 게임 시작 후에는 어느 참가자든 명시적으로 나가면 방을 닫고(`closeReason=left`) 상대에게 종료를 알립니다.
+- 대기실(`waiting`)에서 참가자가 나가거나 복귀 기한이 지나면 그 참가자만 내보냅니다. 토큰은 무효가 되고, 방장은 대기실에 남아 같은 초대 링크로 다시 받을 수 있습니다.
+- 대기실에서 방장이 나가면 방을 닫고 `closeReason=host_left`를 알립니다. 방장의 복귀 기한이 지나면 기존처럼 `reconnect_timeout`으로 닫습니다.
 - 방 유효 시간은 생성 후 6시간입니다. 동시 입장은 원자적으로 처리합니다.
 - 서버가 차례와 규칙을 검증합니다. `revision`으로 중복·오래된 착수를 거절합니다.
 - 방은 최대 1,000개이며 만료 방은 주기 점검과 새 방 생성 시 정리합니다. 정원이 차면 가장 먼저 닫힌 방을 비워 새 방을 받고, 열린 방만으로 찼을 때만 `ROOM_LIMIT`(503)으로 거절합니다.

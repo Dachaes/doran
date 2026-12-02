@@ -3,6 +3,7 @@ package com.example.backend.room.realtime;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.example.backend.room.RoomService;
+import com.example.backend.room.RoomTestSupport;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -46,7 +47,7 @@ class RoomHeartbeatTests {
     @Timeout(15)
     void silentSocketIsDetectedAndTheDeadlineIsPushedWithoutClientPolling() throws Exception {
         var host = rooms.create("host");
-        var guest = rooms.join(host.room().code(), "guest");
+        var guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         try (
             Peer black = connect(host.room().code());
             Peer silent = connect(host.room().code());

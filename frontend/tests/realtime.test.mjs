@@ -16,6 +16,7 @@ const room = {
   expiresAt: '2026-12-01T00:00:00Z',
   gameNumber: 1,
   rematchReadyPlayerIds: [],
+  readyPlayerIds: [],
   presence: [{ playerId: 'one', connected: true, reconnectDeadline: null }],
   closeReason: null,
   serverTime: '2026-11-10T00:00:00Z',
@@ -61,6 +62,10 @@ test('malformed frames cannot become the rendered board', () => {
     JSON.stringify({ type: 'room', room: { ...room, gameType: undefined } }),
     JSON.stringify({ type: 'room', room: { ...room, rematchReadyPlayerIds: ['outsider'] } }),
     JSON.stringify({ type: 'room', room: { ...room, rematchReadyPlayerIds: ['one', 'one'] } }),
+    // 대기실 준비 목록도 이 방 참가자만 담아야 하고, 방장(첫 참가자)은 준비 대신 시작을 누릅니다.
+    JSON.stringify({ type: 'room', room: { ...room, readyPlayerIds: undefined } }),
+    JSON.stringify({ type: 'room', room: { ...room, readyPlayerIds: ['outsider'] } }),
+    JSON.stringify({ type: 'room', room: { ...room, readyPlayerIds: ['one'] } }),
   ]) {
     assert.equal(decodeRoomMessage(raw), null)
   }

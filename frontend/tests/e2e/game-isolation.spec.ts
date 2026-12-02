@@ -133,6 +133,7 @@ for (const type of ['othello', undefined]) {
               },
             ],
             rematchReadyPlayerIds: [],
+            readyPlayerIds: [],
             closeReason: null,
             serverTime: new Date().toISOString(),
             expiresAt: new Date(Date.now() + 360000).toISOString(),

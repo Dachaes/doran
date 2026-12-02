@@ -20,7 +20,7 @@ class SnakeRoomTests {
     private final RoomService rooms = new RoomService(clock);
     private final Admission host = rooms.create("host", "snake");
     private final String code = host.room().code();
-    private final Admission guest = rooms.join(code, "guest");
+    private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
 
     private RoomView state() {
         return rooms.state(code, host.token());
@@ -272,7 +272,7 @@ class SnakeRoomTests {
             errorCode(() -> rooms.direction(code, host.token(), new DirectionRequest("UP", 1)))
         );
         var other = rooms.create("other", "snake");
-        rooms.join(other.room().code(), "friend");
+        RoomTestSupport.joinAndStart(rooms, other, "friend");
         var before = rooms.state(other.room().code(), other.token()).snake();
         rooms.leave(other.room().code(), other.token());
         tick(500);

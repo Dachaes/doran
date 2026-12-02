@@ -44,6 +44,7 @@ const room = {
   revision: 3,
   gameNumber: 1,
   rematchReadyPlayerIds: [],
+  readyPlayerIds: [],
   game: null,
   omok: game,
   players: [
@@ -101,7 +102,7 @@ test('results are described from each player’s own color', () => {
   )
 })
 
-test('room snapshots require omok state only after both players joined', () => {
+test('room snapshots require omok state only after the host starts the game', () => {
   assert.equal(isRoomSnapshot(room), true)
   assert.equal(isRoomSnapshot({ ...room, omok: null }), false)
   assert.equal(isRoomSnapshot({ ...room, status: 'finished' }), false)
@@ -117,6 +118,25 @@ test('room snapshots require omok state only after both players joined', () => {
     }),
     true,
   )
+  // 두 사람이 들어왔어도 방장이 시작하기 전에는 대기실이므로 판이 없습니다. 참가자는 준비할 수 있습니다.
+  const lobby = { ...room, status: 'waiting', omok: null }
+  assert.equal(isRoomSnapshot(lobby), true)
+  assert.equal(isRoomSnapshot({ ...lobby, readyPlayerIds: ['guest'] }), true)
+  assert.equal(isRoomSnapshot({ ...lobby, readyPlayerIds: ['host'] }), false)
+  assert.equal(isRoomSnapshot({ ...lobby, status: 'closed', closeReason: 'left' }), true)
+  // 대기실에서 방장이 나가면 host_left 사유로 닫힙니다. 모르는 사유는 거절합니다.
+  assert.equal(isRoomSnapshot({ ...lobby, status: 'closed', closeReason: 'host_left' }), true)
+  assert.equal(isRoomSnapshot({ ...lobby, status: 'closed', closeReason: 'kicked' }), false)
+  // 참가자가 나가 방장 혼자 남은 대기실도 정상 응답입니다.
+  assert.equal(
+    isRoomSnapshot({
+      ...lobby,
+      players: room.players.slice(0, 1),
+      presence: room.presence.slice(0, 1),
+    }),
+    true,
+  )
+  assert.equal(isRoomSnapshot({ ...room, status: 'waiting' }), false)
   assert.equal(isRoomSnapshot({ ...room, status: 'closed', closeReason: 'left' }), true)
   const allowed = { ...room, revision: 4, omok: { ...game, allowDoubleThree: true } }
   assert.deepEqual(

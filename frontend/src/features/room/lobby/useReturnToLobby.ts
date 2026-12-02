@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { roomApi } from '../api/roomApi'
 import { isTerminalError } from '../api/request'
@@ -15,6 +15,8 @@ export function useReturnToLobby(
 ) {
   const client = useQueryClient()
   const submitting = useRef(false)
+  // 진행 중인 게임을 나가기 전 화면 중앙 확인창을 띄울지 여부입니다. 확인창은 RoomPage가 그립니다.
+  const [confirming, setConfirming] = useState(false)
   const leave = useMutation({ mutationFn: () => roomApi.leave(code, session), retry: false })
 
   // 이미 종료되었거나 참가 권한이 없는 방에서는 서버 요청 없이 로컬 정보만 정리할 수 있습니다.
@@ -35,10 +37,24 @@ export function useReturnToLobby(
       goToLobby()
       return
     }
-    if (
-      room?.status === 'playing' &&
-      !window.confirm('방을 나가면 두 사람의 게임이 종료됩니다. 나갈까요?')
-    ) {
+    // 진행 중인 게임은 상대의 게임도 끝나므로 확인창에서 한 번 더 묻습니다. 실제 퇴장은 confirmLeave가 합니다.
+    if (room?.status === 'playing') {
+      setConfirming(true)
+      return
+    }
+    await leaveRoom()
+  }
+
+  // 확인창에서 "나가기"를 누른 경우입니다.
+  async function confirmLeave() {
+    setConfirming(false)
+    await leaveRoom()
+  }
+
+  // 서버에 퇴장을 알리고 로비로 이동합니다.
+  // 대기실의 참가자는 방에서 빠지기만 하고, 그 외에는 방이 닫힙니다(규칙은 서버가 정합니다).
+  async function leaveRoom() {
+    if (submitting.current) {
       return
     }
     submitting.current = true
@@ -56,5 +72,13 @@ export function useReturnToLobby(
     }
   }
 
-  return { returnToLobby, goToLobby, pending: leave.isPending, error: leave.error }
+  return {
+    returnToLobby,
+    goToLobby,
+    confirming,
+    confirmLeave,
+    cancelLeave: () => setConfirming(false),
+    pending: leave.isPending,
+    error: leave.error,
+  }
 }

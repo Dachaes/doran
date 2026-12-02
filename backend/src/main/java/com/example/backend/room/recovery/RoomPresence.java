@@ -39,7 +39,10 @@ public final class RoomPresence {
         Duration gracePeriod
     ) {
         ConnectionState state = players.get(playerId);
-        if (!state.connections.remove(connectionId) || !state.connections.isEmpty()) {
+        // 대기실에서 나간 참가자의 소켓이 늦게 닫히면 기록이 이미 없습니다. 이때는 바뀐 것이 없습니다.
+        if (
+            state == null || !state.connections.remove(connectionId) || !state.connections.isEmpty()
+        ) {
             return false;
         }
         state.deadline = now.plus(gracePeriod);
@@ -52,6 +55,17 @@ public final class RoomPresence {
             .values()
             .stream()
             .allMatch(state -> !state.connections.isEmpty());
+    }
+
+    // 이 참가자의 복귀 기한이 지났는지 확인합니다. 대기실에서 누구를 내보낼지 정할 때 씁니다.
+    public boolean expired(String playerId, Instant now) {
+        ConnectionState state = players.get(playerId);
+        return state != null && state.deadline != null && !now.isBefore(state.deadline);
+    }
+
+    // 대기실에서 나간 참가자의 연결·복귀 기록을 지웁니다. 남은 사람만으로 연결 여부를 판단하게 됩니다.
+    public void remove(String playerId) {
+        players.remove(playerId);
     }
 
     public boolean recoveryExpired(Instant now) {

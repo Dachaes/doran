@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Room } from '../../src/features/room/types'
-import { sessionOf } from './helpers/game'
+import { readyAndStart, sessionOf } from './helpers/game'
 import { controlRoomConnection } from './helpers/connection'
 
 test('desktop mouse and mobile drag play server pong, recover, finish and rematch', async ({
@@ -41,6 +41,7 @@ test('desktop mouse and mobile drag play server pong, recover, finish and rematc
     await expect(guest.getByText('둘이서, 퐁', { exact: true })).toBeVisible()
     await guest.getByLabel('닉네임', { exact: true }).fill('지훈')
     await guest.getByRole('button', { name: '방 입장하기' }).click()
+    await readyAndStart(host, guest)
     await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
     const hostCourt = host.getByRole('group', { name: '퐁 경기장' })
     const guestCourt = guest.getByRole('group', { name: '퐁 경기장' })

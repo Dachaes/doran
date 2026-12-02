@@ -5,4 +5,5 @@ export interface PlayerPresence {
   reconnectDeadline: string | null
 }
 
-export type CloseReason = 'left' | 'reconnect_timeout' | 'expired'
+// host_left는 게임 시작 전 대기실에서 방장이 나가 닫힌 방입니다. left는 시작 후 누군가 나간 경우입니다.
+export type CloseReason = 'left' | 'host_left' | 'reconnect_timeout' | 'expired'

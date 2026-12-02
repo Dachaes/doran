@@ -22,7 +22,7 @@ class RoomGameLifecycleTests {
         RoomService rooms = new RoomService(clock);
         var host = rooms.create("host", type.id());
         String code = host.room().code();
-        var guest = rooms.join(code, "guest");
+        var guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         var frames = new ArrayList<RoomView>();
         rooms.subscribe(code, host.token(), frames::add);
         Runnable disconnect = rooms.subscribe(code, guest.token(), ignored -> {});
@@ -63,7 +63,7 @@ class RoomGameLifecycleTests {
         RoomService rooms = new RoomService(clock);
         var host = rooms.create("host", type.id());
         String code = host.room().code();
-        var guest = rooms.join(code, "guest");
+        var guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         var frames = new ArrayList<RoomView>();
         rooms.subscribe(code, host.token(), frames::add);
         rooms.subscribe(code, guest.token(), ignored -> {});

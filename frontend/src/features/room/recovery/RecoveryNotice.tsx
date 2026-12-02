@@ -69,11 +69,13 @@ export function RecoveryNotice({ room, status, serverOffset, onLobby }: Recovery
     .map(player => player.reconnectDeadline)
     .filter((value): value is string => !!value)
     .sort()[0]
-  // 끝난 판은 재대결 안내를, 진행 중인 판은 게임별로 무엇을 멈췄는지 안내합니다(gameType.ts의 pausedHint).
-  const waitingMessage =
-    room.status === 'finished'
-      ? '다시 연결되면 재대결할 수 있어요.'
-      : gameInfo[room.gameType].pausedHint
+  // 대기실은 시작 안내를, 끝난 판은 재대결 안내를, 진행 중인 판은 게임별로 무엇을 멈췄는지 안내합니다(gameType.ts의 pausedHint).
+  let waitingMessage = gameInfo[room.gameType].pausedHint
+  if (room.status === 'waiting') {
+    waitingMessage = '다시 연결되면 준비하고 게임을 시작할 수 있어요.'
+  } else if (room.status === 'finished') {
+    waitingMessage = '다시 연결되면 재대결할 수 있어요.'
+  }
   return (
     <section className={styles.notice} aria-label="상대 연결 안내">
       <p role="status">{names}님의 연결을 기다리고 있어요.</p>
