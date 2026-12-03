@@ -676,6 +676,75 @@ class RoomHttpTests {
         }
     }
 
+    @Test
+    // 점프 타워는 /jumps 경로로 방향과 누른 시간만 보내고, 서버가 계산한 궤적과 결과를 JSON으로 받습니다.
+    void jumpTowerHttpSendsDirectionAndChargeOnTheJumpsRoute() throws Exception {
+        String base = "/api/games/jump-tower/rooms";
+        var created = json.readTree(
+            call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
+        );
+        String code = created.path("room").path("code").asString();
+        String hostToken = created.path("token").asString();
+        assertTrue(created.path("room").path("jumpTower").isNull());
+        base += "/" + code;
+        var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
+        assertEquals(201, joined.statusCode());
+        String guestToken = json.readTree(joined.body()).path("token").asString();
+        var started = readyAndStart(base, hostToken, guestToken);
+        var tower = started.path("jumpTower");
+        assertEquals(0, tower.path("height").asInt());
+        assertEquals(2, tower.path("platforms").size());
+        assertEquals(14.0, tower.path("world").path("width").asDouble());
+        assertEquals(
+            tower.path("climbers").get(0).path("playerId").asString(),
+            tower.path("currentPlayerId").asString()
+        );
+        // 다음 발판의 난수 시드는 응답에 담지 않습니다.
+        assertFalse(started.toString().contains("seed"));
+        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        try {
+            int revision = rooms.state(code, hostToken).revision();
+            String jump =
+                "{\"direction\":\"LEFT\",\"chargeMillis\":0,\"gameNumber\":1,\"revision\":" +
+                revision +
+                "}";
+            assertEquals(401, call(hostDevice, "POST", base + "/jumps", jump, null).statusCode());
+            assertEquals(
+                400,
+                call(
+                    hostDevice,
+                    "POST",
+                    base + "/jumps",
+                    "{\"direction\":\"UP\",\"chargeMillis\":0,\"gameNumber\":1,\"revision\":" +
+                        revision +
+                        "}",
+                    hostToken
+                ).statusCode()
+            );
+            assertEquals(
+                409,
+                call(guestDevice, "POST", base + "/jumps", jump, guestToken).statusCode()
+            );
+            var jumped = call(hostDevice, "POST", base + "/jumps", jump, hostToken);
+            assertEquals(200, jumped.statusCode());
+            var state = json.readTree(jumped.body());
+            var lastJump = state.path("jumpTower").path("lastJump");
+            assertEquals(1, lastJump.path("number").asInt());
+            assertEquals("LEFT", lastJump.path("direction").asString());
+            assertEquals(0.0, lastJump.path("chargeMillis").asDouble());
+            assertTrue(lastJump.path("frames").size() > 1);
+            assertTrue(lastJump.path("frames").get(0).has("x"));
+            assertTrue(lastJump.path("durationMillis").asLong() > 0);
+            assertEquals(1, state.path("jumpTower").path("jumpCount").asInt());
+            assertTrue(state.path("connectFour").isNull());
+            assertFalse(jumped.body().contains("token"));
+        } finally {
+            first.run();
+            second.run();
+        }
+    }
+
     // 입장한 두 사람이 대기실에서 준비 → 시작을 실제 HTTP로 요청해 첫 판을 만듭니다.
     // roomBase는 방 코드까지 포함한 경로이며, 시작 응답(방 상태)을 돌려줍니다.
     private JsonNode readyAndStart(String roomBase, String hostToken, String guestToken)

@@ -2,6 +2,7 @@ package com.example.backend.game;
 
 import com.example.backend.bell.BellMatch;
 import com.example.backend.connectfour.ConnectFourMatch;
+import com.example.backend.jumptower.JumpTowerMatch;
 import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
 import com.example.backend.omok.OmokMatch;
@@ -22,7 +23,9 @@ public enum GameType {
     MEMORY("card-match", false),
     OMOK("omok", true),
     SNAKE("snake", false),
-    CONNECT_FOUR("connect-four", true);
+    CONNECT_FOUR("connect-four", true),
+    // 캐릭터 하나를 번갈아 조작하지만 판 위에 돌을 두는 게임이 아니므로 착수 주소(/moves)를 쓰지 않습니다.
+    JUMP_TOWER("jump-tower", false);
 
     private final String id;
     private final boolean turnBoard;
@@ -71,6 +74,10 @@ public enum GameType {
             case SNAKE -> new SnakeMatch(playerIds, random);
             // 재대결도 빈 판에서 시작합니다. 선공 교대는 방 서비스가 흑백을 바꿔 처리합니다.
             case CONNECT_FOUR -> new ConnectFourMatch();
+            // 재대결은 직전 판의 2P가 먼저 뛰고, 발판 시드를 새로 뽑아 다른 배치로 시작합니다.
+            case JUMP_TOWER -> previous instanceof JumpTowerMatch match
+                ? match.rematch(random)
+                : new JumpTowerMatch(playerIds, random);
         };
     }
 }

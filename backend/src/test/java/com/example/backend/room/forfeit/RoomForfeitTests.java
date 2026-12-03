@@ -168,6 +168,12 @@ class RoomForfeitTests {
                 assertEquals("black", view.connectFour().winner());
                 assertTrue(view.connectFour().winningLine().isEmpty());
             }
+            case JUMP_TOWER -> {
+                assertTrue(view.jumpTower().finished());
+                assertEquals("forfeit", view.jumpTower().endReason());
+                assertEquals(winnerId, view.jumpTower().winnerPlayerId());
+                assertNull(view.jumpTower().currentPlayerId());
+            }
             // 새 게임을 추가하면 이 테스트에 기권 결과 확인도 함께 추가해야 합니다.
             default -> fail("기권 결과를 확인하지 않은 게임입니다: " + view.gameType());
         }

@@ -32,7 +32,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## API
 
-모든 방 API는 게임별 주소 `/api/games/{gameType}/rooms` 아래에 있습니다. `{gameType}`은 `othello`, `whack-a-mole`, `timing-bell`, `pong`, `card-match`, `omok`, `snake`, `connect-four` 중 하나이며, 다른 게임의 방 코드로 요청하면 `404 GAME_TYPE_MISMATCH`로 거절합니다. 아래 표의 `…`는 `/api/games/{gameType}/rooms`입니다.
+모든 방 API는 게임별 주소 `/api/games/{gameType}/rooms` 아래에 있습니다. `{gameType}`은 `othello`, `whack-a-mole`, `timing-bell`, `pong`, `card-match`, `omok`, `snake`, `connect-four`, `jump-tower` 중 하나이며, 다른 게임의 방 코드로 요청하면 `404 GAME_TYPE_MISMATCH`로 거절합니다. 아래 표의 `…`는 `/api/games/{gameType}/rooms`입니다.
 
 | 메서드 | 경로 | 내용 |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 | POST | `…/{code}/start` | 방장이 게임 시작, 다른 참가자가 모두 준비해야 함. 모든 게임의 판은 이때 만들어짐 |
 | GET | `…/{code}/state` | 인증한 참가자의 최신 방·보드 조회 |
 | POST | `…/{code}/moves` | `{ row, col, revision }` 턴제 판 게임(오셀로·오목·커넥트 4) 착수, 좌표는 0부터 |
+| POST | `…/{code}/jumps` | `{ direction, chargeMillis, gameNumber, revision }` 점프 타워 점프. 방향(`LEFT`/`RIGHT`)과 누른 시간만 보냄 |
 | PUT | `…/{code}/rematch` | `{ gameNumber, ready }` 본인의 재대결 동의 설정/취소 |
 | DELETE | `…/{code}/players/me` | 참가자가 방 나가기, 방 종료 |
 | GET | `/api/rooms/{code}` | 게임 종류 없이 초대번호만으로 공개 초대 정보 조회. 홈의 "초대번호로 방 입장"이 응답의 `gameType`으로 게임별 주소를 찾음 |
@@ -122,6 +123,16 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `connectfour/ConnectFourRules`가 순수 규칙을 계산합니다. 판은 6행 × 7열이며 0행이 맨 위입니다. 방금 놓은 말을 지나는 가로·세로·두 대각선 중 같은 색이 4개 이상 이어지면 승리합니다. 한 수로 여러 줄을 완성하면 `winningLine`에 그 줄들의 칸을 겹침 없이 모두 담습니다. 승자 없이 42칸이 모두 차면 무승부(`winner=null`)입니다.
 - `RoomView.connectFour`는 `board`(6×7, `black`/`white`/`null`), `currentTurn`, `status`, `lastMove`(실제 착지 칸), `winner`, `winningLine`, `moveCount`입니다. 대기 중과 다른 게임에서는 `connectFour=null`입니다.
 - `ConnectFourRulesTests`는 낙하·쌓기, 네 방향 승리, 다섯 개 이상 연결, 두 줄 동시 완성, 판 밖·가득 찬 열 거절, 종료 후 거절, 무승부, 스냅샷 독립성을, `ConnectFourRoomTests`·`RoomHttpTests`는 열만 보내는 착수·차례·버전·입력 형식·연결 끊김·다른 게임 입력 거절·재대결 시 흑백 교대를 검사합니다.
+
+## 점프 타워 API와 규칙
+
+- 방 생성은 `POST /api/games/jump-tower/rooms`, 입장·조회·재대결·퇴장·기권은 같은 게임별 공통 경로를 사용합니다. 소켓은 `/ws/games/jump-tower/rooms/{code}`입니다. 캐릭터는 하나이며 첫 판은 방장이 1P로 먼저 뛰고, 재대결마다 1P·2P를 바꿉니다.
+- 점프는 `POST /api/games/jump-tower/rooms/{code}/jumps`에 `{ "direction": "LEFT", "chargeMillis": 320, "gameNumber": 1, "revision": 5 }`를 보냅니다. 누른 시간은 서버가 0~600ms로 보정합니다(음수는 최소 점프, 너무 큰 값은 최대 점프). 형식이 틀리거나(방향은 정확히 `LEFT`/`RIGHT`, 누른 시간은 숫자) 값이 없으면 `INVALID_JUMP`, 지난 판은 `STALE_GAME`, 오래된 버전은 `STALE_ROOM`, 상대 차례는 `NOT_YOUR_TURN`, 직전 점프 재생(비행 + 안착 뒤 0.5초)이 끝나기 전은 `JUMP_IN_PROGRESS`, 다른 게임 방은 `WRONG_GAME`으로 거절하며 상태를 바꾸지 않습니다.
+- `jumptower/JumpTowerPhysics`에 모든 물리·발판 상수를 모았습니다. 길이는 플레이어 너비(1)·키(1.2) 기준입니다. 최소 점프(높이 0.5×키, 거리 1×너비)와 최대 점프(높이 6×키, 거리 8×너비, 꼭대기까지 0.55초)에서 중력과 가로·세로 초속을 역산하고, 누른 시간 → 힘(0~1) → 초속은 선형입니다. 벽과 발판 옆면은 가로 속도를 0.6배로 반사하고 세로 움직임은 유지합니다. 발판은 윗면에 위에서 내려앉을 때만 서며 아래에서는 머리가 막힙니다. 조정 방법은 파일 상단 주석에 있습니다.
+- `JumpTowerSimulator`가 1/240초 고정 간격으로 궤적을 계산하고 4간격(약 16.7ms)마다 점을 남깁니다. 가시 상자에 닿으면 `spike`, 화면 아래 경계(지금 발판 윗면 − 3.0)보다 몸 전체가 내려가면 `fall`로 뛴 사람이 집니다. 다음 발판에 안착하면 높이 +1, 차례 교대, 지나온 발판 제거, 새 다음 발판 생성이며, 같은 발판에 다시 서면 차례가 유지됩니다. 목표 높이는 없습니다.
+- `JumpTowerCourse`가 다음 발판을 만듭니다. 너비는 5×너비로 시작해 높이 단계 2 이후 6단계마다 0.5씩 줄어(8단계 4.5, 14단계 4, …) 2.5에서 멈춥니다. 높이 단계 2부터 새 발판의 50%에 왼쪽 또는 오른쪽 끝 가시(1~2칸)가 생기며 1.5칸 이상의 안전 구역을 남깁니다. 높이 차(1.5~4.0×키)와 가로 위치를 무작위로 고른 뒤, 같은 시뮬레이터로 최대 힘의 85% 안에서 ±0.04 힘(약 ±24ms) 폭으로 안전 구역에 내려앉는지 확인한 배치만 씁니다. 가시 옆·벽 근처처럼 바로 닿을 수 없는 자리면 짧은 위치 조정 점프 한 번 뒤 닿는 배치를 고릅니다. 난수 시드는 경기 객체에만 두고 응답에는 넣지 않습니다.
+- `RoomView.jumpTower`는 `world`(화면 고정 크기), `player`, `platforms`(지금·다음 두 개), `height`, `climbers`(1P·2P 안착 횟수), `currentPlayerId`, `jumpCount`, `lastJump`(방향·보정된 누른 시간·힘·결과·`frames`·`frameMillis`·`durationMillis`·`settleMillis`·시작 때 발판·`spikesBegan`·`narrowed`), `spikesActive`, `finished`, `winnerPlayerId`, `endReason`(`spike`/`fall`/`forfeit`)입니다. 대기 중과 다른 게임에서는 `jumpTower=null`입니다.
+- `JumpTowerPhysicsTests`는 역산한 최소·최대 점프, 누른 시간 보정·선형성, 벽 반사, 옆면·아랫면, 안착, 가시, 추락을, `JumpTowerCourseTests`는 너비 감소 단계·최소 너비, 높이 2 전 가시 없음과 가시 비율, 여러 시드·높이·자리에서의 도달 가능성과 안전 구역, 같은 시드 재현을, `JumpTowerMatchTests`는 차례·안착·같은 발판·추락/가시/기권 패배·재생 중 입력·재대결을, `JumpTowerRoomTests`·`RoomHttpTests`는 요청 검증·보정·차례 밖 입력 무시·방송·재대결을 검사합니다.
 
 ## 실시간 통신
 
@@ -210,13 +221,13 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## 게임 코드 구조
 
-`othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`, `snake/`, `connectfour/`는 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로·오목·커넥트 4는 보드 계산을 각각 `OthelloRules`, `OmokRules`, `ConnectFourRules`에 추가로 분리합니다.
+`othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`, `snake/`, `connectfour/`, `jumptower/`는 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로·오목·커넥트 4는 보드 계산을 각각 `OthelloRules`, `OmokRules`, `ConnectFourRules`에 추가로 분리합니다.
 
 `game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오셀로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다. 턴제 판 게임(오셀로·오목·커넥트 4)은 `game/TurnBoardMatch`(현재 차례·착수)를 구현하고 `GameType`의 `turnBoard`를 `true`로 둡니다. `RoomService.move`는 이 인터페이스만 사용하므로 새 턴제 게임을 추가해도 착수 코드를 바꾸지 않습니다. 두 표시가 맞는지는 `GameTypeTests`가 확인합니다. 세 게임의 공통 판 계산(복사·경계·줄 찾기)은 `game/board/BoardGrid`, 좌표는 `game/board/Position`에 있습니다.
 
 방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨/카드 80ms, 퐁 20ms, 뱀 25ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
 
-`RoomView.othello`, `mole`, `bell`, `pong`, `memory`, `omok`, `snake`, `connectFour`는 각 게임의 상태이며 선택하지 않은 게임 필드와 대기실(`waiting`)의 모든 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
+`RoomView.othello`, `mole`, `bell`, `pong`, `memory`, `omok`, `snake`, `connectFour`, `jumpTower`는 각 게임의 상태이며 선택하지 않은 게임 필드와 대기실(`waiting`)의 모든 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
 
 ## 폴더
 
@@ -229,7 +240,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `room/realtime/RoomSocketConnection`: 기기별 전송 큐와 순차 전송.
 - `room/realtime/RoomSocketConfig`, `RoomSocketMessage`: 접속 경로와 전송 형식.
 - `game/`: 공통 경기 수명 인터페이스와 게임별 생성 방법.
-- `othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`, `snake/`, `connectfour/`: 게임별 경기 모델과 공개 상태, 필요한 순수 규칙 계산. `snake/Direction`은 뱀 방향 값입니다.
+- `othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`, `snake/`, `connectfour/`, `jumptower/`: 게임별 경기 모델과 공개 상태, 필요한 순수 규칙 계산. `snake/Direction`은 뱀 방향 값입니다. 점프 타워는 물리 상수(`JumpTowerPhysics`), 궤적 계산(`JumpTowerSimulator`), 발판 생성(`JumpTowerCourse`)을 나눠 둡니다.
 - `room/RoomGameTicker`: 게임별 진행 주기를 관리하는 공통 스케줄러.
 - `src/test/.../room/`: 방 서비스, 동시 입장, 두 HTTP 클라이언트 통합 테스트.
 - `src/test/.../room/RoomRecoveryTests`: 조작 가능한 시계로 복귀 직전/경계, 중복 소켓 종료, 양쪽 단절과 종료 후 조회 검증.
@@ -237,7 +248,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `src/test/.../room/realtime/`: 실제 WebSocket 인증·출처 검사, 방 격리, 입장·착수·퇴장 전송, 재접속, 한 판 전체의 양쪽 보드 일치 검사.
 - `src/test/.../room/rematch/`: 인증·종료 상태 검사, 중복/취소 요청, 동시 동의, 흑백 교대, 지난 판 요청 거절, 수락과 퇴장 경합 검사.
 - `src/test/.../othello/`: 규칙 및 100판 시뮬레이션 테스트.
-- `src/test/.../{othello,mole,bell,pong,memory,omok,snake,connectfour}/`: 게임별 경기 모델과 스냅샷 독립성 테스트.
+- `src/test/.../{othello,mole,bell,pong,memory,omok,snake,connectfour,jumptower}/`: 게임별 경기 모델과 스냅샷 독립성 테스트.
 - `src/test/.../room/RoomGameLifecycleTests`: 모든 게임의 상태 분리, 연결 복귀, 만료 후 추가 진행 방지 검증.
 
 ## 테스트

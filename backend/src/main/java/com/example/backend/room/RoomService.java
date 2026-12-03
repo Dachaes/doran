@@ -5,6 +5,8 @@ import com.example.backend.connectfour.ConnectFourMatch;
 import com.example.backend.game.GameMatch;
 import com.example.backend.game.GameType;
 import com.example.backend.game.TurnBoardMatch;
+import com.example.backend.jumptower.JumpDirection;
+import com.example.backend.jumptower.JumpTowerMatch;
 import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
 import com.example.backend.omok.OmokMatch;
@@ -15,6 +17,7 @@ import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.DirectionRequest;
 import com.example.backend.room.RoomDtos.ForfeitRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
+import com.example.backend.room.RoomDtos.JumpRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.OmokOptionsRequest;
 import com.example.backend.room.RoomDtos.PaddleRequest;
@@ -713,6 +716,71 @@ public class RoomService {
         return publishChange(room);
     }
 
+    // 점프 타워의 점프 입력입니다. 방향과 누른 시간만 받고 궤적·벽 반사·안착·가시·추락은 서버가 계산합니다.
+    // 검사 순서: 인증 → 게임 종류 → 입력 형식 → 판 번호 → 진행 상태 → 연결 → 방 버전 → 차례 → 점프 재생 중 여부.
+    // 누른 시간이 음수이거나 최대 차지 시간보다 길면 오류 대신 0~최대로 보정합니다(JumpTowerPhysics.clampCharge).
+    public synchronized RoomView jump(String code, String token, JumpRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        requireGame(room, GameType.JUMP_TOWER, "점프 타워 방에서만 점프할 수 있습니다.");
+        JumpDirection direction = parseJumpDirection(request);
+        if (
+            direction == null ||
+            request.chargeMillis() == null ||
+            request.chargeMillis().isNaN() ||
+            request.gameNumber() == null ||
+            request.gameNumber() < 1 ||
+            request.revision() == null ||
+            request.revision() < 0
+        ) {
+            throw error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_JUMP",
+                "점프 방향(LEFT·RIGHT), 누른 시간, 게임 번호, 방 버전을 확인해 주세요."
+            );
+        }
+        requireCurrentGame(room, request.gameNumber());
+        requirePlaying(room, "진행 중인 점프 타워에서만 점프할 수 있습니다.");
+        requireConnected(room);
+        // 같은 화면에서 두 번 보낸 입력이나 이미 처리된 뒤 늦게 도착한 입력을 거절합니다.
+        if (request.revision() != room.revision) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "STALE_ROOM",
+                "방 상태가 변경되었습니다. 최신 화면에서 다시 뛰어 주세요."
+            );
+        }
+        JumpTowerMatch match = (JumpTowerMatch) room.match;
+        // 자기 차례가 아닌 사람의 입력은 판을 바꾸지 않고 거절합니다.
+        if (!member.player.playerId().equals(match.currentPlayerId())) {
+            throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
+        }
+        Instant now = clock.instant();
+        // 직전 점프를 화면에서 재생하는 동안 들어온 입력은 받지 않습니다.
+        if (match.jumping(now)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "JUMP_IN_PROGRESS",
+                "점프가 끝난 뒤 다시 뛰어 주세요."
+            );
+        }
+        match.jump(member.player.playerId(), direction, request.chargeMillis(), now);
+        room.status = match.finished() ? RoomStatus.FINISHED : RoomStatus.PLAYING;
+        return publishChange(room);
+    }
+
+    // 점프 방향 이름을 값으로 바꿉니다. 형식이 틀리면 null입니다. 예: "LEFT"는 허용, "left"·"UP"은 거절.
+    private static JumpDirection parseJumpDirection(JumpRequest request) {
+        if (request == null || request.direction() == null) {
+            return null;
+        }
+        try {
+            return JumpDirection.valueOf(request.direction());
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
     // 오목의 쌍삼 허용 여부는 그 판의 흑(선공)이 첫 수를 두기 전에만 정할 수 있습니다.
     // 검사 순서: 인증 → 게임 종류 → 입력 형식 → 판 번호 → 진행 상태 → 연결 → 흑 여부 → 첫 수 전.
     public synchronized RoomView omokOptions(
@@ -1172,7 +1240,8 @@ public class RoomService {
             room.match instanceof MemoryMatch match ? match.snapshot() : null,
             room.match instanceof OmokMatch match ? match.snapshot() : null,
             room.match instanceof SnakeMatch match ? match.snapshot() : null,
-            room.match instanceof ConnectFourMatch match ? match.snapshot() : null
+            room.match instanceof ConnectFourMatch match ? match.snapshot() : null,
+            room.match instanceof JumpTowerMatch match ? match.snapshot() : null
         );
     }
 

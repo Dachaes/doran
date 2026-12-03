@@ -140,9 +140,11 @@ test('room snapshots require connect four state only after the host starts the g
   )
 })
 
-test('connect four is appended last in the catalog with its own route and texts', () => {
-  assert.equal(games.at(-1).id, 'connect-four')
-  assert.equal(games.at(-1).path, '/games/connect-four')
+test('connect four follows snake in the catalog with its own route and texts', () => {
+  // 개발 순서대로 표시하므로 뱀 게임 바로 다음입니다. 이후 게임(점프 타워)은 그 뒤에 붙습니다.
+  const index = games.findIndex(game => game.id === 'connect-four')
+  assert.equal(games[index - 1].id, 'snake')
+  assert.equal(games[index].path, '/games/connect-four')
   assert.equal(isGameType('connect-four'), true)
   assert.equal(gameName('connect-four'), '커넥트 4')
   assert.equal(gameInfo['connect-four'].stones, false)

@@ -7,6 +7,7 @@ import com.example.backend.room.RoomDtos.CreateRequest;
 import com.example.backend.room.RoomDtos.DirectionRequest;
 import com.example.backend.room.RoomDtos.ForfeitRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
+import com.example.backend.room.RoomDtos.JumpRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.NicknameRequest;
 import com.example.backend.room.RoomDtos.OmokOptionsRequest;
@@ -181,6 +182,16 @@ public class RoomController {
         @RequestBody CardRequest request
     ) {
         return rooms.selectCard(code, bearer(authorization), request);
+    }
+
+    // 점프 타워의 점프입니다. 방향과 누른 시간만 받고, 궤적·안착·승패는 서버 시뮬레이션이 정합니다.
+    @PostMapping("/{code}/jumps")
+    public RoomView jump(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody JumpRequest request
+    ) {
+        return rooms.jump(code, bearer(authorization), request);
     }
 
     // 오목의 첫 수 전 쌍삼 허용 여부를 정합니다. 권한·시점 검사는 서비스가 담당합니다.

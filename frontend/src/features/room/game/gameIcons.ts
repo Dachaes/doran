@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { BellIcon } from '../../bell/components/BellIcon'
 import { ConnectFourIcon } from '../../connect-four/components/ConnectFourIcon'
+import { JumpTowerIcon } from '../../jump-tower/components/JumpTowerIcon'
 import { MemoryIcon } from '../../memory/components/MemoryIcon'
 import { MoleIcon } from '../../mole/components/MoleIcon'
 import { OmokIcon } from '../../omok/components/OmokIcon'
@@ -21,4 +22,5 @@ export const gameIcons: Record<GameType, ComponentType<{ className?: string }>> 
   omok: OmokIcon,
   snake: SnakeIcon,
   'connect-four': ConnectFourIcon,
+  'jump-tower': JumpTowerIcon,
 }
