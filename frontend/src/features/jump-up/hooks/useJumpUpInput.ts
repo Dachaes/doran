@@ -1,7 +1,7 @@
 import { errorAtRevision, useGameMutation } from '../../room/hooks/useGameMutation'
 import { useSubmitLock } from '../../room/hooks/useSubmitLock'
 import type { Room, RoomSession } from '../../room/types'
-import { jumpTowerApi } from '../api'
+import { jumpUpApi } from '../api'
 import type { JumpDirection } from '../types'
 
 interface JumpInput {
@@ -11,10 +11,10 @@ interface JumpInput {
 }
 
 // 점프 요청을 관리합니다. 결과(궤적·높이·차례)는 서버 응답으로만 화면에 반영합니다.
-export function useJumpTowerInput(room: Room, session: RoomSession, canJump: boolean) {
+export function useJumpUpInput(room: Room, session: RoomSession, canJump: boolean) {
   const submit = useSubmitLock()
   const mutation = useGameMutation(room.code, session, (input: JumpInput) =>
-    jumpTowerApi.jump(room.code, session, { ...input, gameNumber: room.gameNumber }),
+    jumpUpApi.jump(room.code, session, { ...input, gameNumber: room.gameNumber }),
   )
 
   // 잠금으로 같은 revision의 점프를 두 번 보내지 않습니다. 누른 시간은 서버가 0~최대로 다시 보정합니다.

@@ -21,8 +21,8 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
   guest.on('pageerror', error => errors.push(error.message))
   try {
     await host.goto('/')
-    await host.getByRole('button', { name: /점프 타워/ }).click()
-    await expect(host.getByText('점프 타워 로비', { exact: true })).toBeVisible()
+    await host.getByRole('button', { name: /점프 업/ }).click()
+    await expect(host.getByText('점프 업 로비', { exact: true })).toBeVisible()
     await host.getByLabel('닉네임', { exact: true }).fill('민서')
     await host.getByRole('button', { name: '방 만들기', exact: true }).click()
     await expect(host.getByText('실시간 연결됨', { exact: true })).toBeVisible()
@@ -34,7 +34,7 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
     await expect(guest.getByText('실시간 연결됨', { exact: true })).toBeVisible()
 
     const sessions: RoomSession[] = [await sessionOf(host, code), await sessionOf(guest, code)]
-    const base = `/api/games/jump-tower/rooms/${code}`
+    const base = `/api/games/jump-up/rooms/${code}`
     const state = async (): Promise<Room> => {
       const response = await host.request.get(`${base}/state`, {
         headers: { Authorization: `Bearer ${sessions[0].token}` },
@@ -42,11 +42,11 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
       expect(response.ok()).toBe(true)
       return response.json()
     }
-    const stage = (page: Page) => page.getByRole('group', { name: '점프 타워 게임 화면' })
+    const stage = (page: Page) => page.getByRole('group', { name: '점프 업 게임 화면' })
     const height = (page: Page) => page.getByRole('region', { name: '현재 상황' })
     // 점프 재생(비행 + 안착 뒤 카메라 이동)이 끝날 때까지 기다립니다.
     const settle = async (room: Room) => {
-      const jump = room.jumpTower!.lastJump!
+      const jump = room.jumpUp!.lastJump!
       await host.waitForTimeout(jump.durationMillis + jump.settleMillis + 300)
     }
 
@@ -57,7 +57,7 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
     await expect(guest.getByText('민서님의 차례예요.', { exact: true })).toBeVisible()
 
     // 시작 화면: 가운데 시작 발판, 1P 존(왼쪽)에 생긴 첫 발판, 지금 뛸 1P의 존 강조를 남깁니다.
-    await host.screenshot({ path: 'test-results/jump-tower-start-desktop.png' })
+    await host.screenshot({ path: 'test-results/jump-up-start-desktop.png' })
 
     // 차례가 아닌 손님이 눌러도 요청을 보내지 않습니다.
     let guestRequests = 0
@@ -83,7 +83,7 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
     )
     await host.mouse.up()
     const first: Room = await (await firstJump).json()
-    const jumped = first.jumpTower!.lastJump!
+    const jumped = first.jumpUp!.lastJump!
     expect(jumped.direction).toBe('RIGHT')
     expect(jumped.chargeMillis).toBeGreaterThan(150)
     expect(jumped.chargeMillis).toBeLessThanOrEqual(600)
@@ -92,12 +92,12 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
     // 재생이 끝나면 두 화면이 서버와 같은 높이를 보여 줍니다.
     let room = await state()
     for (const page of [host, guest]) {
-      await expect(height(page)).toContainText(`높이 ${room.jumpTower!.height}`)
+      await expect(height(page)).toContainText(`높이 ${room.jumpUp!.height}`)
     }
 
     // 두 번째 점프: 지금 차례인 사람이 뜁니다. 방장은 ← 키를, 손님은 화면 왼쪽 탭을 씁니다.
     if (room.status === 'playing') {
-      const hostTurn = room.jumpTower!.currentPlayerId === sessions[0].playerId
+      const hostTurn = room.jumpUp!.currentPlayerId === sessions[0].playerId
       const secondJump = (hostTurn ? host : guest).waitForResponse(response =>
         response.url().endsWith(`${base}/jumps`),
       )
@@ -109,14 +109,14 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
         await stage(guest).tap({ position: { x: 40, y: 200 } })
       }
       const second: Room = await (await secondJump).json()
-      expect(second.jumpTower!.lastJump!.direction).toBe('LEFT')
-      expect(second.jumpTower!.jumpCount).toBe(2)
+      expect(second.jumpUp!.lastJump!.direction).toBe('LEFT')
+      expect(second.jumpUp!.jumpCount).toBe(2)
       await settle(second)
       room = await state()
     }
 
-    await host.screenshot({ path: 'test-results/jump-tower-desktop.png', fullPage: true })
-    await guest.screenshot({ path: 'test-results/jump-tower-mobile.png', fullPage: true })
+    await host.screenshot({ path: 'test-results/jump-up-desktop.png', fullPage: true })
+    await guest.screenshot({ path: 'test-results/jump-up-mobile.png', fullPage: true })
     // 모바일에서도 게임 화면이 가로 스크롤 없이 들어옵니다.
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,
@@ -130,7 +130,7 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
         .getByRole('button', { name: '기권하기', exact: true })
         .click()
     }
-    const finalHeight = (await state()).jumpTower!.height
+    const finalHeight = (await state()).jumpUp!.height
     for (const page of [host, guest]) {
       await expect(page.getByRole('region', { name: '게임 결과' })).toContainText(
         `최종 높이 ${finalHeight}`,

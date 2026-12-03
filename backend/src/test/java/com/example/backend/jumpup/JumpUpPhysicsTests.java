@@ -1,17 +1,17 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
-import static com.example.backend.jumptower.JumpTowerPhysics.*;
+import static com.example.backend.jumpup.JumpUpPhysics.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.jumptower.JumpTowerSimulator.Flight;
-import com.example.backend.jumptower.JumpTowerSimulator.Outcome;
-import com.example.backend.jumptower.JumpTowerState.Platform;
-import com.example.backend.jumptower.JumpTowerState.Point;
+import com.example.backend.jumpup.JumpUpSimulator.Flight;
+import com.example.backend.jumpup.JumpUpSimulator.Outcome;
+import com.example.backend.jumpup.JumpUpState.Platform;
+import com.example.backend.jumpup.JumpUpState.Point;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 // 물리 상수의 역산과 고정 간격 시뮬레이션(벽 반사·옆면·아랫면·가시·추락)을 Spring 없이 검사합니다.
-class JumpTowerPhysicsTests {
+class JumpUpPhysicsTests {
 
     // 벽 사이를 모두 덮는 바닥입니다. 점프 거리와 높이를 잴 때 씁니다.
     private static final Platform FLOOR = new Platform(0, 0, 0, WORLD_WIDTH, null, 0);
@@ -22,7 +22,7 @@ class JumpTowerPhysicsTests {
         double power,
         Platform... platforms
     ) {
-        return JumpTowerSimulator.fly(start, direction, power, List.of(platforms), -CAMERA_BELOW);
+        return JumpUpSimulator.fly(start, direction, power, List.of(platforms), -CAMERA_BELOW);
     }
 
     private static double apex(Flight flight) {
@@ -169,8 +169,8 @@ class JumpTowerPhysicsTests {
         Platform right = new Platform(1, 5, 0, 5, "RIGHT", 2);
         assertEquals(right.right() - 2, right.spikeStart());
         assertEquals(right.right(), right.spikeEnd());
-        assertTrue(JumpTowerSimulator.touchesSpike(right.right() - 1, 0, List.of(right)));
-        assertFalse(JumpTowerSimulator.touchesSpike(right.left() + 1, 0, List.of(right)));
+        assertTrue(JumpUpSimulator.touchesSpike(right.right() - 1, 0, List.of(right)));
+        assertFalse(JumpUpSimulator.touchesSpike(right.left() + 1, 0, List.of(right)));
     }
 
     @Test

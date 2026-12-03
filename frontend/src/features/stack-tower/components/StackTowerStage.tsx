@@ -10,11 +10,11 @@ import {
   layerY,
   movingLeft,
 } from '../model'
-import type { CakeStackState } from '../types'
-import styles from '../CakeStackGame.module.scss'
+import type { StackTowerState } from '../types'
+import styles from '../StackTowerGame.module.scss'
 
 interface Props {
-  game: CakeStackState
+  game: StackTowerState
   // 서버 기준 현재 시각(밀리초)입니다. 움직이는 층의 위치를 서버와 같은 식으로 계산하는 데 씁니다.
   serverNow: number
   // 떨어뜨리기 장면의 재생 시간(밀리초)입니다. 재생할 장면이 없으면 null입니다.
@@ -27,7 +27,7 @@ interface Props {
 
 // 케이크 장면입니다. 가로는 서버 무대 너비(world.width)를 그대로 쓰고, 맨 위 층의 윗면을 항상 같은 높이(TOP_Y)에 둡니다.
 // 층이 쌓이면 카메라가 한 층씩 내려와 탑이 아무리 높아져도 맨 위가 화면 안에 머뭅니다.
-export function CakeStackStage({ game, serverNow, elapsed, labelOf, enabled, onDrop }: Props) {
+export function StackTowerStage({ game, serverNow, elapsed, labelOf, enabled, onDrop }: Props) {
   const { world, tower } = game
   const topLevel = tower[tower.length - 1].level
   const drop = game.lastDrop

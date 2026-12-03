@@ -1,16 +1,16 @@
 import type {
-  CakeStackBlock,
-  CakeStackDrop,
-  CakeStackMoving,
-  CakeStackState,
-  CakeStackWorld,
+  StackTowerBlock,
+  StackTowerDrop,
+  StackTowerMoving,
+  StackTowerState,
+  StackTowerWorld,
 } from './types.ts'
 
-// 케이크 쌓기 화면에서 쓰는 순수 함수 모음입니다. 잘림·완벽·승패 판정은 백엔드가 하고,
+// 스택 타워 화면에서 쓰는 순수 함수 모음입니다. 잘림·완벽·승패 판정은 백엔드가 하고,
 // 여기서는 서버가 보낸 상태의 형태를 검사하고, 움직이는 층의 위치를 서버와 같은 식으로 그리고,
 // 떨어뜨린 뒤 장면(카메라 이동, 잘려 떨어지는 조각)의 값을 고릅니다.
 
-// 서버가 응답에 담는 위쪽 층 수입니다(CakeStackMatch.TOWER_WINDOW).
+// 서버가 응답에 담는 위쪽 층 수입니다(StackTowerMatch.TOWER_WINDOW).
 export const TOWER_WINDOW = 12
 // 떨어뜨린 뒤 장면을 재생하는 시간입니다. 서버의 SETTLE_MILLIS(900)보다 짧아 다음 층이 움직이기 전에 끝납니다.
 export const PLAYBACK_MILLIS = 850
@@ -30,22 +30,22 @@ const isCount = (value: unknown): value is number => Number.isInteger(value) && 
 const isPositive = (value: unknown): value is number => isNumber(value) && value > 0
 const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
 
-function isWorld(value: unknown): value is CakeStackWorld {
+function isWorld(value: unknown): value is StackTowerWorld {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const world = value as Partial<CakeStackWorld>
+  const world = value as Partial<StackTowerWorld>
   return [world.width, world.layerHeight, world.startWidth, world.perfectTolerance].every(
     isPositive,
   )
 }
 
 // 층은 무대 안에 있어야 합니다.
-function isBlock(value: unknown, world: CakeStackWorld): value is CakeStackBlock {
+function isBlock(value: unknown, world: StackTowerWorld): value is StackTowerBlock {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const block = value as Partial<CakeStackBlock>
+  const block = value as Partial<StackTowerBlock>
   return (
     isCount(block.level) &&
     isNumber(block.left) &&
@@ -56,11 +56,11 @@ function isBlock(value: unknown, world: CakeStackWorld): value is CakeStackBlock
   )
 }
 
-function isMoving(value: unknown, world: CakeStackWorld): value is CakeStackMoving {
+function isMoving(value: unknown, world: StackTowerWorld): value is StackTowerMoving {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const moving = value as Partial<CakeStackMoving>
+  const moving = value as Partial<StackTowerMoving>
   return (
     isCount(moving.level) &&
     isPositive(moving.width) &&
@@ -75,11 +75,11 @@ function isMoving(value: unknown, world: CakeStackWorld): value is CakeStackMovi
   )
 }
 
-function isDrop(value: unknown, playerIds: Set<string>): value is CakeStackDrop {
+function isDrop(value: unknown, playerIds: Set<string>): value is StackTowerDrop {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const drop = value as Partial<CakeStackDrop>
+  const drop = value as Partial<StackTowerDrop>
   return (
     isCount(drop.number) &&
     typeof drop.playerId === 'string' &&
@@ -100,17 +100,17 @@ function isDrop(value: unknown, playerIds: Set<string>): value is CakeStackDrop 
   )
 }
 
-// 서버·복구 저장소에서 받은 케이크 쌓기 상태의 형태만 검사합니다. 판정은 서버가 합니다.
+// 서버·복구 저장소에서 받은 스택 타워 상태의 형태만 검사합니다. 판정은 서버가 합니다.
 // forfeitPlayerId가 있으면 기권으로 끝난 판입니다. 마지막 떨어뜨리기와 관계없이 기권하지 않은 사람이 이깁니다.
-export function isCakeStackState(
+export function isStackTowerState(
   value: unknown,
   playerIds: Set<string>,
   forfeitPlayerId: string | null = null,
-): value is CakeStackState {
+): value is StackTowerState {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const game = value as Partial<CakeStackState>
+  const game = value as Partial<StackTowerState>
   if (
     !isWorld(game.world) ||
     !isCount(game.height) ||
@@ -188,12 +188,12 @@ export function isCakeStackState(
   )
 }
 
-// 움직이는 층의 왼쪽 끝 위치입니다. 서버 CakeStackMatch.leftAt과 같은 식입니다.
+// 움직이는 층의 왼쪽 끝 위치입니다. 서버 StackTowerMatch.leftAt과 같은 식입니다.
 //   phase = (경과ms ÷ sweepMillis + (startFromMax ? 1 : 0)) mod 2
 //   frac  = phase ≤ 1 ? phase : 2 − phase   (0→1→0 삼각파)
 //   left  = minLeft + frac × (maxLeft − minLeft)
 // serverNow는 서버 기준 시각(밀리초)입니다. 출발 시각 전이나 아직 정해지지 않았을 때는 출발 가장자리에 멈춥니다.
-export function movingLeft(moving: CakeStackMoving, serverNow: number) {
+export function movingLeft(moving: StackTowerMoving, serverNow: number) {
   const elapsed =
     moving.startsAt === null ? 0 : Math.max(0, serverNow - Date.parse(moving.startsAt))
   const phase = (elapsed / moving.sweepMillis + (moving.startFromMax ? 1 : 0)) % 2
@@ -202,11 +202,11 @@ export function movingLeft(moving: CakeStackMoving, serverNow: number) {
 }
 
 // 층이 움직이는 중이라 지금 떨어뜨릴 수 있는지입니다. 서버도 같은 조건을 다시 확인합니다.
-export const isMovingNow = (moving: CakeStackMoving | null, serverNow: number) =>
+export const isMovingNow = (moving: StackTowerMoving | null, serverNow: number) =>
   moving !== null && moving.startsAt !== null && serverNow >= Date.parse(moving.startsAt)
 
 // 층 번호가 level인 층의 윗면 높이(장면 y)입니다. 맨 위 층 윗면이 TOP_Y이고 아래로 갈수록 커집니다.
-export const layerY = (level: number, topLevel: number, world: CakeStackWorld) =>
+export const layerY = (level: number, topLevel: number, world: StackTowerWorld) =>
   TOP_Y + (topLevel - level) * world.layerHeight
 
 const ease = (t: number) => 1 - (1 - t) * (1 - t)
@@ -214,7 +214,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 
 // 떨어뜨린 직후 카메라가 한 층만큼 내려오는 진행도(0~1)입니다. 재생이 없거나 끝났으면 1입니다.
 // 처음 250ms는 층이 자리 잡는 모습을 보여 주고 그 뒤 500ms 동안 부드럽게 내려옵니다.
-export function cameraProgress(drop: CakeStackDrop | null, elapsed: number | null) {
+export function cameraProgress(drop: StackTowerDrop | null, elapsed: number | null) {
   if (elapsed === null || drop === null || drop.outcome === 'miss') {
     return 1
   }
@@ -222,7 +222,7 @@ export function cameraProgress(drop: CakeStackDrop | null, elapsed: number | nul
 }
 
 // 장면 전체를 위로 올려 둘 거리입니다. 진행도 0에서 한 층, 1에서 0입니다.
-export const cameraShift = (world: CakeStackWorld, progress: number) =>
+export const cameraShift = (world: StackTowerWorld, progress: number) =>
   -world.layerHeight * (1 - progress)
 
 export interface FallingPiece {
@@ -237,7 +237,7 @@ export interface FallingPiece {
 // 잘려 떨어지는 조각입니다. 완벽이거나 재생이 끝났으면 null입니다.
 // 처음엔 자리에서 살짝 흔들리다 중력으로 떨어지며 옆으로 기울고 점점 투명해집니다.
 export function fallingPiece(
-  drop: CakeStackDrop | null,
+  drop: StackTowerDrop | null,
   elapsed: number | null,
 ): FallingPiece | null {
   if (drop === null || elapsed === null || drop.cutWidth <= 0 || elapsed >= PLAYBACK_MILLIS) {
@@ -261,7 +261,7 @@ export const layerShade = (level: number) => `hsl(${(level * 23 + 12) % 360} 48%
 type NameOf = (playerId: string) => string
 
 // 판이 끝났을 때의 결과 제목과 설명입니다. 기권 안내는 공통 ForfeitNotice가 따로 보여 줍니다.
-export function cakeStackResult(game: CakeStackState, myPlayerId: string, nameOf: NameOf) {
+export function stackTowerResult(game: StackTowerState, myPlayerId: string, nameOf: NameOf) {
   if (!game.finished || game.winnerPlayerId === null) {
     return null
   }
@@ -278,7 +278,11 @@ export function cakeStackResult(game: CakeStackState, myPlayerId: string, nameOf
 }
 
 // 떨어뜨린 직후 잠깐 보여 줄 안내입니다. 재생이 끝나면 비웁니다.
-export function cakeStackNotice(drop: CakeStackDrop | null, combo: number, elapsed: number | null) {
+export function stackTowerNotice(
+  drop: StackTowerDrop | null,
+  combo: number,
+  elapsed: number | null,
+) {
   if (drop === null || elapsed === null || elapsed >= PLAYBACK_MILLIS * 2) {
     return null
   }

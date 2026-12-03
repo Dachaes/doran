@@ -188,7 +188,7 @@ public class RoomController {
         return rooms.selectCard(code, bearer(authorization), request);
     }
 
-    // 점프 타워의 점프입니다. 방향과 누른 시간만 받고, 궤적·안착·승패는 서버 시뮬레이션이 정합니다.
+    // 점프 업의 점프입니다. 방향과 누른 시간만 받고, 궤적·안착·승패는 서버 시뮬레이션이 정합니다.
     @PostMapping("/{code}/jumps")
     public RoomView jump(
         @PathVariable String code,
@@ -198,7 +198,7 @@ public class RoomController {
         return rooms.jump(code, bearer(authorization), request);
     }
 
-    // 케이크 쌓기의 떨어뜨리기입니다. 위치는 서버가 시각으로 계산하므로 요청에는 판 번호와 본 횟수만 있습니다.
+    // 스택 타워의 떨어뜨리기입니다. 위치는 서버가 시각으로 계산하므로 요청에는 판 번호와 본 횟수만 있습니다.
     @PostMapping("/{code}/drops")
     public RoomView drop(
         @PathVariable String code,

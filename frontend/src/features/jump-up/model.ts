@@ -1,13 +1,13 @@
 import type {
   JumpDirection,
-  JumpTowerJump,
-  JumpTowerPlatform,
-  JumpTowerPoint,
-  JumpTowerState,
-  JumpTowerWorld,
+  JumpUpJump,
+  JumpUpPlatform,
+  JumpUpPoint,
+  JumpUpState,
+  JumpUpWorld,
 } from './types.ts'
 
-// 점프 타워 화면에서 쓰는 순수 함수 모음입니다. 물리 계산·발판 생성·승패 판정은 백엔드가 하고,
+// 점프 업 화면에서 쓰는 순수 함수 모음입니다. 물리 계산·발판 생성·승패 판정은 백엔드가 하고,
 // 여기서는 서버가 보낸 궤적을 시간에 맞춰 이어 그리고(재생), 그 시점의 화면·안내 값을 고르기만 합니다.
 
 // "가시 등장!", "발판이 좁아졌어요" 안내를 안착 뒤 얼마나 보여 줄지입니다.
@@ -23,11 +23,11 @@ const isNumber = (value: unknown): value is number =>
 const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0
 const isPositive = (value: unknown): value is number => isNumber(value) && value > 0
 
-function isWorld(value: unknown): value is JumpTowerWorld {
+function isWorld(value: unknown): value is JumpUpWorld {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const world = value as Partial<JumpTowerWorld>
+  const world = value as Partial<JumpUpWorld>
   return [
     world.width,
     world.viewHeight,
@@ -40,20 +40,20 @@ function isWorld(value: unknown): value is JumpTowerWorld {
   ].every(isPositive)
 }
 
-function isPoint(value: unknown): value is JumpTowerPoint {
+function isPoint(value: unknown): value is JumpUpPoint {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const point = value as Partial<JumpTowerPoint>
+  const point = value as Partial<JumpUpPoint>
   return isNumber(point.x) && isNumber(point.y)
 }
 
 // 발판은 벽 사이에 있어야 하고, 가시는 발판보다 좁아야 합니다(가시가 없으면 너비 0).
-function isPlatform(value: unknown, world: JumpTowerWorld): value is JumpTowerPlatform {
+function isPlatform(value: unknown, world: JumpUpWorld): value is JumpUpPlatform {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const platform = value as Partial<JumpTowerPlatform>
+  const platform = value as Partial<JumpUpPlatform>
   if (
     !isCount(platform.level) ||
     !isNumber(platform.left) ||
@@ -76,7 +76,7 @@ function isPlatform(value: unknown, world: JumpTowerWorld): value is JumpTowerPl
 }
 
 // 화면의 두 발판은 [지금 발판, 바로 다음 발판] 순서입니다.
-function isPlatformPair(value: unknown, world: JumpTowerWorld): value is JumpTowerPlatform[] {
+function isPlatformPair(value: unknown, world: JumpUpWorld): value is JumpUpPlatform[] {
   return (
     Array.isArray(value) &&
     value.length === 2 &&
@@ -85,11 +85,11 @@ function isPlatformPair(value: unknown, world: JumpTowerWorld): value is JumpTow
   )
 }
 
-function isJump(value: unknown, world: JumpTowerWorld, climberIds: Set<string>) {
+function isJump(value: unknown, world: JumpUpWorld, climberIds: Set<string>) {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const jump = value as Partial<JumpTowerJump>
+  const jump = value as Partial<JumpUpJump>
   return (
     isCount(jump.number) &&
     jump.number >= 1 &&
@@ -115,17 +115,17 @@ function isJump(value: unknown, world: JumpTowerWorld, climberIds: Set<string>) 
   )
 }
 
-// 서버·복구 저장소에서 받은 점프 타워 상태의 형태만 검사합니다. 물리와 승패는 서버가 판정합니다.
+// 서버·복구 저장소에서 받은 점프 업 상태의 형태만 검사합니다. 물리와 승패는 서버가 판정합니다.
 // forfeitPlayerId가 있으면 기권으로 끝난 판입니다. 마지막 점프와 관계없이 기권하지 않은 사람이 이깁니다.
-export function isJumpTowerState(
+export function isJumpUpState(
   value: unknown,
   playerIds: Set<string>,
   forfeitPlayerId: string | null = null,
-): value is JumpTowerState {
+): value is JumpUpState {
   if (!value || typeof value !== 'object') {
     return false
   }
-  const game = value as Partial<JumpTowerState>
+  const game = value as Partial<JumpUpState>
   if (
     !isWorld(game.world) ||
     !isPoint(game.player) ||
@@ -189,9 +189,9 @@ export function isJumpTowerState(
 // 재생 시작 후 elapsed 밀리초 시점의 캐릭터 위치입니다. 서버 궤적 점 사이를 직선으로 이어 부드럽게 그립니다.
 // i번째 점은 i × frameMillis 시각, 마지막 점은 durationMillis 시각의 위치입니다.
 export function framePosition(
-  jump: Pick<JumpTowerJump, 'frames' | 'frameMillis' | 'durationMillis'>,
+  jump: Pick<JumpUpJump, 'frames' | 'frameMillis' | 'durationMillis'>,
   elapsed: number,
-): JumpTowerPoint {
+): JumpUpPoint {
   const { frames, frameMillis, durationMillis } = jump
   const last = frames.length - 1
   if (last === 0 || elapsed <= 0) {
@@ -213,7 +213,7 @@ export function framePosition(
 // elapsed가 null이면 재생할 점프가 없다는 뜻으로, 서버 최신 상태를 그대로 보여 줍니다.
 export type JumpPhase = 'flying' | 'settling' | 'done'
 
-export function jumpPhase(jump: JumpTowerJump | null, elapsed: number | null): JumpPhase {
+export function jumpPhase(jump: JumpUpJump | null, elapsed: number | null): JumpPhase {
   if (!jump || elapsed === null) {
     return 'done'
   }
@@ -225,14 +225,14 @@ export function jumpPhase(jump: JumpTowerJump | null, elapsed: number | null): J
 
 // 화면에 그릴 발판 하나와 그 투명도(0~1)입니다. 카메라가 올라갈 때 지나온 발판은 흐려지고 새 발판이 나타납니다.
 export interface PlatformView {
-  platform: JumpTowerPlatform
+  platform: JumpUpPlatform
   opacity: number
 }
 
-export interface JumpTowerScene {
+export interface JumpUpScene {
   // 화면 아래쪽 끝의 서버 y 좌표입니다. 이 값이 클수록 위쪽을 보고 있습니다.
   cameraBottom: number
-  player: JumpTowerPoint
+  player: JumpUpPoint
   platforms: PlatformView[]
 }
 
@@ -241,7 +241,7 @@ const easeOut = (ratio: number) => 1 - (1 - ratio) ** 3
 
 // 재생 시점에 맞는 장면입니다. 날아가는 동안은 점프를 시작할 때의 발판·카메라를 쓰고,
 // 다음 발판에 안착하면 settleMillis 동안 카메라를 올리며 지나온 발판을 지우고 새 발판을 보여 줍니다.
-export function jumpTowerScene(game: JumpTowerState, elapsed: number | null): JumpTowerScene {
+export function jumpUpScene(game: JumpUpState, elapsed: number | null): JumpUpScene {
   const { cameraBelow } = game.world
   const jump = game.lastJump
   const phase = jumpPhase(jump, elapsed)
@@ -276,7 +276,7 @@ export function jumpTowerScene(game: JumpTowerState, elapsed: number | null): Ju
 
 // HUD(높이·차례·안착 횟수)와 결과에 쓸 값입니다. 서버 상태는 점프 결과가 이미 반영된 값이므로,
 // 캐릭터가 날아가는 동안에는 점프 직전 값(높이 -1, 뛴 사람의 차례)을 보여 주고 결과는 착지 순간에 공개합니다.
-export interface JumpTowerHud {
+export interface JumpUpHud {
   height: number
   currentPlayerId: string | null
   // [1P, 2P] 순서의 안착 횟수입니다.
@@ -287,7 +287,7 @@ export interface JumpTowerHud {
   busy: boolean
 }
 
-export function jumpTowerHud(game: JumpTowerState, elapsed: number | null): JumpTowerHud {
+export function jumpUpHud(game: JumpUpState, elapsed: number | null): JumpUpHud {
   const jump = game.lastJump
   const phase = jumpPhase(jump, elapsed)
   const landings = game.climbers.map(climber => climber.landings)
@@ -313,7 +313,7 @@ export function jumpTowerHud(game: JumpTowerState, elapsed: number | null): Jump
 }
 
 // 안착 뒤 잠시 보여 줄 짧은 안내입니다. 재생 중인 점프가 가시 단계를 열었거나 발판을 좁혔을 때만 나옵니다.
-export function jumpTowerNotices(jump: JumpTowerJump | null, elapsed: number | null): string[] {
+export function jumpUpNotices(jump: JumpUpJump | null, elapsed: number | null): string[] {
   if (
     !jump ||
     elapsed === null ||
@@ -353,22 +353,22 @@ export function directionFromKey(key: string): JumpDirection | null {
   return key === 'ArrowRight' ? 'RIGHT' : null
 }
 
-// [1P, 2P] 중 index번째 사람의 존(가로 범위)입니다. 서버(JumpTowerCourse.zoneLeft/zoneRight)와 같은 규칙으로,
+// [1P, 2P] 중 index번째 사람의 존(가로 범위)입니다. 서버(JumpUpCourse.zoneLeft/zoneRight)와 같은 규칙으로,
 // 화면을 반으로 나눠 왼쪽 절반이 1P 존, 오른쪽 절반이 2P 존입니다. 각자가 올라갈 발판은 자기 존 안에만 생깁니다.
-export function zoneBounds(index: number, world: Pick<JumpTowerWorld, 'width'>) {
+export function zoneBounds(index: number, world: Pick<JumpUpWorld, 'width'>) {
   const middle = world.width / 2
   return index === 0 ? { left: 0, right: middle } : { left: middle, right: world.width }
 }
 
 // 서버 y(위로 증가)를 SVG y(아래로 증가)로 바꿉니다. 화면 아래 끝(cameraBottom)이 SVG의 viewHeight입니다.
-export const screenY = (y: number, cameraBottom: number, world: JumpTowerWorld) =>
+export const screenY = (y: number, cameraBottom: number, world: JumpUpWorld) =>
   world.viewHeight - (y - cameraBottom)
 
 // 발판 위 가시를 톱니 모양 SVG 경로로 만듭니다. 가시 한 개의 너비는 약 0.5(플레이어 너비의 절반)입니다.
 export function spikePath(
-  platform: JumpTowerPlatform,
+  platform: JumpUpPlatform,
   cameraBottom: number,
-  world: JumpTowerWorld,
+  world: JumpUpWorld,
 ): string | null {
   if (platform.spikeSide === null || platform.spikeWidth <= 0) {
     return null
@@ -394,7 +394,7 @@ export function spikePath(
 type NameOf = (playerId: string) => string
 
 // 판이 끝났을 때의 결과 제목과 설명입니다. 기권 안내는 공통 ForfeitNotice가 따로 보여 줍니다.
-export function jumpTowerResult(game: JumpTowerState, myPlayerId: string, nameOf: NameOf) {
+export function jumpUpResult(game: JumpUpState, myPlayerId: string, nameOf: NameOf) {
   if (!game.finished || game.winnerPlayerId === null) {
     return null
   }

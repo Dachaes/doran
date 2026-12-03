@@ -1,22 +1,22 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  cakeStackNotice,
-  cakeStackResult,
+  stackTowerNotice,
+  stackTowerResult,
   cameraProgress,
   fallingPiece,
-  isCakeStackState,
+  isStackTowerState,
   isMovingNow,
   layerY,
   movingLeft,
   PLAYBACK_MILLIS,
   TOP_Y,
-} from '../src/features/cake-stack/model.ts'
+} from '../src/features/stack-tower/model.ts'
 import { isRoomSnapshot } from '../src/features/room/model/roomSnapshot.ts'
 import { gameInfo, gameName, isGameType, roomPath } from '../src/features/room/model/gameType.ts'
 import { games } from '../src/features/home/catalog/games.ts'
 
-// 서버 CakeStackMatch 상수와 같은 고정 크기입니다.
+// 서버 StackTowerMatch 상수와 같은 고정 크기입니다.
 const world = { width: 100, layerHeight: 8, startWidth: 50, perfectTolerance: 1.2 }
 const playerIds = new Set(['host', 'guest'])
 const startsAt = '2026-12-03T00:00:01.500Z'
@@ -102,14 +102,14 @@ const lost = {
 }
 
 test('accepts waiting, stacked, missed and forfeited states', () => {
-  assert.equal(isCakeStackState(first, playerIds), true)
+  assert.equal(isStackTowerState(first, playerIds), true)
   // 판이 막 시작해 출발 시각이 정해지기 전입니다.
   assert.equal(
-    isCakeStackState({ ...first, moving: { ...moving, startsAt: null } }, playerIds),
+    isStackTowerState({ ...first, moving: { ...moving, startsAt: null } }, playerIds),
     true,
   )
-  assert.equal(isCakeStackState(afterCut, playerIds), true)
-  assert.equal(isCakeStackState(lost, playerIds), true)
+  assert.equal(isStackTowerState(afterCut, playerIds), true)
+  assert.equal(isStackTowerState(lost, playerIds), true)
   const forfeited = {
     ...first,
     currentPlayerId: null,
@@ -118,9 +118,9 @@ test('accepts waiting, stacked, missed and forfeited states', () => {
     winnerPlayerId: 'guest',
     endReason: 'forfeit',
   }
-  assert.equal(isCakeStackState(forfeited, playerIds, 'host'), true)
+  assert.equal(isStackTowerState(forfeited, playerIds, 'host'), true)
   // 기권으로 끝난 판은 기권한 사람이 이길 수 없습니다.
-  assert.equal(isCakeStackState(forfeited, playerIds, 'guest'), false)
+  assert.equal(isStackTowerState(forfeited, playerIds, 'guest'), false)
 })
 
 test('rejects inconsistent states', () => {
@@ -156,7 +156,7 @@ test('rejects inconsistent states', () => {
     { ...lost, winnerPlayerId: 'guest' },
     { ...lost, moving },
   ]) {
-    assert.equal(isCakeStackState(invalid, playerIds), false)
+    assert.equal(isStackTowerState(invalid, playerIds), false)
   }
 })
 
@@ -213,33 +213,33 @@ test('camera slides after a drop and the cut piece falls then fades', () => {
 
 test('shows result text and perfect notice', () => {
   const nameOf = id => (id === 'host' ? '방장' : '손님')
-  assert.equal(cakeStackResult(afterCut, 'host', nameOf), null)
-  assert.deepEqual(cakeStackResult(lost, 'host', nameOf), {
+  assert.equal(stackTowerResult(afterCut, 'host', nameOf), null)
+  assert.deepEqual(stackTowerResult(lost, 'host', nameOf), {
     title: '내가 이겼어요!',
     reason: '손님님이 케이크를 놓쳤어요.',
     height: '1층 케이크',
   })
-  assert.equal(cakeStackResult(lost, 'guest', nameOf).reason, '내가 케이크를 놓쳤어요.')
-  assert.equal(cakeStackResult(lost, 'guest', nameOf).title, '방장님이 이겼어요!')
+  assert.equal(stackTowerResult(lost, 'guest', nameOf).reason, '내가 케이크를 놓쳤어요.')
+  assert.equal(stackTowerResult(lost, 'guest', nameOf).title, '방장님이 이겼어요!')
   const perfect = { ...cutDrop, outcome: 'perfect', cutWidth: 0 }
-  assert.equal(cakeStackNotice(perfect, 1, 100), '완벽!')
-  assert.equal(cakeStackNotice(perfect, 3, 100), '완벽! 3연속')
-  assert.equal(cakeStackNotice(cutDrop, 0, 100), null)
-  assert.equal(cakeStackNotice(perfect, 1, null), null)
-  assert.equal(cakeStackNotice(perfect, 1, PLAYBACK_MILLIS * 2), null)
+  assert.equal(stackTowerNotice(perfect, 1, 100), '완벽!')
+  assert.equal(stackTowerNotice(perfect, 3, 100), '완벽! 3연속')
+  assert.equal(stackTowerNotice(cutDrop, 0, 100), null)
+  assert.equal(stackTowerNotice(perfect, 1, null), null)
+  assert.equal(stackTowerNotice(perfect, 1, PLAYBACK_MILLIS * 2), null)
 })
 
-test('room snapshots read only the cake stack field of a cake stack room', () => {
+test('room snapshots read only the stack tower field of a stack tower room', () => {
   const room = {
     code: 'ABCDEF',
-    gameType: 'cake-stack',
+    gameType: 'stack-tower',
     status: 'playing',
     revision: 3,
     gameNumber: 1,
     rematchReadyPlayerIds: [],
     readyPlayerIds: [],
     othello: null,
-    cakeStack: first,
+    stackTower: first,
     players: [
       { playerId: 'host', nickname: '민서', color: 'black' },
       { playerId: 'guest', nickname: '지훈', color: 'white' },
@@ -254,19 +254,19 @@ test('room snapshots read only the cake stack field of a cake stack room', () =>
     closeReason: null,
   }
   assert.equal(isRoomSnapshot(room), true)
-  assert.equal(isRoomSnapshot({ ...room, cakeStack: null }), false)
-  assert.equal(isRoomSnapshot({ ...room, cakeStack: { ...first, height: 3 } }), false)
-  // 다른 게임의 상태 필드가 채워져 있어도 케이크 쌓기 방은 cakeStack만 봅니다.
-  assert.equal(isRoomSnapshot({ ...room, cakeStack: null, jumpTower: first }), false)
+  assert.equal(isRoomSnapshot({ ...room, stackTower: null }), false)
+  assert.equal(isRoomSnapshot({ ...room, stackTower: { ...first, height: 3 } }), false)
+  // 다른 게임의 상태 필드가 채워져 있어도 스택 타워 방은 stackTower만 봅니다.
+  assert.equal(isRoomSnapshot({ ...room, stackTower: null, jumpUp: first }), false)
 })
 
-test('cake stack is appended last in the catalog with its own route and texts', () => {
-  assert.equal(games.at(-1).id, 'cake-stack')
-  assert.equal(games.at(-1).path, '/games/cake-stack')
-  assert.equal(games.at(-2).id, 'jump-tower')
-  assert.equal(isGameType('cake-stack'), true)
-  assert.equal(gameName('cake-stack'), '케이크 쌓기')
-  assert.equal(gameInfo['cake-stack'].stones, false)
-  assert.ok(gameInfo['cake-stack'].genres.includes('순발력'))
-  assert.equal(roomPath('cake-stack', 'ABCDEF'), '/games/cake-stack/room/ABCDEF')
+test('stack tower is appended last in the catalog with its own route and texts', () => {
+  assert.equal(games.at(-1).id, 'stack-tower')
+  assert.equal(games.at(-1).path, '/games/stack-tower')
+  assert.equal(games.at(-2).id, 'jump-up')
+  assert.equal(isGameType('stack-tower'), true)
+  assert.equal(gameName('stack-tower'), '스택 타워')
+  assert.equal(gameInfo['stack-tower'].stones, false)
+  assert.ok(gameInfo['stack-tower'].genres.includes('순발력'))
+  assert.equal(roomPath('stack-tower', 'ABCDEF'), '/games/stack-tower/room/ABCDEF')
 })

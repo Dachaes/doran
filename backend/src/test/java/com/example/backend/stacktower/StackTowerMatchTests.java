@@ -1,18 +1,18 @@
-package com.example.backend.cakestack;
+package com.example.backend.stacktower;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.cakestack.CakeStackState.Moving;
+import com.example.backend.stacktower.StackTowerState.Moving;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-// 케이크 쌓기의 위치 계산·잘림·완벽·실패·차례·기권을 규칙 단위로 검사합니다.
-class CakeStackMatchTests {
+// 스택 타워의 위치 계산·잘림·완벽·실패·차례·기권을 규칙 단위로 검사합니다.
+class StackTowerMatchTests {
 
     private static final Instant T0 = Instant.parse("2026-12-03T00:00:00Z");
 
-    private final CakeStackMatch match = new CakeStackMatch(List.of("one", "two"));
+    private final StackTowerMatch match = new StackTowerMatch(List.of("one", "two"));
 
     // 첫 tick으로 출발 시각을 정하고, 그 시각을 돌려줍니다.
     private Instant start() {
@@ -26,7 +26,7 @@ class CakeStackMatchTests {
         Moving moving = match.snapshot().moving();
         for (long millis = 0; millis <= moving.sweepMillis() * 2; millis++) {
             Instant at = moving.startsAt().plusMillis(millis);
-            if (Math.abs(CakeStackMatch.leftAt(moving, at) - left) < 0.05) {
+            if (Math.abs(StackTowerMatch.leftAt(moving, at) - left) < 0.05) {
                 return at;
             }
         }
@@ -59,21 +59,21 @@ class CakeStackMatchTests {
         // 1층은 오른쪽(최댓값)에서 출발합니다.
         assertEquals(
             moving.maxLeft(),
-            CakeStackMatch.leftAt(moving, startsAt.minusSeconds(1)),
+            StackTowerMatch.leftAt(moving, startsAt.minusSeconds(1)),
             1e-9
         );
-        assertEquals(moving.maxLeft(), CakeStackMatch.leftAt(moving, startsAt), 1e-9);
+        assertEquals(moving.maxLeft(), StackTowerMatch.leftAt(moving, startsAt), 1e-9);
         assertEquals(
             moving.minLeft(),
-            CakeStackMatch.leftAt(moving, startsAt.plusMillis(moving.sweepMillis())),
+            StackTowerMatch.leftAt(moving, startsAt.plusMillis(moving.sweepMillis())),
             1e-9
         );
         assertEquals(
             moving.maxLeft(),
-            CakeStackMatch.leftAt(moving, startsAt.plusMillis(moving.sweepMillis() * 2)),
+            StackTowerMatch.leftAt(moving, startsAt.plusMillis(moving.sweepMillis() * 2)),
             1e-9
         );
-        double middle = CakeStackMatch.leftAt(
+        double middle = StackTowerMatch.leftAt(
             moving,
             startsAt.plusMillis(moving.sweepMillis() / 2)
         );
@@ -217,7 +217,7 @@ class CakeStackMatchTests {
     @Test
     // 재대결은 직전 판의 2P가 먼저 쌓고 받침부터 새로 시작합니다.
     void rematchSwapsTheFirstBuilder() {
-        CakeStackMatch next = match.rematch();
+        StackTowerMatch next = match.rematch();
         assertEquals("two", next.currentPlayerId());
         assertEquals(0, next.snapshot().height());
         assertEquals("two", next.snapshot().builders().getFirst().playerId());

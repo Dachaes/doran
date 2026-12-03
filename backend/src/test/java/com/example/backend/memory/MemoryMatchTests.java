@@ -39,10 +39,11 @@ class MemoryMatchTests {
                 initial
                     .cards()
                     .stream()
-                    .allMatch(card ->
-                        card.fruitId() == null &&
-                        !card.matched() &&
-                        card.revealedByPlayerId() == null
+                    .allMatch(
+                        card ->
+                            card.fruitId() == null &&
+                            !card.matched() &&
+                            card.revealedByPlayerId() == null
                     )
             );
             starters.add(initial.startingPlayerId());

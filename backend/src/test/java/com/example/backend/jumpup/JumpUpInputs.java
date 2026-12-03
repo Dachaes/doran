@@ -1,9 +1,9 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
-import com.example.backend.jumptower.JumpTowerSimulator.Flight;
-import com.example.backend.jumptower.JumpTowerSimulator.Outcome;
-import com.example.backend.jumptower.JumpTowerState.Platform;
-import com.example.backend.jumptower.JumpTowerState.Point;
+import com.example.backend.jumpup.JumpUpSimulator.Flight;
+import com.example.backend.jumpup.JumpUpSimulator.Outcome;
+import com.example.backend.jumpup.JumpUpState.Platform;
+import com.example.backend.jumpup.JumpUpState.Point;
 import java.util.function.Predicate;
 
 /**
@@ -11,9 +11,9 @@ import java.util.function.Predicate;
  * 서버와 같은 시뮬레이터로 0~100% 힘을 1%씩 두 방향 모두 뛰어 보고, 원하는 결과가 이어지는 힘 구간의 가운데를 고릅니다.
  * 구간 가운데를 고르면 누른 시간 → 힘 변환의 미세한 반올림 차이로 결과가 바뀌지 않습니다.
  */
-public final class JumpTowerInputs {
+public final class JumpUpInputs {
 
-    private JumpTowerInputs() {}
+    private JumpUpInputs() {}
 
     // 서버로 보낼 점프 입력입니다.
     public record Input(JumpDirection direction, double chargeMillis) {}
@@ -26,7 +26,7 @@ public final class JumpTowerInputs {
     }
 
     // state에서 goal 결과가 나오는 입력을 찾습니다. 없으면 null입니다.
-    public static Input find(JumpTowerState state, Goal goal) {
+    public static Input find(JumpUpState state, Goal goal) {
         Platform current = state.platforms().get(0);
         Platform next = state.platforms().get(1);
         return find(
@@ -48,7 +48,7 @@ public final class JumpTowerInputs {
      * 내려앉은 자리에서 다음 발판에 닿는 점프를 먼저 고르고, 없으면 다음 발판 쪽으로 0.5 이상 다가가는 점프를 고릅니다.
      * 둘 다 없으면 null입니다.
      */
-    public static Input reposition(JumpTowerState state) {
+    public static Input reposition(JumpUpState state) {
         Platform current = state.platforms().get(0);
         Platform next = state.platforms().get(1);
         Predicate<Flight> same = flight ->
@@ -69,8 +69,8 @@ public final class JumpTowerInputs {
     }
 
     // 같은 화면에서 캐릭터 위치만 spot으로 옮긴 상태입니다.
-    private static JumpTowerState standingAt(JumpTowerState state, Point spot) {
-        return new JumpTowerState(
+    private static JumpUpState standingAt(JumpUpState state, Point spot) {
+        return new JumpUpState(
             state.world(),
             spot,
             state.platforms(),
@@ -86,7 +86,7 @@ public final class JumpTowerInputs {
         );
     }
 
-    static Input find(JumpTowerState state, Predicate<Flight> wanted) {
+    static Input find(JumpUpState state, Predicate<Flight> wanted) {
         Input best = null;
         int bestRun = 0;
         for (JumpDirection direction : JumpDirection.values()) {
@@ -101,7 +101,7 @@ public final class JumpTowerInputs {
                     if (run > bestRun) {
                         bestRun = run;
                         double middle = (runStart + i - 1) / 200.0;
-                        best = new Input(direction, middle * JumpTowerPhysics.MAX_CHARGE_MILLIS);
+                        best = new Input(direction, middle * JumpUpPhysics.MAX_CHARGE_MILLIS);
                     }
                     runStart = -1;
                 }
@@ -111,14 +111,14 @@ public final class JumpTowerInputs {
     }
 
     // 지금 화면(두 발판)에서 power로 뛴 결과입니다. 서버의 점프와 같은 계산입니다.
-    static Flight fly(JumpTowerState state, JumpDirection direction, double power) {
+    static Flight fly(JumpUpState state, JumpDirection direction, double power) {
         Platform current = state.platforms().get(0);
-        return JumpTowerSimulator.fly(
+        return JumpUpSimulator.fly(
             state.player(),
             direction,
             power,
             state.platforms(),
-            JumpTowerCourse.cameraBottom(current)
+            JumpUpCourse.cameraBottom(current)
         );
     }
 }

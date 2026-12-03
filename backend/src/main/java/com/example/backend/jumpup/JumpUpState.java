@@ -1,8 +1,8 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
 import java.util.List;
 
-// 점프 타워 한 판의 공개 상태입니다. 모든 길이는 JumpTowerPhysics의 논리 좌표(플레이어 너비 = 1)입니다.
+// 점프 업 한 판의 공개 상태입니다. 모든 길이는 JumpUpPhysics의 논리 좌표(플레이어 너비 = 1)입니다.
 // world: 화면이 좌표를 확대·축소해 그리는 데 필요한 고정 크기입니다.
 // player: 캐릭터 발밑 가운데 위치입니다. 추락·가시로 끝난 판은 마지막으로 계산한 위치입니다.
 // platforms: 항상 두 개이며 [지금 서 있는 발판, 올라가야 할 다음 발판] 순서입니다.
@@ -13,7 +13,7 @@ import java.util.List;
 // spikesActive: 가시 단계(높이 단계 2 이상)인지입니다. 새로 만드는 발판에 가시가 나올 수 있습니다.
 // winnerPlayerId·endReason: 끝난 판의 승자와 이유("spike", "fall", "forfeit")입니다. 진행 중에는 null입니다.
 // 모든 목록은 바꿀 수 없는 복사본이므로 응답을 고쳐도 서버의 판이 바뀌지 않습니다.
-public record JumpTowerState(
+public record JumpUpState(
     World world,
     Point player,
     List<Platform> platforms,
@@ -27,7 +27,7 @@ public record JumpTowerState(
     String winnerPlayerId,
     String endReason
 ) {
-    // 화면이 서버 좌표를 그리는 데 쓰는 고정 크기입니다. 값은 JumpTowerPhysics의 상수 그대로입니다.
+    // 화면이 서버 좌표를 그리는 데 쓰는 고정 크기입니다. 값은 JumpUpPhysics의 상수 그대로입니다.
     public record World(
         double width,
         double viewHeight,
@@ -59,7 +59,7 @@ public record JumpTowerState(
 
         // 발판 아랫면 높이입니다. 아래에서 올라오다 머리가 닿으면 더 올라가지 못합니다.
         public double bottom() {
-            return top - JumpTowerPhysics.PLATFORM_THICKNESS;
+            return top - JumpUpPhysics.PLATFORM_THICKNESS;
         }
 
         // 가시가 덮는 가로 구간 [spikeStart, spikeEnd]입니다. 가시가 없으면 길이 0인 구간입니다.

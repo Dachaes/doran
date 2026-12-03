@@ -4,17 +4,17 @@ import { LeaveButton } from '../room/components/LeaveButton'
 import { forfeitMessage } from '../room/forfeit/forfeit'
 import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import { ChargeGauge } from './components/ChargeGauge'
-import { JumpTowerStage } from './components/JumpTowerStage'
+import { JumpUpStage } from './components/JumpUpStage'
 import { useJumpCharge } from './hooks/useJumpCharge'
 import { useJumpPlayback } from './hooks/useJumpPlayback'
-import { useJumpTowerInput } from './hooks/useJumpTowerInput'
-import { jumpPhase, jumpTowerHud, jumpTowerNotices, jumpTowerResult, jumpTowerScene } from './model'
-import type { JumpTowerState } from './types'
-import styles from './JumpTowerGame.module.scss'
+import { useJumpUpInput } from './hooks/useJumpUpInput'
+import { jumpPhase, jumpUpHud, jumpUpNotices, jumpUpResult, jumpUpScene } from './model'
+import type { JumpUpState } from './types'
+import styles from './JumpUpGame.module.scss'
 
 // 다른 게임과 같은 방 문맥을 받아 HUD·장면·힘 게이지·결과를 조합합니다.
 // 화면은 서버가 계산한 궤적을 재생할 뿐이며, 높이·차례·안착 횟수·승패는 모두 서버 상태에서 읽습니다.
-export function JumpTowerGame({
+export function JumpUpGame({
   game,
   finishedActions,
   forfeitAction,
@@ -24,13 +24,13 @@ export function JumpTowerGame({
   bothConnected,
   leaving,
   onLeave,
-}: GameProps<JumpTowerState>) {
+}: GameProps<JumpUpState>) {
   // 마지막 점프의 재생 시간에 맞춰 장면·HUD·안내를 고릅니다. 재생 중에는 매 프레임 다시 그립니다.
   const elapsed = useJumpPlayback(game.lastJump)
   const phase = jumpPhase(game.lastJump, elapsed)
-  const hud = jumpTowerHud(game, elapsed)
-  const scene = jumpTowerScene(game, elapsed)
-  const notices = jumpTowerNotices(game.lastJump, elapsed)
+  const hud = jumpUpHud(game, elapsed)
+  const scene = jumpUpScene(game, elapsed)
+  const notices = jumpUpNotices(game.lastJump, elapsed)
   const closed = room.status === 'closed'
   const nameOf = (playerId: string) =>
     room.players.find(player => player.playerId === playerId)?.nickname ?? '상대'
@@ -41,7 +41,7 @@ export function JumpTowerGame({
   const ready =
     room.status === 'playing' && !game.finished && connected && bothConnected && !leaving
   const canJump = ready && game.currentPlayerId === session.playerId && !hud.busy
-  const { jump, pending, error } = useJumpTowerInput(room, session, canJump)
+  const { jump, pending, error } = useJumpUpInput(room, session, canJump)
   const charge = useJumpCharge(
     canJump && !pending,
     room.revision,
@@ -49,7 +49,7 @@ export function JumpTowerGame({
     (direction, chargeMillis) => void jump(direction, chargeMillis),
   )
 
-  const result = hud.revealed ? jumpTowerResult(game, session.playerId, nameOf) : null
+  const result = hud.revealed ? jumpUpResult(game, session.playerId, nameOf) : null
   const flyingPlayer = phase === 'flying' ? game.lastJump!.playerId : null
   // 다른 게임과 같이 결과 → 방 종료 → 연결 대기 → 점프 재생 → 차례 순으로 안내합니다.
   let message: string
@@ -75,7 +75,7 @@ export function JumpTowerGame({
   return (
     <main className={styles.game}>
       <div className={styles.heading}>
-        <h1>점프 타워</h1>
+        <h1>점프 업</h1>
         <span>{room.gameNumber}번째 대결 · 떨어지거나 가시에 닿으면 패배</span>
       </div>
       <section className={styles.hud} aria-label="현재 상황">
@@ -117,7 +117,7 @@ export function JumpTowerGame({
         className={styles.stageWrap}
         style={{ '--stage-ratio': game.world.width / game.world.viewHeight } as CSSProperties}
       >
-        <JumpTowerStage
+        <JumpUpStage
           world={game.world}
           scene={scene}
           jumperLabel={hud.currentPlayerId && !result ? labelOf(hud.currentPlayerId) : null}
@@ -142,7 +142,7 @@ export function JumpTowerGame({
           </div>
         )}
       </div>
-      <p id="jump-tower-controls" className={styles.hint}>
+      <p id="jump-up-controls" className={styles.hint}>
         게임 화면의 왼쪽이나 오른쪽 절반을 누르고 있다가 떼면 그쪽으로 뛰어요. 키보드는 ←/→ 키를
         누르고 있다가 떼요.
       </p>

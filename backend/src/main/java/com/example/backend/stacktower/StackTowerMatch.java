@@ -1,18 +1,18 @@
-package com.example.backend.cakestack;
+package com.example.backend.stacktower;
 
-import com.example.backend.cakestack.CakeStackState.Block;
-import com.example.backend.cakestack.CakeStackState.Builder;
-import com.example.backend.cakestack.CakeStackState.Drop;
-import com.example.backend.cakestack.CakeStackState.Moving;
-import com.example.backend.cakestack.CakeStackState.World;
 import com.example.backend.game.GameMatch;
+import com.example.backend.stacktower.StackTowerState.Block;
+import com.example.backend.stacktower.StackTowerState.Builder;
+import com.example.backend.stacktower.StackTowerState.Drop;
+import com.example.backend.stacktower.StackTowerState.Moving;
+import com.example.backend.stacktower.StackTowerState.World;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 케이크 쌓기 한 판의 상태와 규칙입니다. 두 사람이 번갈아 좌우로 움직이는 층을 떨어뜨려 케이크를 쌓습니다.
+ * 스택 타워 한 판의 상태와 규칙입니다. 두 사람이 번갈아 좌우로 움직이는 층을 떨어뜨려 케이크를 쌓습니다.
  *
  * <ul>
  *   <li>층은 바로 아래 층과 겹친 부분만 남고 삐져나온 부분은 잘려 떨어집니다. 그래서 층이 점점 좁아집니다.</li>
@@ -24,7 +24,7 @@ import java.util.List;
  * 떨어뜨리는 시각은 서버가 요청을 처리한 시각으로 정하고, 층의 위치는 시작 시각과 속도로 계산합니다.
  * 브라우저가 보낸 위치는 믿지 않습니다. 화면은 같은 식으로 위치를 그려 서버와 같은 움직임을 보여 줍니다.
  */
-public final class CakeStackMatch implements GameMatch<CakeStackState> {
+public final class StackTowerMatch implements GameMatch<StackTowerState> {
 
     // 무대 너비와 한 층의 화면용 높이입니다.
     static final double WORLD_WIDTH = 100;
@@ -70,9 +70,9 @@ public final class CakeStackMatch implements GameMatch<CakeStackState> {
     private int winner = -1;
     private String endReason;
 
-    public CakeStackMatch(List<String> playerIds) {
+    public StackTowerMatch(List<String> playerIds) {
         if (playerIds.size() != 2) {
-            throw new IllegalArgumentException("케이크 쌓기는 두 사람이 함께합니다.");
+            throw new IllegalArgumentException("스택 타워는 두 사람이 함께합니다.");
         }
         this.playerIds = List.copyOf(playerIds);
         // 받침은 무대 가운데에 놓습니다.
@@ -81,8 +81,8 @@ public final class CakeStackMatch implements GameMatch<CakeStackState> {
     }
 
     // 재대결은 직전 판의 2P가 1P가 되어 먼저 쌓습니다.
-    public CakeStackMatch rematch() {
-        return new CakeStackMatch(List.of(playerIds.get(1), playerIds.get(0)));
+    public StackTowerMatch rematch() {
+        return new StackTowerMatch(List.of(playerIds.get(1), playerIds.get(0)));
     }
 
     // level층 움직이는 층을 만듭니다. 홀수 층은 오른쪽에서, 짝수 층은 왼쪽에서 출발해 매번 같은 쪽에서 나오지 않게 합니다.
@@ -244,7 +244,7 @@ public final class CakeStackMatch implements GameMatch<CakeStackState> {
     }
 
     // 기권한 사람이 지고 상대가 이깁니다. 자기 차례가 아니어도 기권할 수 있습니다.
-    // 케이크 쌓기는 참가자 ID로 기권한 사람을 찾으므로 돌 색(loserColor)은 쓰지 않습니다.
+    // 스택 타워는 참가자 ID로 기권한 사람을 찾으므로 돌 색(loserColor)은 쓰지 않습니다.
     @Override
     public void forfeit(String loserPlayerId, String loserColor) {
         int loser = playerIds.indexOf(loserPlayerId);
@@ -261,9 +261,9 @@ public final class CakeStackMatch implements GameMatch<CakeStackState> {
     }
 
     @Override
-    public CakeStackState snapshot() {
+    public StackTowerState snapshot() {
         int from = Math.max(0, tower.size() - TOWER_WINDOW);
-        return new CakeStackState(
+        return new StackTowerState(
             WORLD,
             List.copyOf(tower.subList(from, tower.size())),
             tower.size() - 1,

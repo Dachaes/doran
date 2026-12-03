@@ -20,8 +20,8 @@ public class RoomGameTicker {
         rooms.tickRooms(GameType.MOLE);
         rooms.tickRooms(GameType.BELL);
         rooms.tickRooms(GameType.MEMORY);
-        // 케이크 쌓기는 판이 시작된 뒤 첫 층의 출발 시각을 정할 때만 상태가 바뀝니다.
-        rooms.tickRooms(GameType.CAKE_STACK);
+        // 스택 타워는 판이 시작된 뒤 첫 층의 출발 시각을 정할 때만 상태가 바뀝니다.
+        rooms.tickRooms(GameType.STACK_TOWER);
     }
 
     // 퐁은 부드러운 움직임을 위해 더 짧은 주기로 진행하되 같은 서비스 잠금을 사용합니다.

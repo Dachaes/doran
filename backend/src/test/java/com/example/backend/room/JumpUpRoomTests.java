@@ -2,10 +2,10 @@ package com.example.backend.room;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.jumptower.JumpTowerInputs;
-import com.example.backend.jumptower.JumpTowerInputs.Goal;
-import com.example.backend.jumptower.JumpTowerInputs.Input;
-import com.example.backend.jumptower.JumpTowerState;
+import com.example.backend.jumpup.JumpUpInputs;
+import com.example.backend.jumpup.JumpUpInputs.Goal;
+import com.example.backend.jumpup.JumpUpInputs.Input;
+import com.example.backend.jumpup.JumpUpState;
 import com.example.backend.room.RoomDtos.*;
 import com.example.backend.room.realtime.RoomUpdates;
 import com.example.backend.room.recovery.RecoveryPolicy;
@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 
-// 점프 타워 방의 점프 입력·차례·검증·재대결 흐름을 서비스 단위로 검사합니다. 물리 규칙은 jumptower 패키지 테스트가 맡습니다.
-class JumpTowerRoomTests {
+// 점프 업 방의 점프 입력·차례·검증·재대결 흐름을 서비스 단위로 검사합니다. 물리 규칙은 jumpup 패키지 테스트가 맡습니다.
+class JumpUpRoomTests {
 
     private final MutableClock clock = new MutableClock();
     // 발판 배치를 재현할 수 있도록 게임 난수의 시드를 고정합니다.
@@ -29,7 +29,7 @@ class JumpTowerRoomTests {
         RecoveryPolicy.DEFAULT,
         new SplittableRandom(20261203)
     );
-    private final Admission host = rooms.create("host", "jump-tower");
+    private final Admission host = rooms.create("host", "jump-up");
     private final String code = host.room().code();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final List<RoomView> frames = new ArrayList<>();
@@ -52,8 +52,8 @@ class JumpTowerRoomTests {
     private RoomView jump(Goal goal) {
         clock.now = clock.now.plusSeconds(10);
         RoomView room = state();
-        JumpTowerState game = room.jumpTower();
-        Input input = JumpTowerInputs.find(game, goal);
+        JumpUpState game = room.jumpUp();
+        Input input = JumpUpInputs.find(game, goal);
         assertNotNull(input, goal + " 입력이 있어야 합니다.");
         return rooms.jump(
             code,
@@ -77,18 +77,18 @@ class JumpTowerRoomTests {
     }
 
     @Test
-    // 시작하면 점프 타워 상태만 생기고, 방장이 1P로 먼저 뜁니다.
-    void startingCreatesOnlyJumpTowerStateWithHostFirst() {
-        assertNull(host.room().jumpTower());
+    // 시작하면 점프 업 상태만 생기고, 방장이 1P로 먼저 뜁니다.
+    void startingCreatesOnlyJumpUpStateWithHostFirst() {
+        assertNull(host.room().jumpUp());
         RoomView started = guest.room();
         assertEquals("playing", started.status());
-        assertEquals("jump-tower", started.gameType());
-        assertNotNull(started.jumpTower());
+        assertEquals("jump-up", started.gameType());
+        assertNotNull(started.jumpUp());
         assertNull(started.othello());
         assertNull(started.connectFour());
-        assertEquals(host.playerId(), started.jumpTower().currentPlayerId());
-        assertEquals(host.playerId(), started.jumpTower().climbers().getFirst().playerId());
-        assertEquals(0, started.jumpTower().height());
+        assertEquals(host.playerId(), started.jumpUp().currentPlayerId());
+        assertEquals(host.playerId(), started.jumpUp().climbers().getFirst().playerId());
+        assertEquals(0, started.jumpUp().height());
     }
 
     @Test
@@ -102,8 +102,8 @@ class JumpTowerRoomTests {
         );
         RoomView after = state();
         assertEquals(before.revision(), after.revision());
-        assertEquals(0, after.jumpTower().jumpCount());
-        assertEquals(before.jumpTower(), after.jumpTower());
+        assertEquals(0, after.jumpUp().jumpCount());
+        assertEquals(before.jumpUp(), after.jumpUp());
     }
 
     @Test
@@ -145,14 +145,14 @@ class JumpTowerRoomTests {
 
         // 음수 시간은 최소 점프로 보정해 처리합니다.
         RoomView clamped = rooms.jump(code, host.token(), request("LEFT", -500.0));
-        assertEquals(0, clamped.jumpTower().lastJump().chargeMillis());
-        assertEquals(1, clamped.jumpTower().jumpCount());
+        assertEquals(0, clamped.jumpUp().lastJump().chargeMillis());
+        assertEquals(1, clamped.jumpUp().jumpCount());
         assertEquals(clamped.revision(), frames.getLast().revision());
 
         // 상대 연결이 끊기면 내 차례여도 뛸 수 없습니다.
         clock.now = clock.now.plusSeconds(10);
         disconnect.run();
-        String current = state().jumpTower().currentPlayerId();
+        String current = state().jumpUp().currentPlayerId();
         if (current != null) {
             assertEquals(
                 "PLAYER_DISCONNECTED",
@@ -166,20 +166,17 @@ class JumpTowerRoomTests {
     void jumpsWhileThePreviousJumpIsPlayingAreRejected() {
         connect();
         RoomView hopped = jump(Goal.SAME);
-        assertEquals("same", hopped.jumpTower().lastJump().outcome());
-        assertEquals(host.playerId(), hopped.jumpTower().currentPlayerId());
-        long duration = hopped.jumpTower().lastJump().durationMillis();
+        assertEquals("same", hopped.jumpUp().lastJump().outcome());
+        assertEquals(host.playerId(), hopped.jumpUp().currentPlayerId());
+        long duration = hopped.jumpUp().lastJump().durationMillis();
         clock.now = clock.now.plusMillis(duration - 1);
         assertEquals(
             "JUMP_IN_PROGRESS",
             errorCode(() -> rooms.jump(code, host.token(), request("LEFT", 0.0)))
         );
-        assertEquals(1, state().jumpTower().jumpCount());
+        assertEquals(1, state().jumpUp().jumpCount());
         clock.now = clock.now.plusMillis(1);
-        assertEquals(
-            2,
-            rooms.jump(code, host.token(), request("LEFT", 0.0)).jumpTower().jumpCount()
-        );
+        assertEquals(2, rooms.jump(code, host.token(), request("LEFT", 0.0)).jumpUp().jumpCount());
     }
 
     @Test
@@ -188,11 +185,11 @@ class JumpTowerRoomTests {
         connect();
         RoomView landed = jump(Goal.NEXT);
         assertEquals("playing", landed.status());
-        assertEquals(1, landed.jumpTower().height());
-        assertEquals(guest.playerId(), landed.jumpTower().currentPlayerId());
-        assertEquals(1, landed.jumpTower().climbers().getFirst().landings());
+        assertEquals(1, landed.jumpUp().height());
+        assertEquals(guest.playerId(), landed.jumpUp().currentPlayerId());
+        assertEquals(1, landed.jumpUp().climbers().getFirst().landings());
         assertEquals(landed.revision(), frames.getLast().revision());
-        assertEquals(1, frames.getLast().jumpTower().height());
+        assertEquals(1, frames.getLast().jumpUp().height());
         // 이제 방장의 점프는 차례가 아니어서 거절됩니다.
         clock.now = clock.now.plusSeconds(10);
         assertEquals(
@@ -207,8 +204,8 @@ class JumpTowerRoomTests {
         connect();
         RoomView fell = jump(Goal.FALL);
         assertEquals("finished", fell.status());
-        assertEquals("fall", fell.jumpTower().endReason());
-        assertEquals(guest.playerId(), fell.jumpTower().winnerPlayerId());
+        assertEquals("fall", fell.jumpUp().endReason());
+        assertEquals(guest.playerId(), fell.jumpUp().winnerPlayerId());
         assertNull(fell.forfeitPlayerId());
         assertEquals(
             "NOT_PLAYING",
@@ -219,10 +216,10 @@ class JumpTowerRoomTests {
         RoomView next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
         assertEquals("playing", next.status());
         assertEquals(2, next.gameNumber());
-        assertEquals(guest.playerId(), next.jumpTower().currentPlayerId());
-        assertEquals(guest.playerId(), next.jumpTower().climbers().getFirst().playerId());
-        assertEquals(0, next.jumpTower().height());
-        assertNull(next.jumpTower().lastJump());
+        assertEquals(guest.playerId(), next.jumpUp().currentPlayerId());
+        assertEquals(guest.playerId(), next.jumpUp().climbers().getFirst().playerId());
+        assertEquals(0, next.jumpUp().height());
+        assertNull(next.jumpUp().lastJump());
     }
 
     @Test
@@ -232,12 +229,12 @@ class JumpTowerRoomTests {
         RoomView ended = rooms.forfeit(code, guest.token(), new ForfeitRequest(1));
         assertEquals("finished", ended.status());
         assertEquals(guest.playerId(), ended.forfeitPlayerId());
-        assertEquals("forfeit", ended.jumpTower().endReason());
-        assertEquals(host.playerId(), ended.jumpTower().winnerPlayerId());
+        assertEquals("forfeit", ended.jumpUp().endReason());
+        assertEquals(host.playerId(), ended.jumpUp().winnerPlayerId());
     }
 
     @Test
-    // 다른 게임의 입력 경로는 점프 타워 방에서 쓸 수 없고, 다른 게임 방에서는 점프할 수 없습니다.
+    // 다른 게임의 입력 경로는 점프 업 방에서 쓸 수 없고, 다른 게임 방에서는 점프할 수 없습니다.
     void otherGameInputsAreRejected() {
         connect();
         assertEquals(

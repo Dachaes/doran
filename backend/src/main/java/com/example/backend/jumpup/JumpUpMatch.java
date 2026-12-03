@@ -1,22 +1,22 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
 import com.example.backend.game.GameMatch;
-import com.example.backend.jumptower.JumpTowerSimulator.Flight;
-import com.example.backend.jumptower.JumpTowerState.Climber;
-import com.example.backend.jumptower.JumpTowerState.Jump;
-import com.example.backend.jumptower.JumpTowerState.Platform;
-import com.example.backend.jumptower.JumpTowerState.Point;
-import com.example.backend.jumptower.JumpTowerState.World;
+import com.example.backend.jumpup.JumpUpSimulator.Flight;
+import com.example.backend.jumpup.JumpUpState.Climber;
+import com.example.backend.jumpup.JumpUpState.Jump;
+import com.example.backend.jumpup.JumpUpState.Platform;
+import com.example.backend.jumpup.JumpUpState.Point;
+import com.example.backend.jumpup.JumpUpState.World;
 import java.time.Instant;
 import java.util.List;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
 
 /**
- * 점프 타워 한 판의 상태와 규칙입니다. 두 사람이 캐릭터 하나를 번갈아 조작해 위쪽 발판으로 올라갑니다.
+ * 점프 업 한 판의 상태와 규칙입니다. 두 사람이 캐릭터 하나를 번갈아 조작해 위쪽 발판으로 올라갑니다.
  *
  * <ul>
- *   <li>입력은 방향과 누른 시간뿐입니다. 궤적·벽 반사·안착·가시·추락은 JumpTowerSimulator가 계산합니다.</li>
+ *   <li>입력은 방향과 누른 시간뿐입니다. 궤적·벽 반사·안착·가시·추락은 JumpUpSimulator가 계산합니다.</li>
  *   <li>다음 발판에 안착하면 높이 단계가 1 오르고, 아래 발판이 사라지고, 새 다음 발판이 생기고, 차례가 넘어갑니다.</li>
  *   <li>같은 발판에 다시 내려앉으면(위치 조정용 짧은 점프) 차례가 그대로입니다.</li>
  *   <li>자기 차례에 가시에 닿거나 떨어지면 그 사람이 지고 상대가 이깁니다. 목표 높이는 없습니다.</li>
@@ -24,18 +24,18 @@ import java.util.random.RandomGenerator;
  *
  * 발판 배치는 판마다 뽑는 난수 시드(seed)로 만듭니다. 같은 시드와 같은 입력이면 같은 판이 재현됩니다.
  */
-public final class JumpTowerMatch implements GameMatch<JumpTowerState> {
+public final class JumpUpMatch implements GameMatch<JumpUpState> {
 
     // 화면에 보내는 고정 크기입니다. 상수에서 만들며 판마다 바뀌지 않습니다.
     private static final World WORLD = new World(
-        JumpTowerPhysics.WORLD_WIDTH,
-        JumpTowerPhysics.VIEW_HEIGHT,
-        JumpTowerPhysics.CAMERA_BELOW,
-        JumpTowerPhysics.PLAYER_WIDTH,
-        JumpTowerPhysics.PLAYER_HEIGHT,
-        JumpTowerPhysics.PLATFORM_THICKNESS,
-        JumpTowerPhysics.SPIKE_HEIGHT,
-        JumpTowerPhysics.MAX_CHARGE_MILLIS
+        JumpUpPhysics.WORLD_WIDTH,
+        JumpUpPhysics.VIEW_HEIGHT,
+        JumpUpPhysics.CAMERA_BELOW,
+        JumpUpPhysics.PLAYER_WIDTH,
+        JumpUpPhysics.PLAYER_HEIGHT,
+        JumpUpPhysics.PLATFORM_THICKNESS,
+        JumpUpPhysics.SPIKE_HEIGHT,
+        JumpUpPhysics.MAX_CHARGE_MILLIS
     );
 
     // [1P, 2P] 순서입니다. 1P가 먼저 뜁니다.
@@ -59,32 +59,32 @@ public final class JumpTowerMatch implements GameMatch<JumpTowerState> {
     private String endReason;
 
     // 서버의 게임 난수에서 이 판의 시드를 뽑습니다. 첫 판과 재대결 모두 이 생성자를 거칩니다.
-    public JumpTowerMatch(List<String> playerIds, RandomGenerator random) {
+    public JumpUpMatch(List<String> playerIds, RandomGenerator random) {
         this(playerIds, random.nextLong());
     }
 
     // 시드를 직접 정해 같은 판을 재현합니다. 테스트와 문제 재현에 씁니다.
-    public JumpTowerMatch(List<String> playerIds, long seed) {
-        this(playerIds, seed, JumpTowerCourse.start(), null);
+    public JumpUpMatch(List<String> playerIds, long seed) {
+        this(playerIds, seed, JumpUpCourse.start(), null);
     }
 
     // 테스트가 원하는 발판 배치(예: 가시가 있는 다음 발판)에서 시작하기 위한 생성자입니다.
     // next가 null이면 시드로 다음 발판을 만듭니다. 플레이어는 current 가운데에 섭니다.
-    JumpTowerMatch(List<String> playerIds, long seed, Platform current, Platform next) {
+    JumpUpMatch(List<String> playerIds, long seed, Platform current, Platform next) {
         if (playerIds.size() != 2) {
-            throw new IllegalArgumentException("점프 타워는 두 사람이 함께합니다.");
+            throw new IllegalArgumentException("점프 업은 두 사람이 함께합니다.");
         }
         this.playerIds = List.copyOf(playerIds);
         this.seed = seed;
         this.random = new SplittableRandom(seed);
         this.current = current;
         this.player = new Point(current.left() + current.width() / 2, current.top());
-        this.next = next != null ? next : JumpTowerCourse.next(random, current, player, height);
+        this.next = next != null ? next : JumpUpCourse.next(random, current, player, height);
     }
 
     // 재대결은 직전 판의 2P가 1P가 되어 먼저 뜁니다. 시드도 새로 뽑아 다른 발판으로 시작합니다.
-    public JumpTowerMatch rematch(RandomGenerator random) {
-        return new JumpTowerMatch(List.of(playerIds.get(1), playerIds.get(0)), random);
+    public JumpUpMatch rematch(RandomGenerator random) {
+        return new JumpUpMatch(List.of(playerIds.get(1), playerIds.get(0)), random);
     }
 
     public long seed() {
@@ -115,16 +115,16 @@ public final class JumpTowerMatch implements GameMatch<JumpTowerState> {
         if (jumping(now)) {
             throw new IllegalStateException("점프가 끝난 뒤 다시 뛰어 주세요.");
         }
-        double charge = JumpTowerPhysics.clampCharge(chargeMillis);
-        double power = charge / JumpTowerPhysics.MAX_CHARGE_MILLIS;
+        double charge = JumpUpPhysics.clampCharge(chargeMillis);
+        double power = charge / JumpUpPhysics.MAX_CHARGE_MILLIS;
         int jumper = turn;
         List<Platform> before = List.of(current, next);
-        Flight flight = JumpTowerSimulator.fly(
+        Flight flight = JumpUpSimulator.fly(
             player,
             direction,
             power,
             before,
-            JumpTowerCourse.cameraBottom(current)
+            JumpUpCourse.cameraBottom(current)
         );
         player = flight.end();
 
@@ -139,13 +139,12 @@ public final class JumpTowerMatch implements GameMatch<JumpTowerState> {
                     height++;
                     landings[jumper]++;
                     current = next;
-                    next = JumpTowerCourse.next(random, current, player, height);
+                    next = JumpUpCourse.next(random, current, player, height);
                     turn = 1 - turn;
                     outcome = "next";
-                    settleMillis = JumpTowerPhysics.SETTLE_MILLIS;
-                    spikesBegan = height == JumpTowerPhysics.SPIKE_START_STAGE;
-                    narrowed =
-                        JumpTowerCourse.widthAt(height) < JumpTowerCourse.widthAt(height - 1);
+                    settleMillis = JumpUpPhysics.SETTLE_MILLIS;
+                    spikesBegan = height == JumpUpPhysics.SPIKE_START_STAGE;
+                    narrowed = JumpUpCourse.widthAt(height) < JumpUpCourse.widthAt(height - 1);
                 } else {
                     // 같은 발판에 다시 내려앉았습니다. 위치만 바뀌고 차례는 그대로입니다.
                     outcome = "same";
@@ -170,7 +169,7 @@ public final class JumpTowerMatch implements GameMatch<JumpTowerState> {
             power,
             outcome,
             flight.frames(),
-            JumpTowerPhysics.FRAME_MILLIS,
+            JumpUpPhysics.FRAME_MILLIS,
             flight.durationMillis(),
             settleMillis,
             before,
@@ -187,7 +186,7 @@ public final class JumpTowerMatch implements GameMatch<JumpTowerState> {
     }
 
     // 기권한 사람이 지고 상대가 이깁니다. 자기 차례가 아니어도 기권할 수 있습니다.
-    // 점프 타워는 참가자 ID로 기권한 사람을 찾으므로 돌 색(loserColor)은 쓰지 않습니다.
+    // 점프 업은 참가자 ID로 기권한 사람을 찾으므로 돌 색(loserColor)은 쓰지 않습니다.
     @Override
     public void forfeit(String loserPlayerId, String loserColor) {
         int loser = playerIds.indexOf(loserPlayerId);
@@ -204,8 +203,8 @@ public final class JumpTowerMatch implements GameMatch<JumpTowerState> {
     }
 
     @Override
-    public JumpTowerState snapshot() {
-        return new JumpTowerState(
+    public JumpUpState snapshot() {
+        return new JumpUpState(
             WORLD,
             player,
             List.of(current, next),
@@ -217,7 +216,7 @@ public final class JumpTowerMatch implements GameMatch<JumpTowerState> {
             currentPlayerId(),
             jumpCount,
             lastJump,
-            JumpTowerCourse.spikesAt(height),
+            JumpUpCourse.spikesAt(height),
             finished(),
             finished() ? playerIds.get(winner) : null,
             endReason

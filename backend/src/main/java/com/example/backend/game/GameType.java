@@ -1,15 +1,15 @@
 package com.example.backend.game;
 
 import com.example.backend.bell.BellMatch;
-import com.example.backend.cakestack.CakeStackMatch;
 import com.example.backend.connectfour.ConnectFourMatch;
-import com.example.backend.jumptower.JumpTowerMatch;
+import com.example.backend.jumpup.JumpUpMatch;
 import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
 import com.example.backend.omok.OmokMatch;
 import com.example.backend.othello.OthelloMatch;
 import com.example.backend.pong.PongMatch;
 import com.example.backend.snake.SnakeMatch;
+import com.example.backend.stacktower.StackTowerMatch;
 import java.util.List;
 import java.util.random.RandomGenerator;
 
@@ -26,9 +26,9 @@ public enum GameType {
     SNAKE("snake", false),
     CONNECT_FOUR("connect-four", true),
     // 캐릭터 하나를 번갈아 조작하지만 판 위에 돌을 두는 게임이 아니므로 착수 주소(/moves)를 쓰지 않습니다.
-    JUMP_TOWER("jump-tower", false),
+    JUMP_UP("jump-up", false),
     // 층을 번갈아 떨어뜨려 쌓는 게임입니다. 판 위에 돌을 두지 않으므로 착수 주소(/moves)를 쓰지 않습니다.
-    CAKE_STACK("cake-stack", false);
+    STACK_TOWER("stack-tower", false);
 
     private final String id;
     private final boolean turnBoard;
@@ -78,13 +78,13 @@ public enum GameType {
             // 재대결도 빈 판에서 시작합니다. 선공 교대는 방 서비스가 흑백을 바꿔 처리합니다.
             case CONNECT_FOUR -> new ConnectFourMatch();
             // 재대결은 직전 판의 2P가 먼저 뛰고, 발판 시드를 새로 뽑아 다른 배치로 시작합니다.
-            case JUMP_TOWER -> previous instanceof JumpTowerMatch match
+            case JUMP_UP -> previous instanceof JumpUpMatch match
                 ? match.rematch(random)
-                : new JumpTowerMatch(playerIds, random);
+                : new JumpUpMatch(playerIds, random);
             // 재대결은 직전 판의 2P가 먼저 쌓는 새 판입니다. 층의 움직임은 시간으로만 정해 난수를 쓰지 않습니다.
-            case CAKE_STACK -> previous instanceof CakeStackMatch match
+            case STACK_TOWER -> previous instanceof StackTowerMatch match
                 ? match.rematch()
-                : new CakeStackMatch(playerIds);
+                : new StackTowerMatch(playerIds);
         };
     }
 }

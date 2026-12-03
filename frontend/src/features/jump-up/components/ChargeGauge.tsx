@@ -1,5 +1,5 @@
 import type { JumpDirection } from '../types'
-import styles from '../JumpTowerGame.module.scss'
+import styles from '../JumpUpGame.module.scss'
 
 // 점프 힘 게이지입니다. 누르는 동안은 모으는 힘을, 점프를 재생하는 동안은 서버가 계산한 그 점프의 힘을 보여 줍니다.
 // ratio는 0(최소 점프)~1(최대 점프)입니다.

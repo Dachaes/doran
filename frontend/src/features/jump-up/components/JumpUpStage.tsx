@@ -1,11 +1,11 @@
 import { useRef } from 'react'
-import { directionFromPointer, screenY, spikePath, zoneBounds, type JumpTowerScene } from '../model'
-import type { JumpDirection, JumpTowerWorld } from '../types'
-import styles from '../JumpTowerGame.module.scss'
+import { directionFromPointer, screenY, spikePath, zoneBounds, type JumpUpScene } from '../model'
+import type { JumpDirection, JumpUpWorld } from '../types'
+import styles from '../JumpUpGame.module.scss'
 
-interface JumpTowerStageProps {
-  world: JumpTowerWorld
-  scene: JumpTowerScene
+interface JumpUpStageProps {
+  world: JumpUpWorld
+  scene: JumpUpScene
   // 캐릭터 머리 위에 표시할 지금 뛰는 사람(1P/2P)입니다. 끝난 판이면 null입니다.
   jumperLabel: string | null
   // 지금 뛰는 사람이 올라갈 존(0: 1P 존, 1: 2P 존)입니다. 그 존을 밝게 표시합니다. 끝난 판이면 null입니다.
@@ -23,7 +23,7 @@ interface JumpTowerStageProps {
 
 // 서버 좌표(위로 증가)의 장면을 SVG(아래로 증가)로 그리고, 화면 왼쪽/오른쪽 절반 누르기를 점프 입력으로 바꿉니다.
 // SVG viewBox가 서버의 고정 논리 크기(world.width × world.viewHeight)이므로 화면 크기에 맞춰 자동으로 확대·축소됩니다.
-export function JumpTowerStage({
+export function JumpUpStage({
   world,
   scene,
   jumperLabel,
@@ -34,7 +34,7 @@ export function JumpTowerStage({
   onPress,
   onRelease,
   onCancel,
-}: JumpTowerStageProps) {
+}: JumpUpStageProps) {
   // 지금 누르고 있는 포인터입니다. 다른 손가락의 입력은 무시합니다.
   const pointer = useRef<number | null>(null)
   const { cameraBottom, player } = scene
@@ -61,8 +61,8 @@ export function JumpTowerStage({
       viewBox={`0 0 ${world.width} ${world.viewHeight}`}
       style={{ aspectRatio: `${world.width} / ${world.viewHeight}` }}
       role="group"
-      aria-label="점프 타워 게임 화면"
-      aria-describedby="jump-tower-controls"
+      aria-label="점프 업 게임 화면"
+      aria-describedby="jump-up-controls"
       onPointerDown={event => {
         if (pointer.current !== null || (event.pointerType === 'mouse' && event.button !== 0)) {
           return
@@ -171,7 +171,7 @@ export function JumpTowerStage({
       })}
       {/* 캐릭터는 발밑 가운데가 서버의 player 좌표입니다. 이 점을 기준으로 몸을 그립니다. */}
       <g
-        data-testid="jump-tower-player"
+        data-testid="jump-up-player"
         transform={`translate(${player.x} ${toY(player.y)}) scale(${1 + squash * 0.12} ${1 - squash * 0.25})`}
       >
         <rect

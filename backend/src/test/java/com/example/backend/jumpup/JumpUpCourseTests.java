@@ -1,35 +1,35 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
-import static com.example.backend.jumptower.JumpTowerPhysics.*;
+import static com.example.backend.jumpup.JumpUpPhysics.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.jumptower.JumpTowerState.Platform;
-import com.example.backend.jumptower.JumpTowerState.Point;
+import com.example.backend.jumpup.JumpUpState.Platform;
+import com.example.backend.jumpup.JumpUpState.Point;
 import java.util.List;
 import java.util.SplittableRandom;
 import org.junit.jupiter.api.Test;
 
 // 발판 너비·가시 규칙과 다음 발판 생성(도달 가능성·안전 구역)을 여러 난수 시드로 반복 검사합니다.
-class JumpTowerCourseTests {
+class JumpUpCourseTests {
 
     @Test
     // 첫 라운드까지 5배를 유지하고, 가시 단계 뒤 3라운드(높이 단계 6)마다 0.5배씩 줄며 2.5배 아래로는 줄지 않습니다.
     void platformWidthShrinksEverySixStagesAfterSpikesStartAndStopsAtTheMinimum() {
         for (int height = 0; height <= 7; height++) {
-            assertEquals(5.0, JumpTowerCourse.widthAt(height), "높이 " + height);
+            assertEquals(5.0, JumpUpCourse.widthAt(height), "높이 " + height);
         }
-        assertEquals(4.5, JumpTowerCourse.widthAt(8));
-        assertEquals(4.5, JumpTowerCourse.widthAt(13));
-        assertEquals(4.0, JumpTowerCourse.widthAt(14));
-        assertEquals(3.5, JumpTowerCourse.widthAt(20));
-        assertEquals(3.0, JumpTowerCourse.widthAt(26));
-        assertEquals(2.5, JumpTowerCourse.widthAt(32));
+        assertEquals(4.5, JumpUpCourse.widthAt(8));
+        assertEquals(4.5, JumpUpCourse.widthAt(13));
+        assertEquals(4.0, JumpUpCourse.widthAt(14));
+        assertEquals(3.5, JumpUpCourse.widthAt(20));
+        assertEquals(3.0, JumpUpCourse.widthAt(26));
+        assertEquals(2.5, JumpUpCourse.widthAt(32));
         for (int height = 32; height <= 200; height++) {
-            assertEquals(MIN_PLATFORM_WIDTH, JumpTowerCourse.widthAt(height), "높이 " + height);
+            assertEquals(MIN_PLATFORM_WIDTH, JumpUpCourse.widthAt(height), "높이 " + height);
         }
         // 2, 8, 14, … 단계에서만 바뀝니다(2는 가시 단계 시작이며 5배 유지).
         for (int height = 1; height <= 40; height++) {
-            boolean changed = JumpTowerCourse.widthAt(height) < JumpTowerCourse.widthAt(height - 1);
+            boolean changed = JumpUpCourse.widthAt(height) < JumpUpCourse.widthAt(height - 1);
             assertEquals(
                 height >= 8 && height <= 32 && (height - 2) % 6 == 0,
                 changed,
@@ -41,11 +41,11 @@ class JumpTowerCourseTests {
     @Test
     // 높이 단계 2 미만에서 만드는 발판에는 가시가 없고, 그 뒤로는 약 SPIKE_CHANCE 확률로 나옵니다.
     void spikesNeverAppearBeforeStageTwoAndThenAppearAboutHalfTheTime() {
-        Platform current = JumpTowerCourse.start();
+        Platform current = JumpUpCourse.start();
         Point player = new Point(WORLD_WIDTH / 2, 0);
         for (long seed = 0; seed < 300; seed++) {
             for (int height = 0; height < SPIKE_START_STAGE; height++) {
-                Platform next = JumpTowerCourse.next(
+                Platform next = JumpUpCourse.next(
                     new SplittableRandom(seed),
                     current,
                     player,
@@ -58,7 +58,7 @@ class JumpTowerCourseTests {
         int spiky = 0;
         int total = 400;
         for (long seed = 0; seed < total; seed++) {
-            Platform next = JumpTowerCourse.next(new SplittableRandom(seed), current, player, 2);
+            Platform next = JumpUpCourse.next(new SplittableRandom(seed), current, player, 2);
             if (next.spikeSide() != null) {
                 spiky++;
             }
@@ -72,15 +72,15 @@ class JumpTowerCourseTests {
         assertEquals(WORLD_WIDTH / 2, ZONE_WIDTH);
         for (int level = 1; level <= 40; level++) {
             boolean firstPlayer = level % 2 == 1;
-            assertEquals(firstPlayer ? 0 : ZONE_WIDTH, JumpTowerCourse.zoneLeft(level));
-            assertEquals(firstPlayer ? ZONE_WIDTH : WORLD_WIDTH, JumpTowerCourse.zoneRight(level));
+            assertEquals(firstPlayer ? 0 : ZONE_WIDTH, JumpUpCourse.zoneLeft(level));
+            assertEquals(firstPlayer ? ZONE_WIDTH : WORLD_WIDTH, JumpUpCourse.zoneRight(level));
             assertEquals(
                 firstPlayer ? JumpDirection.LEFT : JumpDirection.RIGHT,
-                JumpTowerCourse.towardZone(level)
+                JumpUpCourse.towardZone(level)
             );
         }
         // 시작 발판만 두 존에 걸쳐 가운데에 놓입니다.
-        Platform start = JumpTowerCourse.start();
+        Platform start = JumpUpCourse.start();
         assertEquals(ZONE_WIDTH, start.left() + start.width() / 2, 1e-9);
     }
 
@@ -93,20 +93,20 @@ class JumpTowerCourseTests {
         int needingMove = 0;
         for (long seed = 0; seed < 40; seed++) {
             SplittableRandom random = new SplittableRandom(seed);
-            Platform current = JumpTowerCourse.start();
+            Platform current = JumpUpCourse.start();
             Point player = new Point(WORLD_WIDTH / 2, 0);
             for (int height = 0; height <= 40; height++) {
-                Platform next = JumpTowerCourse.next(random, current, player, height);
+                Platform next = JumpUpCourse.next(random, current, player, height);
                 total++;
 
                 String where = "시드 " + seed + ", 높이 " + height;
                 assertEquals(height + 1, next.level(), where);
-                assertEquals(JumpTowerCourse.widthAt(height), next.width(), where);
+                assertEquals(JumpUpCourse.widthAt(height), next.width(), where);
                 double rise = next.top() - current.top();
                 assertTrue(rise >= RISE_MIN - 1e-9 && rise <= RISE_MAX + 1e-9, where);
                 // 1P·2P 존을 벗어나지 않습니다.
-                assertTrue(next.left() >= JumpTowerCourse.zoneLeft(next.level()) - 1e-9, where);
-                assertTrue(next.right() <= JumpTowerCourse.zoneRight(next.level()) + 1e-9, where);
+                assertTrue(next.left() >= JumpUpCourse.zoneLeft(next.level()) - 1e-9, where);
+                assertTrue(next.right() <= JumpUpCourse.zoneRight(next.level()) + 1e-9, where);
                 if (height < SPIKE_START_STAGE) {
                     assertNull(next.spikeSide(), where);
                 }
@@ -134,10 +134,10 @@ class JumpTowerCourseTests {
     @Test
     // 처음 시작 자리(시작 발판 가운데)에서는 어떤 시드든 위치 조정 없이 바로 닿습니다.
     void firstPlatformIsReachableDirectlyFromTheStart() {
-        Platform start = JumpTowerCourse.start();
+        Platform start = JumpUpCourse.start();
         Point player = new Point(start.left() + start.width() / 2, start.top());
         for (long seed = 0; seed < 200; seed++) {
-            Platform next = JumpTowerCourse.next(new SplittableRandom(seed), start, player, 0);
+            Platform next = JumpUpCourse.next(new SplittableRandom(seed), start, player, 0);
             assertTrue(reachableFrom(start, next, player), "시드 " + seed);
         }
     }
@@ -147,19 +147,19 @@ class JumpTowerCourseTests {
     // 이런 발판은 만들지 않습니다. 가운데 선 가까운 발판은 건널 수 있습니다.
     void platformsThatCannotBeCrossedAreRejected() {
         Platform walledIn = new Platform(31, 0, 90, 2.5, "RIGHT", 1);
-        assertFalse(JumpTowerCourse.crossable(walledIn, 32));
+        assertFalse(JumpUpCourse.crossable(walledIn, 32));
         Platform nearMiddle = new Platform(31, ZONE_WIDTH - 3, 90, 2.5, null, 0);
-        assertTrue(JumpTowerCourse.crossable(nearMiddle, 32));
+        assertTrue(JumpUpCourse.crossable(nearMiddle, 32));
     }
 
     @Test
     // 존 바깥쪽 끝에 선 사람에게도 다음 발판을 만듭니다. 바로 닿지 않으면 같은 발판 위에서 위치를 옮긴 뒤 닿습니다.
     void playersAtTheOuterEndStillGetAReachablePlatform() {
         Platform outer = new Platform(31, 0, 90, 5, null, 0);
-        assertTrue(JumpTowerCourse.crossable(outer, 32));
+        assertTrue(JumpUpCourse.crossable(outer, 32));
         Point atWall = new Point(PLAYER_WIDTH / 2, outer.top());
         for (long seed = 0; seed < 20; seed++) {
-            Platform next = JumpTowerCourse.next(new SplittableRandom(seed), outer, atWall, 32);
+            Platform next = JumpUpCourse.next(new SplittableRandom(seed), outer, atWall, 32);
             assertTrue(next.left() >= ZONE_WIDTH - 1e-9, "시드 " + seed);
             assertTrue(reachableAfterMoving(outer, next, atWall), "시드 " + seed);
         }
@@ -172,12 +172,12 @@ class JumpTowerCourseTests {
         // 높이 단계 height-1에서 만드는 건너기 발판은 height번째 발판이며, 존과 너비·가시는 높이로 정해집니다.
         // 위치는 간격 후보(CROSSING_GAPS)로만 달라지므로 모든 간격을 직접 만들어 확인합니다.
         for (int height = 1; height <= 40; height++) {
-            double width = JumpTowerCourse.widthAt(height - 1);
-            JumpDirection toward = JumpTowerCourse.towardZone(height);
-            for (double gap : JumpTowerCourse.CROSSING_GAPS) {
+            double width = JumpUpCourse.widthAt(height - 1);
+            JumpDirection toward = JumpUpCourse.towardZone(height);
+            for (double gap : JumpUpCourse.CROSSING_GAPS) {
                 double left =
                     toward == JumpDirection.LEFT ? ZONE_WIDTH - gap - width : ZONE_WIDTH + gap;
-                for (boolean spiky : List.of(false, JumpTowerCourse.spikesAt(height - 1))) {
+                for (boolean spiky : List.of(false, JumpUpCourse.spikesAt(height - 1))) {
                     Platform crossing = new Platform(
                         height,
                         left,
@@ -187,7 +187,7 @@ class JumpTowerCourseTests {
                         spiky ? SPIKE_MIN_WIDTH : 0
                     );
                     String where = "높이 " + height + ", 간격 " + gap + ", 가시 " + spiky;
-                    assertTrue(JumpTowerCourse.crossable(crossing, height), where);
+                    assertTrue(JumpUpCourse.crossable(crossing, height), where);
                 }
             }
         }
@@ -196,12 +196,12 @@ class JumpTowerCourseTests {
     @Test
     // 같은 난수 시드면 같은 발판이 나와 판을 재현할 수 있습니다.
     void sameSeedMakesTheSamePlatform() {
-        Platform start = JumpTowerCourse.start();
+        Platform start = JumpUpCourse.start();
         Point player = new Point(7, 0);
         for (long seed = 0; seed < 20; seed++) {
             assertEquals(
-                JumpTowerCourse.next(new SplittableRandom(seed), start, player, 3),
-                JumpTowerCourse.next(new SplittableRandom(seed), start, player, 3)
+                JumpUpCourse.next(new SplittableRandom(seed), start, player, 3),
+                JumpUpCourse.next(new SplittableRandom(seed), start, player, 3)
             );
         }
     }
@@ -210,7 +210,7 @@ class JumpTowerCourseTests {
     private static boolean reachableFrom(Platform current, Platform next, Point player) {
         for (JumpDirection direction : JumpDirection.values()) {
             if (
-                JumpTowerCourse.hasLandingWindow(
+                JumpUpCourse.hasLandingWindow(
                     current,
                     next,
                     player,
@@ -227,13 +227,13 @@ class JumpTowerCourseTests {
 
     // 바로 닿지 않을 때: 짧은 위치 조정 점프 한 번 뒤, 또는 같은 발판의 다른 안전한 자리(여러 번 옮겨 감)에서 닿는지 확인합니다.
     private static boolean reachableAfterMoving(Platform current, Platform next, Point player) {
-        boolean viaHop = JumpTowerCourse.hopStarts(current, player)
+        boolean viaHop = JumpUpCourse.hopStarts(current, player)
             .stream()
             .anyMatch(spot -> reachableFrom(current, next, spot.at()));
         if (viaHop) {
             return true;
         }
-        return JumpTowerCourse.standingSpots(current, JumpDirection.LEFT)
+        return JumpUpCourse.standingSpots(current, JumpDirection.LEFT)
             .stream()
             .anyMatch(spot -> reachableFrom(current, next, spot));
     }
@@ -244,8 +244,7 @@ class JumpTowerCourseTests {
             double x = platform.left() - 0.49 + random.nextDouble() * (platform.width() + 0.98);
             boolean insideWalls = x >= PLAYER_WIDTH / 2 && x <= WORLD_WIDTH - PLAYER_WIDTH / 2;
             if (
-                insideWalls &&
-                !JumpTowerSimulator.touchesSpike(x, platform.top(), List.of(platform))
+                insideWalls && !JumpUpSimulator.touchesSpike(x, platform.top(), List.of(platform))
             ) {
                 return new Point(x, platform.top());
             }

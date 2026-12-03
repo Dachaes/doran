@@ -1,7 +1,7 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
 /**
- * 점프 타워의 물리값과 발판 생성 수치를 한곳에 모은 상수 모음입니다. 손맛을 조정할 때는 이 파일만 고칩니다.
+ * 점프 업의 물리값과 발판 생성 수치를 한곳에 모은 상수 모음입니다. 손맛을 조정할 때는 이 파일만 고칩니다.
  *
  * <p>단위: 모든 길이는 플레이어 크기의 배수로 적습니다. 서버 좌표 1.0은 플레이어 너비 1배입니다.
  * 서버는 화면 크기와 관계없이 이 논리 좌표로만 계산하고, 화면은 받은 좌표를 확대·축소해 그립니다.
@@ -20,9 +20,9 @@ package com.example.backend.jumptower;
  *   <li>난이도는 발판 너비(…_PLATFORM_WIDTH, SHRINK_…), 가시(SPIKE_…), 생성 여유(PLANNED_MAX_POWER 등)로 조정합니다.</li>
  * </ul>
  */
-public final class JumpTowerPhysics {
+public final class JumpUpPhysics {
 
-    private JumpTowerPhysics() {}
+    private JumpUpPhysics() {}
 
     // ── 크기 ────────────────────────────────────────────────
     // 모든 길이의 기준입니다. 너비 1, 키 1.2인 캐릭터입니다.
@@ -32,7 +32,7 @@ public final class JumpTowerPhysics {
     // 화면을 반으로 나눠 왼쪽 절반은 1P 존, 오른쪽 절반은 2P 존으로 씁니다(ZONE_WIDTH).
     // 한 존(9배)에 가장 넓은 발판(5배)을 두고도 좌우로 4배만큼 위치를 바꿀 수 있도록 18배로 정했습니다.
     // 존 바깥쪽 벽 근처에서는 반대 존까지 바로 건너기 어려우므로, 발판 생성이 한 단계 앞을 확인해
-    // 건널 수 있는 발판만 만듭니다(JumpTowerCourse). 값을 바꾸면 JumpTowerCourseTests로 다시 확인하세요.
+    // 건널 수 있는 발판만 만듭니다(JumpUpCourse). 값을 바꾸면 JumpUpCourseTests로 다시 확인하세요.
     public static final double WORLD_WIDTH = 18 * PLAYER_WIDTH;
     // 한 사람의 존 너비입니다. 1P가 올라갈 발판은 [0, ZONE_WIDTH], 2P가 올라갈 발판은 [ZONE_WIDTH, WORLD_WIDTH]
     // 안에만 만들어 두 사람이 좌우 대칭인 조건에서 겨루게 합니다. 시작 발판만 가운데에 걸쳐 놓습니다.

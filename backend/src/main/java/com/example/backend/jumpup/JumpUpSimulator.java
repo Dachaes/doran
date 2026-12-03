@@ -1,23 +1,23 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
-import static com.example.backend.jumptower.JumpTowerPhysics.BOUNCE;
-import static com.example.backend.jumptower.JumpTowerPhysics.GRAVITY;
-import static com.example.backend.jumptower.JumpTowerPhysics.MAX_FLIGHT_SECONDS;
-import static com.example.backend.jumptower.JumpTowerPhysics.PLAYER_HEIGHT;
-import static com.example.backend.jumptower.JumpTowerPhysics.PLAYER_WIDTH;
-import static com.example.backend.jumptower.JumpTowerPhysics.SPIKE_HEIGHT;
-import static com.example.backend.jumptower.JumpTowerPhysics.STEPS_PER_FRAME;
-import static com.example.backend.jumptower.JumpTowerPhysics.STEP_SECONDS;
-import static com.example.backend.jumptower.JumpTowerPhysics.WORLD_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.BOUNCE;
+import static com.example.backend.jumpup.JumpUpPhysics.GRAVITY;
+import static com.example.backend.jumpup.JumpUpPhysics.MAX_FLIGHT_SECONDS;
+import static com.example.backend.jumpup.JumpUpPhysics.PLAYER_HEIGHT;
+import static com.example.backend.jumpup.JumpUpPhysics.PLAYER_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.SPIKE_HEIGHT;
+import static com.example.backend.jumpup.JumpUpPhysics.STEPS_PER_FRAME;
+import static com.example.backend.jumpup.JumpUpPhysics.STEP_SECONDS;
+import static com.example.backend.jumpup.JumpUpPhysics.WORLD_WIDTH;
 
-import com.example.backend.jumptower.JumpTowerState.Platform;
-import com.example.backend.jumptower.JumpTowerState.Point;
+import com.example.backend.jumpup.JumpUpState.Platform;
+import com.example.backend.jumpup.JumpUpState.Point;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * 점프 한 번을 고정 시간 간격(STEP_SECONDS)으로 시뮬레이션합니다. 상태를 갖지 않는 순수 계산입니다.
- * 판(JumpTowerMatch)과 발판 생성기(JumpTowerCourse)가 같은 계산을 쓰므로,
+ * 판(JumpUpMatch)과 발판 생성기(JumpUpCourse)가 같은 계산을 쓰므로,
  * 생성기가 "닿는다"고 확인한 궤적과 실제 점프의 궤적이 똑같습니다.
  *
  * <p>한 간격의 처리 순서
@@ -30,13 +30,13 @@ import java.util.List;
  * 가로와 세로를 나누어 움직이면 모서리에 비스듬히 부딪혀도 어느 면에 닿았는지 분명해집니다.
  * 한 간격 안의 세로 이동은 포물선 공식(y + vy·t − g·t²/2)으로 계산해 간격 크기에 따른 오차가 없습니다.
  */
-final class JumpTowerSimulator {
+final class JumpUpSimulator {
 
     // 실수 계산 오차 때문에 "딱 맞닿은" 상태를 겹침으로 오해하지 않도록 두는 아주 작은 여유입니다.
     private static final double EPSILON = 1e-9;
     private static final double HALF_WIDTH = PLAYER_WIDTH / 2;
 
-    private JumpTowerSimulator() {}
+    private JumpUpSimulator() {}
 
     enum Outcome {
         // 어느 발판의 윗면에 안전하게 섰습니다. 어느 발판인지는 Flight.landedOn입니다.
@@ -70,8 +70,8 @@ final class JumpTowerSimulator {
     ) {
         double x = start.x();
         double y = start.y();
-        double vx = direction.sign() * JumpTowerPhysics.speedX(power);
-        double vy = JumpTowerPhysics.speedY(power);
+        double vx = direction.sign() * JumpUpPhysics.speedX(power);
+        double vy = JumpUpPhysics.speedY(power);
         double dt = STEP_SECONDS;
         List<Point> frames = new ArrayList<>();
         frames.add(rounded(x, y));

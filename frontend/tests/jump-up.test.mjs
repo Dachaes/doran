@@ -5,23 +5,23 @@ import {
   directionFromKey,
   directionFromPointer,
   framePosition,
-  isJumpTowerState,
+  isJumpUpState,
   jumpPhase,
-  jumpTowerHud,
-  jumpTowerNotices,
-  jumpTowerResult,
-  jumpTowerScene,
+  jumpUpHud,
+  jumpUpNotices,
+  jumpUpResult,
+  jumpUpScene,
   NOTICE_MILLIS,
   screenY,
   spikePath,
   zoneBounds,
-} from '../src/features/jump-tower/model.ts'
+} from '../src/features/jump-up/model.ts'
 import { isRoomSnapshot } from '../src/features/room/model/roomSnapshot.ts'
 import { decodeRoomMessage } from '../src/features/room/realtime/protocol.ts'
 import { gameInfo, gameName, isGameType, roomPath } from '../src/features/room/model/gameType.ts'
 import { games } from '../src/features/home/catalog/games.ts'
 
-// 서버 JumpTowerPhysics 상수와 같은 고정 크기입니다(플레이어 너비 = 1).
+// 서버 JumpUpPhysics 상수와 같은 고정 크기입니다(플레이어 너비 = 1).
 const world = {
   width: 18,
   viewHeight: 16,
@@ -115,14 +115,14 @@ const fell = {
 }
 const room = {
   code: 'ABCDEF',
-  gameType: 'jump-tower',
+  gameType: 'jump-up',
   status: 'playing',
   revision: 3,
   gameNumber: 1,
   rematchReadyPlayerIds: [],
   readyPlayerIds: [],
   othello: null,
-  jumpTower: game,
+  jumpUp: game,
   players: [
     { playerId: 'host', nickname: '민서', color: 'black' },
     { playerId: 'guest', nickname: '지훈', color: 'white' },
@@ -137,10 +137,10 @@ const room = {
   closeReason: null,
 }
 
-test('server jump tower states are accepted only with consistent platforms, turns and results', () => {
-  assert.equal(isJumpTowerState(game, playerIds), true)
-  assert.equal(isJumpTowerState(landed, playerIds), true)
-  assert.equal(isJumpTowerState(fell, playerIds), true)
+test('server jump up states are accepted only with consistent platforms, turns and results', () => {
+  assert.equal(isJumpUpState(game, playerIds), true)
+  assert.equal(isJumpUpState(landed, playerIds), true)
+  assert.equal(isJumpUpState(fell, playerIds), true)
   for (const invalid of [
     null,
     { ...game, world: { ...world, width: 0 } },
@@ -178,11 +178,11 @@ test('server jump tower states are accepted only with consistent platforms, turn
     { ...fell, endReason: 'spike' },
     { ...fell, endReason: 'forfeit' },
   ]) {
-    assert.equal(isJumpTowerState(invalid, playerIds), false, JSON.stringify(invalid)?.slice(0, 80))
+    assert.equal(isJumpUpState(invalid, playerIds), false, JSON.stringify(invalid)?.slice(0, 80))
   }
 })
 
-test('forfeited jump tower states are won by the player who did not forfeit', () => {
+test('forfeited jump up states are won by the player who did not forfeit', () => {
   const forfeited = {
     ...landed,
     currentPlayerId: null,
@@ -190,16 +190,13 @@ test('forfeited jump tower states are won by the player who did not forfeit', ()
     winnerPlayerId: 'host',
     endReason: 'forfeit',
   }
-  assert.equal(isJumpTowerState(forfeited, playerIds, 'guest'), true)
-  assert.equal(isJumpTowerState(forfeited, playerIds), false)
-  assert.equal(
-    isJumpTowerState({ ...forfeited, winnerPlayerId: 'guest' }, playerIds, 'guest'),
-    false,
-  )
-  assert.equal(isJumpTowerState({ ...forfeited, endReason: 'fall' }, playerIds, 'guest'), false)
+  assert.equal(isJumpUpState(forfeited, playerIds, 'guest'), true)
+  assert.equal(isJumpUpState(forfeited, playerIds), false)
+  assert.equal(isJumpUpState({ ...forfeited, winnerPlayerId: 'guest' }, playerIds, 'guest'), false)
+  assert.equal(isJumpUpState({ ...forfeited, endReason: 'fall' }, playerIds, 'guest'), false)
   // 첫 점프 전에도 기권할 수 있습니다.
   assert.equal(
-    isJumpTowerState({ ...forfeited, ...game, ...forfeitFields('guest') }, playerIds, 'host'),
+    isJumpUpState({ ...forfeited, ...game, ...forfeitFields('guest') }, playerIds, 'host'),
     true,
   )
 })
@@ -231,7 +228,7 @@ test('playback interpolates between server trajectory points and ends on the las
 
 test('the scene flies over the old platforms, then raises the camera onto the new pair', () => {
   // 재생할 점프가 없으면 서버 최신 상태 그대로입니다. 화면 아래 끝은 지금 발판보다 cameraBelow만큼 아래입니다.
-  const still = jumpTowerScene(landed, null)
+  const still = jumpUpScene(landed, null)
   assert.equal(still.cameraBottom, 0)
   assert.deepEqual(still.player, landed.player)
   assert.deepEqual(
@@ -242,7 +239,7 @@ test('the scene flies over the old platforms, then raises the camera onto the ne
     ],
   )
   // 날아가는 동안에는 점프를 시작할 때의 발판·카메라를 씁니다.
-  const flying = jumpTowerScene(landed, 50)
+  const flying = jumpUpScene(landed, 50)
   assert.equal(flying.cameraBottom, -3)
   assert.deepEqual(flying.player, { x: 7.5, y: 2 })
   assert.deepEqual(
@@ -250,7 +247,7 @@ test('the scene flies over the old platforms, then raises the camera onto the ne
     [0, 1],
   )
   // 안착 뒤에는 카메라가 올라가며 지나온 발판이 흐려지고 새 발판이 나타납니다.
-  const settling = jumpTowerScene(landed, 130 + 250)
+  const settling = jumpUpScene(landed, 130 + 250)
   assert.ok(settling.cameraBottom > -3 && settling.cameraBottom < 0)
   assert.deepEqual(settling.player, { x: 9.5, y: 3 })
   const [old, stand, fresh] = settling.platforms
@@ -258,9 +255,9 @@ test('the scene flies over the old platforms, then raises the camera onto the ne
   assert.ok(old.opacity > 0 && old.opacity < 1)
   assert.equal(stand.opacity, 1)
   assert.ok(Math.abs(old.opacity + fresh.opacity - 1) < 1e-9)
-  assert.deepEqual(jumpTowerScene(landed, 630), still)
+  assert.deepEqual(jumpUpScene(landed, 630), still)
   // 떨어진 판은 발판을 그대로 두고 캐릭터만 화면 아래로 사라집니다.
-  const fallen = jumpTowerScene(fell, 50)
+  const fallen = jumpUpScene(fell, 50)
   assert.equal(fallen.cameraBottom, 0)
   assert.ok(
     screenY(fallen.player.y + world.playerHeight, fallen.cameraBottom, world) > world.viewHeight,
@@ -268,7 +265,7 @@ test('the scene flies over the old platforms, then raises the camera onto the ne
 })
 
 test('the HUD shows pre-jump values while flying and reveals the server result on landing', () => {
-  const flying = jumpTowerHud(landed, 60)
+  const flying = jumpUpHud(landed, 60)
   assert.deepEqual(flying, {
     height: 0,
     currentPlayerId: 'host',
@@ -277,16 +274,16 @@ test('the HUD shows pre-jump values while flying and reveals the server result o
     busy: true,
   })
   // 착지 순간부터 서버 값(높이·차례·안착 횟수)을 보여 주고, 카메라가 멈출 때까지 입력은 막습니다.
-  assert.deepEqual(jumpTowerHud(landed, 130), {
+  assert.deepEqual(jumpUpHud(landed, 130), {
     height: 1,
     currentPlayerId: 'guest',
     landings: [1, 0],
     revealed: true,
     busy: true,
   })
-  assert.equal(jumpTowerHud(landed, 630).busy, false)
-  assert.equal(jumpTowerHud(landed, null).busy, false)
-  assert.equal(jumpTowerHud(game, null).currentPlayerId, 'host')
+  assert.equal(jumpUpHud(landed, 630).busy, false)
+  assert.equal(jumpUpHud(landed, null).busy, false)
+  assert.equal(jumpUpHud(game, null).currentPlayerId, 'host')
   // 같은 발판에 다시 내려앉은 점프는 높이와 차례가 그대로입니다.
   const hopped = {
     ...game,
@@ -294,24 +291,24 @@ test('the HUD shows pre-jump values while flying and reveals the server result o
     jumpCount: 1,
     lastJump: { ...jump, outcome: 'same', settleMillis: 0 },
   }
-  assert.equal(isJumpTowerState(hopped, playerIds), true)
-  assert.equal(jumpTowerHud(hopped, 60).height, 0)
-  assert.equal(jumpTowerHud(hopped, 60).currentPlayerId, 'host')
+  assert.equal(isJumpUpState(hopped, playerIds), true)
+  assert.equal(jumpUpHud(hopped, 60).height, 0)
+  assert.equal(jumpUpHud(hopped, 60).currentPlayerId, 'host')
   // 마지막 점프로 끝난 판은 떨어지는 장면이 끝난 뒤 결과를 보여 줍니다.
-  assert.equal(jumpTowerHud(fell, 10).revealed, false)
-  assert.equal(jumpTowerHud(fell, 10).currentPlayerId, 'guest')
-  assert.equal(jumpTowerHud(fell, 50).revealed, true)
-  assert.equal(jumpTowerHud(fell, 50).currentPlayerId, null)
+  assert.equal(jumpUpHud(fell, 10).revealed, false)
+  assert.equal(jumpUpHud(fell, 10).currentPlayerId, 'guest')
+  assert.equal(jumpUpHud(fell, 50).revealed, true)
+  assert.equal(jumpUpHud(fell, 50).currentPlayerId, null)
 })
 
 test('stage notices appear for a short while after the landing that changed the course', () => {
   const special = { ...jump, spikesBegan: true, narrowed: true }
-  assert.deepEqual(jumpTowerNotices(special, null), [])
-  assert.deepEqual(jumpTowerNotices(special, 60), [])
-  assert.deepEqual(jumpTowerNotices(special, 130), ['가시 등장!', '발판이 좁아졌어요'])
-  assert.deepEqual(jumpTowerNotices(special, 130 + NOTICE_MILLIS), [])
-  assert.deepEqual(jumpTowerNotices(jump, 200), [])
-  assert.deepEqual(jumpTowerNotices({ ...jump, narrowed: true }, 200), ['발판이 좁아졌어요'])
+  assert.deepEqual(jumpUpNotices(special, null), [])
+  assert.deepEqual(jumpUpNotices(special, 60), [])
+  assert.deepEqual(jumpUpNotices(special, 130), ['가시 등장!', '발판이 좁아졌어요'])
+  assert.deepEqual(jumpUpNotices(special, 130 + NOTICE_MILLIS), [])
+  assert.deepEqual(jumpUpNotices(jump, 200), [])
+  assert.deepEqual(jumpUpNotices({ ...jump, narrowed: true }, 200), ['발판이 좁아졌어요'])
 })
 
 test('charge, pointer halves and arrow keys become jump inputs', () => {
@@ -348,56 +345,56 @@ test('spikes are drawn as teeth over the covered end of a platform', () => {
 
 test('results name the winner and why the jumper lost, with the final height', () => {
   const nameOf = id => (id === 'host' ? '민서' : '지훈')
-  assert.equal(jumpTowerResult(game, 'host', nameOf), null)
-  assert.deepEqual(jumpTowerResult(fell, 'host', nameOf), {
+  assert.equal(jumpUpResult(game, 'host', nameOf), null)
+  assert.deepEqual(jumpUpResult(fell, 'host', nameOf), {
     title: '내가 이겼어요!',
     reason: '지훈님이 떨어졌어요.',
     height: '최종 높이 1',
   })
-  assert.deepEqual(jumpTowerResult({ ...fell, endReason: 'spike' }, 'guest', nameOf), {
+  assert.deepEqual(jumpUpResult({ ...fell, endReason: 'spike' }, 'guest', nameOf), {
     title: '민서님이 이겼어요!',
     reason: '내가 가시에 닿았어요.',
     height: '최종 높이 1',
   })
   const forfeited = { ...landed, ...forfeitFields('guest') }
-  assert.equal(jumpTowerResult(forfeited, 'guest', nameOf).reason, null)
+  assert.equal(jumpUpResult(forfeited, 'guest', nameOf).reason, null)
 })
 
-test('room snapshots require jump tower state only after the host starts the game', () => {
+test('room snapshots require jump up state only after the host starts the game', () => {
   assert.equal(isRoomSnapshot(room), true)
-  assert.equal(isRoomSnapshot({ ...room, jumpTower: null }), false)
+  assert.equal(isRoomSnapshot({ ...room, jumpUp: null }), false)
   assert.equal(isRoomSnapshot({ ...room, status: 'finished' }), false)
-  assert.equal(isRoomSnapshot({ ...room, status: 'finished', jumpTower: fell }), true)
-  assert.equal(isRoomSnapshot({ ...room, jumpTower: fell }), false)
-  assert.equal(isRoomSnapshot({ ...room, status: 'waiting', jumpTower: null }), true)
-  // 다른 게임의 상태 필드가 채워져 있어도 점프 타워 방은 jumpTower만 봅니다.
-  assert.equal(isRoomSnapshot({ ...room, jumpTower: null, connectFour: game }), false)
+  assert.equal(isRoomSnapshot({ ...room, status: 'finished', jumpUp: fell }), true)
+  assert.equal(isRoomSnapshot({ ...room, jumpUp: fell }), false)
+  assert.equal(isRoomSnapshot({ ...room, status: 'waiting', jumpUp: null }), true)
+  // 다른 게임의 상태 필드가 채워져 있어도 점프 업 방은 jumpUp만 봅니다.
+  assert.equal(isRoomSnapshot({ ...room, jumpUp: null, connectFour: game }), false)
   // 기권으로 끝난 방은 기권하지 않은 사람이 승자여야 합니다.
   const forfeited = {
     ...room,
     status: 'finished',
     forfeitPlayerId: 'guest',
-    jumpTower: { ...landed, ...forfeitFields('host') },
+    jumpUp: { ...landed, ...forfeitFields('host') },
   }
   assert.equal(isRoomSnapshot(forfeited), true)
   assert.equal(
-    isRoomSnapshot({ ...forfeited, jumpTower: { ...landed, ...forfeitFields('guest') } }),
+    isRoomSnapshot({ ...forfeited, jumpUp: { ...landed, ...forfeitFields('guest') } }),
     false,
   )
-  const moved = { ...room, revision: 4, jumpTower: landed }
+  const moved = { ...room, revision: 4, jumpUp: landed }
   assert.deepEqual(
-    decodeRoomMessage(JSON.stringify({ type: 'room', room: moved })).room.jumpTower,
+    decodeRoomMessage(JSON.stringify({ type: 'room', room: moved })).room.jumpUp,
     landed,
   )
 })
 
-test('jump tower is appended after connect four in the catalog with its own route and texts', () => {
-  const index = games.findIndex(game => game.id === 'jump-tower')
-  assert.equal(games[index].path, '/games/jump-tower')
+test('jump up is appended after connect four in the catalog with its own route and texts', () => {
+  const index = games.findIndex(game => game.id === 'jump-up')
+  assert.equal(games[index].path, '/games/jump-up')
   assert.equal(games[index - 1].id, 'connect-four')
-  assert.equal(isGameType('jump-tower'), true)
-  assert.equal(gameName('jump-tower'), '점프 타워')
-  assert.equal(gameInfo['jump-tower'].stones, false)
-  assert.ok(gameInfo['jump-tower'].genres.includes('순발력'))
-  assert.equal(roomPath('jump-tower', room.code), '/games/jump-tower/room/ABCDEF')
+  assert.equal(isGameType('jump-up'), true)
+  assert.equal(gameName('jump-up'), '점프 업')
+  assert.equal(gameInfo['jump-up'].stones, false)
+  assert.ok(gameInfo['jump-up'].genres.includes('순발력'))
+  assert.equal(roomPath('jump-up', room.code), '/games/jump-up/room/ABCDEF')
 })

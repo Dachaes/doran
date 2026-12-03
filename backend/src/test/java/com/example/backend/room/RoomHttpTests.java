@@ -677,21 +677,21 @@ class RoomHttpTests {
     }
 
     @Test
-    // 점프 타워는 /jumps 경로로 방향과 누른 시간만 보내고, 서버가 계산한 궤적과 결과를 JSON으로 받습니다.
-    void jumpTowerHttpSendsDirectionAndChargeOnTheJumpsRoute() throws Exception {
-        String base = "/api/games/jump-tower/rooms";
+    // 점프 업은 /jumps 경로로 방향과 누른 시간만 보내고, 서버가 계산한 궤적과 결과를 JSON으로 받습니다.
+    void jumpUpHttpSendsDirectionAndChargeOnTheJumpsRoute() throws Exception {
+        String base = "/api/games/jump-up/rooms";
         var created = json.readTree(
             call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
         );
         String code = created.path("room").path("code").asString();
         String hostToken = created.path("token").asString();
-        assertTrue(created.path("room").path("jumpTower").isNull());
+        assertTrue(created.path("room").path("jumpUp").isNull());
         base += "/" + code;
         var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
         assertEquals(201, joined.statusCode());
         String guestToken = json.readTree(joined.body()).path("token").asString();
         var started = readyAndStart(base, hostToken, guestToken);
-        var tower = started.path("jumpTower");
+        var tower = started.path("jumpUp");
         assertEquals(0, tower.path("height").asInt());
         assertEquals(2, tower.path("platforms").size());
         assertEquals(18.0, tower.path("world").path("width").asDouble());
@@ -729,14 +729,14 @@ class RoomHttpTests {
             var jumped = call(hostDevice, "POST", base + "/jumps", jump, hostToken);
             assertEquals(200, jumped.statusCode());
             var state = json.readTree(jumped.body());
-            var lastJump = state.path("jumpTower").path("lastJump");
+            var lastJump = state.path("jumpUp").path("lastJump");
             assertEquals(1, lastJump.path("number").asInt());
             assertEquals("LEFT", lastJump.path("direction").asString());
             assertEquals(0.0, lastJump.path("chargeMillis").asDouble());
             assertTrue(lastJump.path("frames").size() > 1);
             assertTrue(lastJump.path("frames").get(0).has("x"));
             assertTrue(lastJump.path("durationMillis").asLong() > 0);
-            assertEquals(1, state.path("jumpTower").path("jumpCount").asInt());
+            assertEquals(1, state.path("jumpUp").path("jumpCount").asInt());
             assertTrue(state.path("connectFour").isNull());
             assertFalse(jumped.body().contains("token"));
         } finally {

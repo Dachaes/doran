@@ -2,20 +2,20 @@ package com.example.backend.room;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.example.backend.cakestack.CakeStackState;
 import com.example.backend.room.RoomDtos.*;
+import com.example.backend.stacktower.StackTowerState;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 
-// 케이크 쌓기 방의 입력 검증·차례·시작 대기·재대결 흐름을 서비스 단위로 검사합니다. 층 규칙은 cakestack 패키지 테스트가 맡습니다.
-class CakeStackRoomTests {
+// 스택 타워 방의 입력 검증·차례·시작 대기·재대결 흐름을 서비스 단위로 검사합니다. 층 규칙은 stacktower 패키지 테스트가 맡습니다.
+class StackTowerRoomTests {
 
     private final MutableClock clock = new MutableClock();
     private final RoomService rooms = new RoomService(clock);
-    private final Admission host = rooms.create("host", "cake-stack");
+    private final Admission host = rooms.create("host", "stack-tower");
     private final String code = host.room().code();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
 
@@ -27,8 +27,8 @@ class CakeStackRoomTests {
     private void begin() {
         rooms.subscribe(code, host.token(), ignored -> {});
         rooms.subscribe(code, guest.token(), ignored -> {});
-        rooms.tickRooms(com.example.backend.game.GameType.CAKE_STACK);
-        clock.now = state().cakeStack().moving().startsAt();
+        rooms.tickRooms(com.example.backend.game.GameType.STACK_TOWER);
+        clock.now = state().stackTower().moving().startsAt();
     }
 
     private String tokenOf(String playerId) {
@@ -37,7 +37,7 @@ class CakeStackRoomTests {
 
     private DropRequest request() {
         RoomView room = state();
-        return new DropRequest(room.gameNumber(), room.cakeStack().dropCount());
+        return new DropRequest(room.gameNumber(), room.stackTower().dropCount());
     }
 
     private String errorCode(Runnable action) {
@@ -45,17 +45,17 @@ class CakeStackRoomTests {
     }
 
     @Test
-    // 시작하면 케이크 쌓기 상태만 생기고 방장이 1P로 먼저 쌓습니다. 출발 시각은 첫 tick에서 정해집니다.
-    void startingCreatesOnlyCakeStackStateWithHostFirst() {
+    // 시작하면 스택 타워 상태만 생기고 방장이 1P로 먼저 쌓습니다. 출발 시각은 첫 tick에서 정해집니다.
+    void startingCreatesOnlyStackTowerStateWithHostFirst() {
         RoomView started = guest.room();
-        assertEquals("cake-stack", started.gameType());
-        assertNotNull(started.cakeStack());
-        assertNull(started.jumpTower());
+        assertEquals("stack-tower", started.gameType());
+        assertNotNull(started.stackTower());
+        assertNull(started.jumpUp());
         assertNull(started.othello());
-        assertEquals(host.playerId(), started.cakeStack().currentPlayerId());
-        assertNull(started.cakeStack().moving().startsAt());
+        assertEquals(host.playerId(), started.stackTower().currentPlayerId());
+        assertNull(started.stackTower().moving().startsAt());
         begin();
-        assertNotNull(state().cakeStack().moving().startsAt());
+        assertNotNull(state().stackTower().moving().startsAt());
     }
 
     @Test
@@ -78,7 +78,7 @@ class CakeStackRoomTests {
         );
         assertEquals("STALE_GAME", errorCode(() -> rooms.drop(code, token, new DropRequest(2, 0))));
         assertEquals("STALE_ROOM", errorCode(() -> rooms.drop(code, token, new DropRequest(1, 3))));
-        assertEquals(0, state().cakeStack().dropCount());
+        assertEquals(0, state().stackTower().dropCount());
     }
 
     @Test
@@ -91,7 +91,7 @@ class CakeStackRoomTests {
             "BLOCK_NOT_MOVING",
             errorCode(() -> rooms.drop(code, host.token(), request()))
         );
-        assertEquals(0, state().cakeStack().dropCount());
+        assertEquals(0, state().stackTower().dropCount());
     }
 
     @Test
@@ -100,7 +100,7 @@ class CakeStackRoomTests {
         begin();
         DropRequest first = request();
         RoomView after = rooms.drop(code, host.token(), first);
-        CakeStackState game = after.cakeStack();
+        StackTowerState game = after.stackTower();
         assertEquals(1, game.dropCount());
         assertEquals(guest.playerId(), game.currentPlayerId());
         assertNotNull(game.lastDrop());

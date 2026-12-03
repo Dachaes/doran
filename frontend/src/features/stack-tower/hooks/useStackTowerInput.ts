@@ -1,14 +1,14 @@
 import { useGameMutation } from '../../room/hooks/useGameMutation'
 import { useSubmitLock } from '../../room/hooks/useSubmitLock'
 import type { Room, RoomSession } from '../../room/types'
-import { cakeStackApi } from '../api'
+import { stackTowerApi } from '../api'
 
 interface DropInput {
   dropCount: number
 }
 
 // 떨어뜨리기 요청을 관리합니다. 결과(잘림·차례·승패)는 서버 응답으로만 화면에 반영합니다.
-export function useCakeStackInput(
+export function useStackTowerInput(
   room: Room,
   session: RoomSession,
   dropCount: number,
@@ -16,7 +16,7 @@ export function useCakeStackInput(
 ) {
   const submit = useSubmitLock()
   const mutation = useGameMutation(room.code, session, (input: DropInput) =>
-    cakeStackApi.drop(room.code, session, { ...input, gameNumber: room.gameNumber }),
+    stackTowerApi.drop(room.code, session, { ...input, gameNumber: room.gameNumber }),
   )
 
   // 잠금으로 같은 횟수의 입력을 두 번 보내지 않습니다. 서버도 dropCount로 중복을 거절합니다.

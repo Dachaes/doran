@@ -1,4 +1,4 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
 // 점프 방향입니다. 화면 왼쪽을 누르면 LEFT, 오른쪽을 누르면 RIGHT를 보냅니다.
 // sign은 가로 속도의 부호(왼쪽 -1, 오른쪽 +1)입니다.

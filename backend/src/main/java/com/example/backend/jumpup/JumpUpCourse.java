@@ -1,38 +1,38 @@
-package com.example.backend.jumptower;
+package com.example.backend.jumpup;
 
-import static com.example.backend.jumptower.JumpTowerPhysics.APEX_CLEARANCE;
-import static com.example.backend.jumptower.JumpTowerPhysics.CAMERA_BELOW;
-import static com.example.backend.jumptower.JumpTowerPhysics.GENERATION_ATTEMPTS;
-import static com.example.backend.jumptower.JumpTowerPhysics.GRAVITY;
-import static com.example.backend.jumptower.JumpTowerPhysics.HOP_ATTEMPTS;
-import static com.example.backend.jumptower.JumpTowerPhysics.HOP_MAX_POWER;
-import static com.example.backend.jumptower.JumpTowerPhysics.HOP_POWER_STEP;
-import static com.example.backend.jumptower.JumpTowerPhysics.LANDING_EDGE_MARGIN;
-import static com.example.backend.jumptower.JumpTowerPhysics.MAX_PLATFORM_WIDTH;
-import static com.example.backend.jumptower.JumpTowerPhysics.MAX_SPEED_Y;
-import static com.example.backend.jumptower.JumpTowerPhysics.MIN_PLATFORM_WIDTH;
-import static com.example.backend.jumptower.JumpTowerPhysics.MIN_SPEED_Y;
-import static com.example.backend.jumptower.JumpTowerPhysics.PLANNED_MAX_POWER;
-import static com.example.backend.jumptower.JumpTowerPhysics.PLAYER_WIDTH;
-import static com.example.backend.jumptower.JumpTowerPhysics.POWER_SCAN_STEP;
-import static com.example.backend.jumptower.JumpTowerPhysics.POWER_TOLERANCE;
-import static com.example.backend.jumptower.JumpTowerPhysics.RISE_MAX;
-import static com.example.backend.jumptower.JumpTowerPhysics.RISE_MIN;
-import static com.example.backend.jumptower.JumpTowerPhysics.SAFE_MIN_WIDTH;
-import static com.example.backend.jumptower.JumpTowerPhysics.SHRINK_EVERY_STAGES;
-import static com.example.backend.jumptower.JumpTowerPhysics.SHRINK_START_STAGE;
-import static com.example.backend.jumptower.JumpTowerPhysics.SHRINK_STEP;
-import static com.example.backend.jumptower.JumpTowerPhysics.SPIKE_CHANCE;
-import static com.example.backend.jumptower.JumpTowerPhysics.SPIKE_MAX_WIDTH;
-import static com.example.backend.jumptower.JumpTowerPhysics.SPIKE_MIN_WIDTH;
-import static com.example.backend.jumptower.JumpTowerPhysics.SPIKE_START_STAGE;
-import static com.example.backend.jumptower.JumpTowerPhysics.WORLD_WIDTH;
-import static com.example.backend.jumptower.JumpTowerPhysics.ZONE_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.APEX_CLEARANCE;
+import static com.example.backend.jumpup.JumpUpPhysics.CAMERA_BELOW;
+import static com.example.backend.jumpup.JumpUpPhysics.GENERATION_ATTEMPTS;
+import static com.example.backend.jumpup.JumpUpPhysics.GRAVITY;
+import static com.example.backend.jumpup.JumpUpPhysics.HOP_ATTEMPTS;
+import static com.example.backend.jumpup.JumpUpPhysics.HOP_MAX_POWER;
+import static com.example.backend.jumpup.JumpUpPhysics.HOP_POWER_STEP;
+import static com.example.backend.jumpup.JumpUpPhysics.LANDING_EDGE_MARGIN;
+import static com.example.backend.jumpup.JumpUpPhysics.MAX_PLATFORM_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.MAX_SPEED_Y;
+import static com.example.backend.jumpup.JumpUpPhysics.MIN_PLATFORM_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.MIN_SPEED_Y;
+import static com.example.backend.jumpup.JumpUpPhysics.PLANNED_MAX_POWER;
+import static com.example.backend.jumpup.JumpUpPhysics.PLAYER_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.POWER_SCAN_STEP;
+import static com.example.backend.jumpup.JumpUpPhysics.POWER_TOLERANCE;
+import static com.example.backend.jumpup.JumpUpPhysics.RISE_MAX;
+import static com.example.backend.jumpup.JumpUpPhysics.RISE_MIN;
+import static com.example.backend.jumpup.JumpUpPhysics.SAFE_MIN_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.SHRINK_EVERY_STAGES;
+import static com.example.backend.jumpup.JumpUpPhysics.SHRINK_START_STAGE;
+import static com.example.backend.jumpup.JumpUpPhysics.SHRINK_STEP;
+import static com.example.backend.jumpup.JumpUpPhysics.SPIKE_CHANCE;
+import static com.example.backend.jumpup.JumpUpPhysics.SPIKE_MAX_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.SPIKE_MIN_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.SPIKE_START_STAGE;
+import static com.example.backend.jumpup.JumpUpPhysics.WORLD_WIDTH;
+import static com.example.backend.jumpup.JumpUpPhysics.ZONE_WIDTH;
 
-import com.example.backend.jumptower.JumpTowerSimulator.Flight;
-import com.example.backend.jumptower.JumpTowerSimulator.Outcome;
-import com.example.backend.jumptower.JumpTowerState.Platform;
-import com.example.backend.jumptower.JumpTowerState.Point;
+import com.example.backend.jumpup.JumpUpSimulator.Flight;
+import com.example.backend.jumpup.JumpUpSimulator.Outcome;
+import com.example.backend.jumpup.JumpUpState.Platform;
+import com.example.backend.jumpup.JumpUpState.Point;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -68,7 +68,7 @@ import java.util.random.RandomGenerator;
  *       직전 발판을 만들 때 한 단계 앞 확인을 했으므로 이 배치는 항상 있습니다.</li>
  * </ol>
  */
-final class JumpTowerCourse {
+final class JumpUpCourse {
 
     private static final double EPSILON = 1e-9;
     // 정해진 후보를 고를 때 높이 차이·힘·착지 위치를 나누는 칸 수입니다.
@@ -79,7 +79,7 @@ final class JumpTowerCourse {
     // 건너기 출발 자리를 지금 발판 위에서 고르는 간격입니다.
     private static final double SPOT_STEP = 0.25;
 
-    private JumpTowerCourse() {}
+    private JumpUpCourse() {}
 
     // 첫 판의 시작 발판입니다. 가장 넓은 너비로 화면 가운데에 놓고 가시는 두지 않습니다.
     static Platform start() {
@@ -170,7 +170,7 @@ final class JumpTowerCourse {
             return found;
         }
         // 직전 발판을 만들 때 crossable로 확인했으므로 생성기가 만든 발판에서는 일어나지 않습니다
-        // (JumpTowerCourseTests가 여러 시드로 탑을 쌓아 확인).
+        // (JumpUpCourseTests가 여러 시드로 탑을 쌓아 확인).
         throw new IllegalStateException("닿을 수 있는 다음 발판을 만들지 못했습니다.");
     }
 
@@ -178,7 +178,7 @@ final class JumpTowerCourse {
      * 존 바깥쪽 끝에 선 경우에 쓰는 가장 쉬운 다음 발판입니다. 없으면 null입니다.
      * 다음 발판의 존에서 가운데 선 가까이(CROSSING_GAPS만큼 띄워) 가장 낮은 높이(RISE_MIN)에 놓고, 가시는 먼 쪽 끝에 둡니다.
      * 지금 발판의 안전한 자리를 가운데 선 쪽부터 차례로 출발점으로 삼아, 여유 마진을 두고 닿는 첫 배치를 고릅니다.
-     * 같은 입력이면 항상 같은 결과입니다. 이렇게 만든 발판은 다시 반대 존으로 건널 수 있습니다(JumpTowerCourseTests가
+     * 같은 입력이면 항상 같은 결과입니다. 이렇게 만든 발판은 다시 반대 존으로 건널 수 있습니다(JumpUpCourseTests가
      * 모든 너비·가시·간격 조합으로 확인).
      */
     static Platform crossing(Platform current, int height, boolean spiky) {
@@ -413,7 +413,7 @@ final class JumpTowerCourse {
         int last = (int) Math.floor(Math.min(PLANNED_MAX_POWER, to) / POWER_SCAN_STEP + EPSILON);
         int run = 0;
         for (int i = first; i <= last; i++) {
-            Flight flight = JumpTowerSimulator.fly(
+            Flight flight = JumpUpSimulator.fly(
                 player,
                 direction,
                 i * POWER_SCAN_STEP,
@@ -437,7 +437,7 @@ final class JumpTowerCourse {
         for (int i = 0; i <= steps; i++) {
             for (JumpDirection direction : JumpDirection.values()) {
                 double power = i * HOP_POWER_STEP;
-                Flight flight = JumpTowerSimulator.fly(
+                Flight flight = JumpUpSimulator.fly(
                     player,
                     direction,
                     power,
@@ -456,7 +456,7 @@ final class JumpTowerCourse {
     // 새 발판 아랫면에 머리를 부딪히는 등 궤적이 바뀌면 그 자리에서 출발하는 계획은 쓸 수 없습니다.
     private static boolean hopStillLands(Platform current, Platform candidate, Start start) {
         Hop hop = start.hop();
-        Flight flight = JumpTowerSimulator.fly(
+        Flight flight = JumpUpSimulator.fly(
             hop.from(),
             hop.direction(),
             hop.power(),
@@ -481,7 +481,7 @@ final class JumpTowerCourse {
         double power,
         double targetTop
     ) {
-        List<Point> frames = JumpTowerSimulator.fly(
+        List<Point> frames = JumpUpSimulator.fly(
             player,
             direction,
             power,

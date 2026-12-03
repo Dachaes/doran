@@ -1,9 +1,8 @@
 package com.example.backend.room;
 
 import com.example.backend.bell.BellState;
-import com.example.backend.cakestack.CakeStackState;
 import com.example.backend.connectfour.ConnectFourState;
-import com.example.backend.jumptower.JumpTowerState;
+import com.example.backend.jumpup.JumpUpState;
 import com.example.backend.memory.MemoryState;
 import com.example.backend.mole.MoleState;
 import com.example.backend.omok.OmokState;
@@ -11,6 +10,7 @@ import com.example.backend.othello.OthelloState;
 import com.example.backend.pong.PongState;
 import com.example.backend.room.recovery.RoomPresence.PresenceView;
 import com.example.backend.snake.SnakeState;
+import com.example.backend.stacktower.StackTowerState;
 import java.time.Instant;
 import java.util.List;
 
@@ -45,7 +45,7 @@ public final class RoomDtos {
     // 커넥트 4는 열(col)만 고르고 놓일 행은 서버가 정하므로 row를 보내지 않아도 되며, 보내도 무시합니다.
     public record MoveRequest(Integer row, Integer col, Integer revision) {}
 
-    // 점프 타워의 점프 입력입니다. 방향(LEFT/RIGHT)과 누른 시간(밀리초)만 받습니다.
+    // 점프 업의 점프 입력입니다. 방향(LEFT/RIGHT)과 누른 시간(밀리초)만 받습니다.
     // 누른 시간이 음수이거나 최대보다 길면 서버가 0~최대로 보정합니다. 궤적·안착·승패는 서버가 계산합니다.
     // gameNumber와 revision으로 지난 판이나 이미 처리된 화면에서 보낸 중복 입력을 거절합니다.
     public record JumpRequest(
@@ -55,7 +55,7 @@ public final class RoomDtos {
         Integer revision
     ) {}
 
-    // 케이크 쌓기의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 요청을 처리한 시각으로 정합니다.
+    // 스택 타워의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 요청을 처리한 시각으로 정합니다.
     // gameNumber는 지난 판, dropCount는 화면이 본 떨어뜨린 횟수입니다. 이미 처리된 뒤 늦게 도착한 입력과 중복 입력을 거절합니다.
     public record DropRequest(Integer gameNumber, Integer dropCount) {}
 
@@ -137,8 +137,8 @@ public final class RoomDtos {
         OmokState omok,
         SnakeState snake,
         ConnectFourState connectFour,
-        JumpTowerState jumpTower,
-        CakeStackState cakeStack
+        JumpUpState jumpUp,
+        StackTowerState stackTower
     ) {}
 
     // 생성/입장 요청자에게만 반환하는 비밀 토큰 포함 응답입니다.

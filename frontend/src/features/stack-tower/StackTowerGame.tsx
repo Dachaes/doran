@@ -4,17 +4,17 @@ import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
 import { forfeitMessage } from '../room/forfeit/forfeit'
 import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
-import { CakeStackStage } from './components/CakeStackStage'
-import { useCakeStackInput } from './hooks/useCakeStackInput'
+import { StackTowerStage } from './components/StackTowerStage'
+import { useStackTowerInput } from './hooks/useStackTowerInput'
 import { useDropPlayback } from './hooks/useDropPlayback'
 import { useFrameClock } from './hooks/useFrameClock'
-import { STAGE_HEIGHT, cakeStackNotice, cakeStackResult, isMovingNow } from './model'
-import type { CakeStackState } from './types'
-import styles from './CakeStackGame.module.scss'
+import { STAGE_HEIGHT, stackTowerNotice, stackTowerResult, isMovingNow } from './model'
+import type { StackTowerState } from './types'
+import styles from './StackTowerGame.module.scss'
 
 // 다른 게임과 같은 방 문맥을 받아 HUD·장면·결과를 조합합니다.
 // 화면은 서버가 계산한 결과(잘림·완벽·차례·승패)를 보여 줄 뿐이며, 움직이는 층의 위치만 서버와 같은 식으로 그립니다.
-export function CakeStackGame({
+export function StackTowerGame({
   game,
   finishedActions,
   forfeitAction,
@@ -25,7 +25,7 @@ export function CakeStackGame({
   serverOffset,
   leaving,
   onLeave,
-}: GameProps<CakeStackState>) {
+}: GameProps<StackTowerState>) {
   const closed = room.status === 'closed'
   const playing = room.status === 'playing' && !game.finished && connected && bothConnected
   // 움직이는 층이 있는 동안과 떨어뜨리기 장면을 재생하는 동안 매 프레임 다시 그립니다.
@@ -40,7 +40,7 @@ export function CakeStackGame({
   // 연결된 진행 중 판에서 내 차례이고 층이 움직이는 중일 때만 떨어뜨릴 수 있습니다. 서버도 같은 조건을 다시 확인합니다.
   const myTurn = game.currentPlayerId === session.playerId
   const canDrop = playing && !leaving && myTurn && isMovingNow(game.moving, serverNow)
-  const { drop, pending, error } = useCakeStackInput(room, session, game.dropCount, canDrop)
+  const { drop, pending, error } = useStackTowerInput(room, session, game.dropCount, canDrop)
 
   // 스페이스바·Enter로도 떨어뜨릴 수 있게 합니다. 버튼이나 입력창에 포커스가 있으면 그쪽 동작을 우선합니다.
   useEffect(() => {
@@ -59,8 +59,8 @@ export function CakeStackGame({
     return () => window.removeEventListener('keydown', onKey)
   }, [canDrop, pending, drop])
 
-  const result = cakeStackResult(game, session.playerId, nameOf)
-  const notice = cakeStackNotice(game.lastDrop, game.combo, elapsed)
+  const result = stackTowerResult(game, session.playerId, nameOf)
+  const notice = stackTowerNotice(game.lastDrop, game.combo, elapsed)
   // 결과 → 방 종료 → 연결 대기 → 시작 대기 → 차례 순으로 안내합니다.
   let message: string
   if (result) {
@@ -80,7 +80,7 @@ export function CakeStackGame({
   return (
     <main className={styles.game}>
       <div className={styles.heading}>
-        <h1>케이크 쌓기</h1>
+        <h1>스택 타워</h1>
         <span>{room.gameNumber}번째 대결 · 케이크를 놓치면 패배</span>
       </div>
       <section className={styles.hud} aria-label="현재 상황">
@@ -117,7 +117,7 @@ export function CakeStackGame({
         className={styles.stageWrap}
         style={{ '--stage-ratio': game.world.width / STAGE_HEIGHT } as CSSProperties}
       >
-        <CakeStackStage
+        <StackTowerStage
           game={game}
           serverNow={serverNow}
           elapsed={elapsed}

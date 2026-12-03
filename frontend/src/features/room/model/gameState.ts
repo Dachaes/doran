@@ -1,7 +1,7 @@
 import { isBellState } from '../../bell/model.ts'
-import { isCakeStackState } from '../../cake-stack/model.ts'
+import { isStackTowerState } from '../../stack-tower/model.ts'
 import { isConnectFourState } from '../../connect-four/model.ts'
-import { isJumpTowerState } from '../../jump-tower/model.ts'
+import { isJumpUpState } from '../../jump-up/model.ts'
 import { isMemoryState } from '../../memory/model.ts'
 import { isMoleState } from '../../mole/model.ts'
 import { isOmokState } from '../../omok/model.ts'
@@ -75,14 +75,14 @@ export const gameStates: Record<GameType, GameStateRule<unknown>> = {
       isConnectFourState(value, forfeitPlayerId !== null),
     isFinished: state => state.status === 'finished',
   }),
-  'jump-tower': rule({
-    read: room => room.jumpTower,
-    isState: isJumpTowerState,
+  'jump-up': rule({
+    read: room => room.jumpUp,
+    isState: isJumpUpState,
     isFinished: state => state.finished,
   }),
-  'cake-stack': rule({
-    read: room => room.cakeStack,
-    isState: isCakeStackState,
+  'stack-tower': rule({
+    read: room => room.stackTower,
+    isState: isStackTowerState,
     isFinished: state => state.finished,
   }),
 }

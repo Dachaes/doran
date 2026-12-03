@@ -16,8 +16,8 @@ export const gameTypes = [
   'omok',
   'snake',
   'connect-four',
-  'jump-tower',
-  'cake-stack',
+  'jump-up',
+  'stack-tower',
 ] as const
 
 // 배열에 적힌 값들로 타입을 만듭니다. gameTypes에 ID를 추가하면 GameType에도 자동으로 추가됩니다.
@@ -163,8 +163,8 @@ export const gameInfo: Record<GameType, GameInfo> = {
     ...turnBasedRecovery,
   },
   // 캐릭터 하나를 번갈아 조종하는 턴제 게임입니다. 점프 재생이 끝난 뒤 멈추므로 복구 안내는 차례 게임과 같은 흐름입니다.
-  'jump-tower': {
-    name: '점프 타워',
+  'jump-up': {
+    name: '점프 업',
     description: '꾹 눌러 힘을 모아 번갈아 높이 뛰어올라요!',
     detail: '2명 · 번갈아 점프 · 순발력',
     genres: ['순발력', '아케이드'],
@@ -177,8 +177,8 @@ export const gameInfo: Record<GameType, GameInfo> = {
     pausedHint: '게임을 잠시 멈췄어요. 돌아오면 같은 발판과 차례로 이어갑니다.',
   },
   // 두 사람이 층을 번갈아 떨어뜨려 케이크를 쌓는 턴제 게임입니다. 연결이 끊겨도 쌓인 층과 차례는 서버가 보관합니다.
-  'cake-stack': {
-    name: '케이크 쌓기',
+  'stack-tower': {
+    name: '스택 타워',
     description: '움직이는 층을 번갈아 떨어뜨려 케이크를 높이 쌓아요!',
     detail: '2명 · 번갈아 쌓기 · 순발력',
     genres: ['순발력', '아케이드'],

@@ -1,13 +1,12 @@
 package com.example.backend.room;
 
 import com.example.backend.bell.BellMatch;
-import com.example.backend.cakestack.CakeStackMatch;
 import com.example.backend.connectfour.ConnectFourMatch;
 import com.example.backend.game.GameMatch;
 import com.example.backend.game.GameType;
 import com.example.backend.game.TurnBoardMatch;
-import com.example.backend.jumptower.JumpDirection;
-import com.example.backend.jumptower.JumpTowerMatch;
+import com.example.backend.jumpup.JumpDirection;
+import com.example.backend.jumpup.JumpUpMatch;
 import com.example.backend.memory.MemoryMatch;
 import com.example.backend.mole.MoleMatch;
 import com.example.backend.omok.OmokMatch;
@@ -38,6 +37,7 @@ import com.example.backend.room.recovery.RecoveryPolicy;
 import com.example.backend.room.recovery.RoomPresence;
 import com.example.backend.snake.Direction;
 import com.example.backend.snake.SnakeMatch;
+import com.example.backend.stacktower.StackTowerMatch;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -726,13 +726,13 @@ public class RoomService {
         return publishChange(room);
     }
 
-    // 점프 타워의 점프 입력입니다. 방향과 누른 시간만 받고 궤적·벽 반사·안착·가시·추락은 서버가 계산합니다.
+    // 점프 업의 점프 입력입니다. 방향과 누른 시간만 받고 궤적·벽 반사·안착·가시·추락은 서버가 계산합니다.
     // 검사 순서: 인증 → 게임 종류 → 입력 형식 → 판 번호 → 진행 상태 → 연결 → 방 버전 → 차례 → 점프 재생 중 여부.
-    // 누른 시간이 음수이거나 최대 차지 시간보다 길면 오류 대신 0~최대로 보정합니다(JumpTowerPhysics.clampCharge).
+    // 누른 시간이 음수이거나 최대 차지 시간보다 길면 오류 대신 0~최대로 보정합니다(JumpUpPhysics.clampCharge).
     public synchronized RoomView jump(String code, String token, JumpRequest request) {
         Room room = find(code);
         Member member = authenticate(room, token);
-        requireGame(room, GameType.JUMP_TOWER, "점프 타워 방에서만 점프할 수 있습니다.");
+        requireGame(room, GameType.JUMP_UP, "점프 업 방에서만 점프할 수 있습니다.");
         JumpDirection direction = parseJumpDirection(request);
         if (
             direction == null ||
@@ -750,7 +750,7 @@ public class RoomService {
             );
         }
         requireCurrentGame(room, request.gameNumber());
-        requirePlaying(room, "진행 중인 점프 타워에서만 점프할 수 있습니다.");
+        requirePlaying(room, "진행 중인 점프 업에서만 점프할 수 있습니다.");
         requireConnected(room);
         // 같은 화면에서 두 번 보낸 입력이나 이미 처리된 뒤 늦게 도착한 입력을 거절합니다.
         if (request.revision() != room.revision) {
@@ -760,7 +760,7 @@ public class RoomService {
                 "방 상태가 변경되었습니다. 최신 화면에서 다시 뛰어 주세요."
             );
         }
-        JumpTowerMatch match = (JumpTowerMatch) room.match;
+        JumpUpMatch match = (JumpUpMatch) room.match;
         // 자기 차례가 아닌 사람의 입력은 판을 바꾸지 않고 거절합니다.
         if (!member.player.playerId().equals(match.currentPlayerId())) {
             throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
@@ -779,13 +779,13 @@ public class RoomService {
         return publishChange(room);
     }
 
-    // 케이크 쌓기의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 처리한 시각으로 움직이는 층의 위치를 계산합니다.
+    // 스택 타워의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 처리한 시각으로 움직이는 층의 위치를 계산합니다.
     // 검사 순서: 인증 → 게임 종류 → 입력 형식 → 판 번호 → 진행 상태 → 연결 → 본 횟수 → 차례 → 층이 움직이는 중인지.
     // 방 버전(revision) 대신 떨어뜨린 횟수로 오래된 입력을 가립니다. 연결 상태 변경처럼 판과 무관한 갱신 때문에 입력이 거절되면 안 되기 때문입니다.
     public synchronized RoomView drop(String code, String token, DropRequest request) {
         Room room = find(code);
         Member member = authenticate(room, token);
-        requireGame(room, GameType.CAKE_STACK, "케이크 쌓기 방에서만 층을 떨어뜨릴 수 있습니다.");
+        requireGame(room, GameType.STACK_TOWER, "스택 타워 방에서만 층을 떨어뜨릴 수 있습니다.");
         if (
             request == null ||
             request.gameNumber() == null ||
@@ -800,9 +800,9 @@ public class RoomService {
             );
         }
         requireCurrentGame(room, request.gameNumber());
-        requirePlaying(room, "진행 중인 케이크 쌓기에서만 층을 떨어뜨릴 수 있습니다.");
+        requirePlaying(room, "진행 중인 스택 타워에서만 층을 떨어뜨릴 수 있습니다.");
         requireConnected(room);
-        CakeStackMatch match = (CakeStackMatch) room.match;
+        StackTowerMatch match = (StackTowerMatch) room.match;
         // 이미 처리된 뒤 늦게 도착한 입력이나 같은 화면에서 두 번 보낸 입력을 거절합니다.
         if (request.dropCount() != match.dropCount()) {
             throw error(
@@ -1466,8 +1466,8 @@ public class RoomService {
             room.match instanceof OmokMatch match ? match.snapshot() : null,
             room.match instanceof SnakeMatch match ? match.snapshot() : null,
             room.match instanceof ConnectFourMatch match ? match.snapshot() : null,
-            room.match instanceof JumpTowerMatch match ? match.snapshot() : null,
-            room.match instanceof CakeStackMatch match ? match.snapshot() : null
+            room.match instanceof JumpUpMatch match ? match.snapshot() : null,
+            room.match instanceof StackTowerMatch match ? match.snapshot() : null
         );
     }
 
