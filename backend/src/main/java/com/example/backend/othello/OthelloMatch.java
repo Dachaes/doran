@@ -2,7 +2,7 @@ package com.example.backend.othello;
 
 import com.example.backend.game.TurnBoardMatch;
 
-/** 오셀로 한 판의 상태를 보관합니다. 순수 규칙 계산은 OthelloRules에 위임합니다. */
+/** 오델로 한 판의 상태를 보관합니다. 순수 규칙 계산은 OthelloRules에 위임합니다. */
 public final class OthelloMatch implements TurnBoardMatch<OthelloState> {
 
     private OthelloState state = OthelloRules.initial();
@@ -18,7 +18,7 @@ public final class OthelloMatch implements TurnBoardMatch<OthelloState> {
         state = OthelloRules.play(state, row, col);
     }
 
-    // 오셀로 상태에는 승자 필드가 없고 정상 종료 승패는 돌 개수로 정합니다.
+    // 오델로 상태에는 승자 필드가 없고 정상 종료 승패는 돌 개수로 정합니다.
     // 기권한 판은 판을 그대로 둔 채 종료만 표시하며, 기권한 사람은 방 응답(forfeitPlayerId)으로 알립니다.
     @Override
     public void forfeit(String loserPlayerId, String loserColor) {

@@ -100,7 +100,7 @@ export function getGameResult(
   return { score, winner, outcome, title }
 }
 
-// 서버/복구 저장소에서 받은 오셀로 상태의 형태만 검사합니다. 규칙 판정은 서버가 수행합니다.
+// 서버/복구 저장소에서 받은 오델로 상태의 형태만 검사합니다. 규칙 판정은 서버가 수행합니다.
 // 종료되면 차례가 없고 패스가 없을 수 있으므로 currentTurn·passedPlayer는 null도 허용합니다.
 export function isOthelloState(value: unknown): value is OthelloState {
   if (!value || typeof value !== 'object') {

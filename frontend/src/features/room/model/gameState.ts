@@ -9,7 +9,7 @@ import { isPongState } from '../../pong/model.ts'
 import { isSnakeState } from '../../snake/model.ts'
 import type { GameType, Room } from '../types.ts'
 
-// 서버 응답(Room)은 게임마다 상태를 다른 필드에 담습니다. 오셀로는 othello, 두더지 잡기는 mole처럼
+// 서버 응답(Room)은 게임마다 상태를 다른 필드에 담습니다. 오델로는 othello, 두더지 잡기는 mole처럼
 // 필드 이름이 백엔드 RoomView와 같습니다. 이 파일은 게임마다 "어느 필드를 읽는지",
 // "형식이 맞는지", "정상 종료됐는지"를 한 항목으로 모읍니다.
 // 방 응답 검증(roomSnapshot.ts)과 종료 안내(recoveryState.ts)가 이 표를 함께 사용합니다.

@@ -1,9 +1,9 @@
 import type { PlayerColor, Position } from './types.ts'
 
-// 판 게임(오셀로·오목·커넥트 4)이 함께 쓰는 화면 표시용 순수 함수 모음입니다.
+// 판 게임(오델로·오목·커넥트 4)이 함께 쓰는 화면 표시용 순수 함수 모음입니다.
 // 승패·착수 가능 여부 같은 규칙 판정은 백엔드가 수행합니다.
 
-// 흑·백 돌의 이름입니다. 오셀로와 오목이 함께 씁니다. 커넥트 4는 빨강·노랑 이름을 따로 둡니다.
+// 흑·백 돌의 이름입니다. 오델로와 오목이 함께 씁니다. 커넥트 4는 빨강·노랑 이름을 따로 둡니다.
 export const STONE_LABEL: Record<PlayerColor, string> = { black: '흑', white: '백' }
 
 export const isPlayerColor = (value: unknown): value is PlayerColor =>

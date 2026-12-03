@@ -74,7 +74,7 @@ test('both devices see results, cancel and accept rematches, then return to the 
     await expect(hostResult).toBeVisible()
     await host.getByRole('button', { name: '로비로 돌아가기', exact: true }).click()
     await expect(host.getByRole('heading', { name: '오늘은 무엇을 할까요?' })).toBeVisible()
-    await host.getByRole('button', { name: /오셀로/ }).click()
+    await host.getByRole('button', { name: /오델로/ }).click()
     await expect(host.getByLabel('닉네임', { exact: true })).toHaveValue('민서')
     expect(
       await host.evaluate(

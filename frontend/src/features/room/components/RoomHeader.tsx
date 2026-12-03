@@ -33,7 +33,7 @@ export function RoomHeader({ code, label }: { code?: string; label?: string }) {
           <rect x="5" y="10" width="14" height="11" rx="2" />
           <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
         </svg>
-        <span>{code ? '비공개 방' : (label ?? '오셀로')}</span>
+        <span>{code ? '비공개 방' : (label ?? '오델로')}</span>
         {code && (
           <>
             <span className={styles.divider} />

@@ -107,7 +107,7 @@ class RoomForfeitTests {
     private static void assertGameFinished(RoomView view, String winnerId) {
         switch (GameType.fromId(view.gameType())) {
             case OTHELLO -> {
-                // 오셀로는 승자 필드가 없으므로 종료 여부와 차례 정리만 확인합니다.
+                // 오델로는 승자 필드가 없으므로 종료 여부와 차례 정리만 확인합니다.
                 assertEquals("finished", view.othello().status());
                 assertNull(view.othello().currentTurn());
                 assertNull(view.othello().passedPlayer());

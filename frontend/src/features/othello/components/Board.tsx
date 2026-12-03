@@ -50,7 +50,7 @@ export function Board({
       ref={boardRef}
       className={styles.board}
       role="grid"
-      aria-label="오셀로 8 × 8 보드"
+      aria-label="오델로 8 × 8 보드"
       aria-describedby="board-instructions"
     >
       {board.map((row, r) => (

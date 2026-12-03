@@ -5,7 +5,7 @@ import styles from './RulesHelp.module.scss'
 export function RulesHelp() {
   return (
     <details className={styles.rules}>
-      <summary>오셀로, 어떻게 두나요?</summary>
+      <summary>오델로, 어떻게 두나요?</summary>
       <ul>
         <li>흑이 먼저 두고, 백과 번갈아 한 수씩 둡니다.</li>
         <li>

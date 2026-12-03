@@ -390,7 +390,7 @@ public class RoomService {
     }
 
     // 클라이언트가 보낸 완성 보드는 받지 않습니다. 좌표만 받아 서버가 직접 다음 상태를 계산합니다.
-    // 턴제 판 게임(오셀로·오목·커넥트 4)이 같은 착수 경로를 쓰며, 차례 확인과 규칙 적용은
+    // 턴제 판 게임(오델로·오목·커넥트 4)이 같은 착수 경로를 쓰며, 차례 확인과 규칙 적용은
     // 각 판이 구현한 TurnBoardMatch에 맡깁니다. 그래서 새 턴제 게임을 추가해도 이 메서드는 바뀌지 않습니다.
     public synchronized RoomView move(String code, String token, MoveRequest request) {
         Room room = find(code);
@@ -399,7 +399,7 @@ public class RoomService {
             throw error(
                 HttpStatus.CONFLICT,
                 "WRONG_GAME",
-                "오셀로·오목·커넥트 4 방에서만 돌을 둘 수 있습니다."
+                "오델로·오목·커넥트 4 방에서만 돌을 둘 수 있습니다."
             );
         }
         requirePlaying(room, "두 사람이 입장한 진행 중인 방에서만 돌을 둘 수 있습니다.");
@@ -437,7 +437,7 @@ public class RoomService {
         }
         try {
             // 순수 규칙 엔진이 좌표 유효성과 종료를 계산합니다.
-            // 오셀로는 뒤집기·패스를, 오목은 다섯 목·장목·쌍삼 금수를,
+            // 오델로는 뒤집기·패스를, 오목은 다섯 목·장목·쌍삼 금수를,
             // 커넥트 4는 말이 놓일 행·가득 찬 열·네 개 연결을 판정합니다.
             // 열만 고르는 게임은 row를 쓰지 않으므로 보내지 않았으면 0을 넘깁니다.
             match.play(columnOnly && request.row() == null ? 0 : request.row(), request.col());
@@ -902,7 +902,7 @@ public class RoomService {
 
     // 참가 ID·닉네임·토큰은 유지하고 돌 색상과 게임 상태만 초기화합니다.
     // 방 전체 revision은 초기화하지 않아 이전 판의 지연 응답이 새 보드를 덮어쓰지 못하게 합니다.
-    // 턴제 판 게임(오셀로·오목·커넥트 4)은 흑이 선공이므로 흑백을 바꿔 선공을 교대합니다.
+    // 턴제 판 게임(오델로·오목·커넥트 4)은 흑이 선공이므로 흑백을 바꿔 선공을 교대합니다.
     private void startNextGame(Room room) {
         if (room.gameType.turnBoard()) {
             room.members.replaceAll(member -> {

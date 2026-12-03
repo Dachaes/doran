@@ -52,7 +52,7 @@ export interface GameInfo {
   pausedHint: string
 }
 
-// 차례대로 두는 게임(오셀로·카드 짝 맞추기·오목·커넥트 4)은 시간이 흐르지 않으므로 복구 안내가 같습니다.
+// 차례대로 두는 게임(오델로·카드 짝 맞추기·오목·커넥트 4)은 시간이 흐르지 않으므로 복구 안내가 같습니다.
 const turnBasedRecovery = {
   reconnectHint: '연결을 확인한 뒤 같은 참가자와 차례로 이어갑니다.',
   pausedHint: '게임을 잠시 멈췄어요. 돌아오면 같은 보드와 차례로 이어갑니다.',
@@ -61,14 +61,14 @@ const turnBasedRecovery = {
 // Record<GameType, GameInfo>는 모든 게임 ID에 값이 있어야 컴파일됩니다. 화면 순서는 gameTypes가 정합니다.
 export const gameInfo: Record<GameType, GameInfo> = {
   othello: {
-    name: '오셀로',
+    name: '오델로',
     description: '돌을 뒤집으며 겨루어 봐요!',
     detail: '2명 · 8×8 보드 · 전략',
     genres: ['전략', '보드'],
     stones: true,
     lobbyHint: '방을 만든 사람은 흑돌 · 흑이 먼저 둡니다',
     inviteHint: '나는 백돌',
-    waitingHint: '오셀로가 시작돼요.',
+    waitingHint: '오델로가 시작돼요.',
     rematchHint: '재대결은 흑백을 바꿔 시작해요.',
     ...turnBasedRecovery,
   },

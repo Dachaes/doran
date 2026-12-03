@@ -1,4 +1,4 @@
-# Doran(도란) 오셀로 개발 안내
+# Doran(도란) 오델로 개발 안내
 
 Vercel 프런트엔드 배포는 [VERCEL.md](VERCEL.md)를 참고하세요. 프로젝트의 Root Directory는 `frontend`입니다.
 
@@ -31,7 +31,7 @@ Windows에서 `npm.ps1` 실행 정책 오류가 발생하면 `npm.cmd`를 사용
 
 1. 두 기기를 같은 Wi-Fi에 연결합니다.
 2. PC와 상대 기기 모두 Vite가 출력하는 **Network 주소**(예: `http://192.168.0.10:5173`)로 접속합니다. `localhost`는 다른 기기에서 PC를 가리키지 않습니다.
-3. 홈의 오셀로 카드를 누르고 닉네임을 입력한 뒤 `방 만들기`를 누릅니다. 방장은 흑입니다.
+3. 홈의 오델로 카드를 누르고 닉네임을 입력한 뒤 `방 만들기`를 누릅니다. 방장은 흑입니다.
 4. 대기실의 `초대 링크 복사`로 친구에게 `/games/othello/room/방코드` 주소를 보냅니다.
 5. 친구가 링크에서 다른 닉네임을 입력하고 입장하면 백으로 배정됩니다.
 6. 각자는 자신의 차례에 자신의 돌만 둘 수 있습니다. 착수는 서버가 검증하고, 입장·착수·종료 상태는 WebSocket으로 두 기기에 즉시 전달합니다.
@@ -61,7 +61,7 @@ Windows에서 `npm.ps1` 실행 정책 오류가 발생하면 `npm.cmd`를 사용
 - 서버 메모리 저장이며 생성 후 6시간 유효합니다. 서버 재시작 시 방이 사라집니다.
 - 기권 승패 판정은 하지 않습니다. 결과는 현재 방에서만 표시하며 전적은 저장하지 않습니다.
 
-규칙은 [세계오셀로연맹 공식 규칙](https://worldothello.org/about/about-othello/othello-rules/official-rules/english)을 따르며 점수는 보드에 놓인 실제 돌 개수입니다.
+규칙은 [세계오델로연맹 공식 규칙](https://worldothello.org/about/about-othello/othello-rules/official-rules/english)을 따르며 점수는 보드에 놓인 실제 돌 개수입니다.
 
 ## 구조
 

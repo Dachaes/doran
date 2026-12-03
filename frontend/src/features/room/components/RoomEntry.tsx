@@ -11,7 +11,7 @@ import { NicknameForm } from './NicknameForm'
 import styles from './RoomEntry.module.scss'
 import { ResumeRoom } from '../recovery/ResumeRoom'
 
-// 입장 화면 맨 위의 게임 그림입니다. 오셀로는 흑돌·백돌 한 쌍, 나머지 게임은 gameIcons의 아이콘을 보여 줍니다.
+// 입장 화면 맨 위의 게임 그림입니다. 오델로는 흑돌·백돌 한 쌍, 나머지 게임은 gameIcons의 아이콘을 보여 줍니다.
 function EntryIcon({ gameType }: { gameType: GameType }) {
   if (gameType === 'othello') {
     return (

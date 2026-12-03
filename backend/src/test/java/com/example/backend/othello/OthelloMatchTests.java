@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-// 오셀로도 다른 게임과 동일하게 한 판을 소유하되 시간 진행만으로 돌을 바꾸지 않습니다.
+// 오델로도 다른 게임과 동일하게 한 판을 소유하되 시간 진행만으로 돌을 바꾸지 않습니다.
 class OthelloMatchTests {
 
     @Test

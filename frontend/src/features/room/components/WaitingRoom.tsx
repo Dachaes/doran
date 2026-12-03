@@ -48,7 +48,7 @@ export function WaitingRoom({ room, session, connected, leaving, onLeave }: Wait
         {info.waitingHint}
       </p>
       {/* 실제 참가자와 비어 있는 자리를 구분합니다. 대기 문구는 가상의 참가자 데이터가 아닙니다. */}
-      {/* 흑돌·백돌로 겨루는 게임(오셀로·오목)만 참가자 옆에 돌 색을 표시합니다. */}
+      {/* 흑돌·백돌로 겨루는 게임(오델로·오목)만 참가자 옆에 돌 색을 표시합니다. */}
       <ul className={styles.players} aria-label="참가자">
         <PlayerCard player={host} stones={info.stones} me={isHost} label="방장" />
         {guest ? (

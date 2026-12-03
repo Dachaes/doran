@@ -1,7 +1,7 @@
 import type { PlayerColor } from '../types'
 import styles from './Disc.module.scss'
 
-// 흑·백 돌의 시각 표현만 담당합니다. 오셀로·오목의 판, 참가자 패널, 대기실·입장 화면이 함께 씁니다.
+// 흑·백 돌의 시각 표현만 담당합니다. 오델로·오목의 판, 참가자 패널, 대기실·입장 화면이 함께 씁니다.
 // small은 점수/참가자 패널용, lastMove는 마지막 수 표시용입니다.
 // 색상과 좌표 설명은 부모가 제공하므로 돌 자체는 aria-hidden으로 중복 낭독을 피합니다.
 export function Disc({

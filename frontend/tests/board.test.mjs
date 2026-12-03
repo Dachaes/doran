@@ -8,7 +8,7 @@ import {
   turnBoardMessage,
 } from '../src/features/board/model.ts'
 
-// 오셀로·오목·커넥트 4가 함께 쓰는 판 게임 공통 함수입니다.
+// 오델로·오목·커넥트 4가 함께 쓰는 판 게임 공통 함수입니다.
 
 test('board positions must be integer cells inside the given size', () => {
   assert.equal(isBoardPosition({ row: 0, col: 0 }, 8), true)

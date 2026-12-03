@@ -35,7 +35,7 @@ class RoomReadyTests {
         assertEquals("waiting", joined.status());
         assertEquals(2, joined.players().size());
         assertTrue(joined.readyPlayerIds().isEmpty());
-        // 오셀로만 방을 만들 때 빈 보드가 있고, 나머지 게임은 시작 전까지 상태가 없습니다.
+        // 오델로만 방을 만들 때 빈 보드가 있고, 나머지 게임은 시작 전까지 상태가 없습니다.
         assertNull(joined.mole());
         assertNull(joined.bell());
         assertNull(joined.pong());

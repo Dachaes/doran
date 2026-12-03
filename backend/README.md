@@ -42,7 +42,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 | PUT | `…/{code}/ready` | `{ ready }` 대기실에서 방장이 아닌 참가자의 준비 설정/취소 |
 | POST | `…/{code}/start` | 방장이 게임 시작, 다른 참가자가 모두 준비해야 함. 모든 게임의 판은 이때 만들어짐 |
 | GET | `…/{code}/state` | 인증한 참가자의 최신 방·보드 조회 |
-| POST | `…/{code}/moves` | `{ row, col, revision }` 턴제 판 게임(오셀로·오목·커넥트 4) 착수, 좌표는 0부터 |
+| POST | `…/{code}/moves` | `{ row, col, revision }` 턴제 판 게임(오델로·오목·커넥트 4) 착수, 좌표는 0부터 |
 | POST | `…/{code}/jumps` | `{ direction, chargeMillis, gameNumber, revision }` 점프 타워 점프. 방향(`LEFT`/`RIGHT`)과 누른 시간만 보냄 |
 | PUT | `…/{code}/rematch` | `{ gameNumber, ready }` 본인의 재대결 동의 설정/취소 |
 | DELETE | `…/{code}/players/me` | 참가자가 방 나가기, 방 종료 |
@@ -92,7 +92,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ## 오목 API와 규칙
 
 - 방 생성은 `POST /api/games/omok/rooms`, 입장·조회·재대결·퇴장은 같은 게임별 공통 경로를 사용합니다. 소켓은 `/ws/games/omok/rooms/{code}`입니다. 방장이 흑, 손님이 백이며 재대결마다 흑백을 바꿉니다.
-- 착수는 오셀로와 같은 `POST /api/games/omok/rooms/{code}/moves`에 `{ "row": 7, "col": 7, "revision": 3 }`을 보냅니다. 좌표는 0~14입니다. 상대 차례는 `NOT_YOUR_TURN`, 오래된 버전은 `STALE_ROOM`, 이미 돌이 있는 자리·판 밖·쌍삼 금수는 `INVALID_MOVE`(쌍삼은 메시지 `쌍삼 자리에는 둘 수 없어요.`)로 거절합니다.
+- 착수는 오델로와 같은 `POST /api/games/omok/rooms/{code}/moves`에 `{ "row": 7, "col": 7, "revision": 3 }`을 보냅니다. 좌표는 0~14입니다. 상대 차례는 `NOT_YOUR_TURN`, 오래된 버전은 `STALE_ROOM`, 이미 돌이 있는 자리·판 밖·쌍삼 금수는 `INVALID_MOVE`(쌍삼은 메시지 `쌍삼 자리에는 둘 수 없어요.`)로 거절합니다.
 - 쌍삼 옵션은 `PUT /api/games/omok/rooms/{code}/omok-options`에 `{ "allowDoubleThree": true, "gameNumber": 1 }`을 보냅니다. 토글이 아닌 원하는 값이며 같은 값을 다시 보내면 `revision`을 올리지 않습니다. 형식 오류 `INVALID_OPTION`, 지난 판 `STALE_GAME`, 진행 중이 아님 `NOT_PLAYING`, 연결 끊김 `PLAYER_DISCONNECTED`, 백의 요청 `NOT_FIRST_PLAYER`, 첫 수 이후 `GAME_STARTED`로 거절합니다. 새 판은 항상 `allowDoubleThree=false`입니다.
 - `omok/OmokRules`가 순수 규칙을 계산합니다. 정확히 다섯 개면 승리, 여섯 개 이상(장목)은 착수만 허용합니다. 4-4·4-3은 흑백 모두 허용합니다. 쌍삼 금지 판에서는 한 수로 서로 다른 두 방향 이상에 열린 3이 생기면 흑백 모두 거절하되, 그 수로 정확히 다섯 개가 되면 승리가 우선합니다.
 - 열린 3은 같은 줄의 빈칸 하나에 돌을 더 두면 방금 둔 돌을 포함한 열린 4(양 끝 어느 쪽에 두어도 정확히 다섯 개가 되는 연속 4개)가 되는 형태이며 띄어진 3(●●_●)을 포함합니다. 상대 돌·판 끝·장목 때문에 열린 4가 될 수 없는 3은 세지 않고, 후속 빈칸의 금수 여부는 재귀적으로 검사하지 않습니다.
@@ -119,7 +119,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ## 커넥트 4 API와 규칙
 
 - 방 생성은 `POST /api/games/connect-four/rooms`, 입장·조회·재대결·퇴장은 같은 게임별 공통 경로를 사용합니다. 소켓은 `/ws/games/connect-four/rooms/{code}`입니다. 방장이 흑(선공), 손님이 백(후공)이며 재대결마다 흑백을 바꿉니다. 화면에서는 흑을 빨간 말, 백을 노란 말로 표시합니다.
-- 착수는 오셀로·오목과 같은 `POST /api/games/connect-four/rooms/{code}/moves`에 `{ "col": 3, "revision": 3 }`을 보냅니다. 열은 0~6이며 `row`는 보내지 않아도 되고 보내도 무시합니다. 말이 놓일 행은 서버가 그 열의 가장 아래 빈 칸으로 정합니다. 상대 차례는 `NOT_YOUR_TURN`, 오래된 버전은 `STALE_ROOM`, 열·버전 누락과 판 밖의 열·가득 찬 열(메시지 `가득 찬 열에는 둘 수 없어요.`)은 `INVALID_MOVE`로 거절합니다.
+- 착수는 오델로·오목과 같은 `POST /api/games/connect-four/rooms/{code}/moves`에 `{ "col": 3, "revision": 3 }`을 보냅니다. 열은 0~6이며 `row`는 보내지 않아도 되고 보내도 무시합니다. 말이 놓일 행은 서버가 그 열의 가장 아래 빈 칸으로 정합니다. 상대 차례는 `NOT_YOUR_TURN`, 오래된 버전은 `STALE_ROOM`, 열·버전 누락과 판 밖의 열·가득 찬 열(메시지 `가득 찬 열에는 둘 수 없어요.`)은 `INVALID_MOVE`로 거절합니다.
 - `connectfour/ConnectFourRules`가 순수 규칙을 계산합니다. 판은 6행 × 7열이며 0행이 맨 위입니다. 방금 놓은 말을 지나는 가로·세로·두 대각선 중 같은 색이 4개 이상 이어지면 승리합니다. 한 수로 여러 줄을 완성하면 `winningLine`에 그 줄들의 칸을 겹침 없이 모두 담습니다. 승자 없이 42칸이 모두 차면 무승부(`winner=null`)입니다.
 - `RoomView.connectFour`는 `board`(6×7, `black`/`white`/`null`), `currentTurn`, `status`, `lastMove`(실제 착지 칸), `winner`, `winningLine`, `moveCount`입니다. 대기 중과 다른 게임에서는 `connectFour=null`입니다.
 - `ConnectFourRulesTests`는 낙하·쌓기, 네 방향 승리, 다섯 개 이상 연결, 두 줄 동시 완성, 판 밖·가득 찬 열 거절, 종료 후 거절, 무승부, 스냅샷 독립성을, `ConnectFourRoomTests`·`RoomHttpTests`는 열만 보내는 착수·차례·버전·입력 형식·연결 끊김·다른 게임 입력 거절·재대결 시 흑백 교대를 검사합니다.
@@ -207,7 +207,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - `waiting` → 상대 입장(여전히 `waiting`) → 참가자 준비 → 방장 시작 → `playing` → 판 종료 → `finished`.
 - 대기실 준비 상태는 `RoomView.readyPlayerIds`입니다. 방장(`players`의 첫 번째)은 포함하지 않으며, 시작하거나 방이 닫히면 비웁니다. 같은 값을 반복 요청하면 `revision`을 올리지 않습니다.
 - 준비·시작 오류: 형식 오류 `INVALID_READY`(400), 방장의 준비 `HOST_CANNOT_READY`(409), 방장이 아닌 사람의 시작 `NOT_HOST`(403), 혼자인 방 `NOT_ENOUGH_PLAYERS`(409), 준비 안 됨 `PLAYERS_NOT_READY`(409), 이미 시작한 방 `NOT_WAITING`(409).
-- 게임별 상태(`mole`, `pong` 등)는 시작 후에 만들어집니다. 오셀로만 방을 만들 때 빈 보드가 있습니다.
+- 게임별 상태(`mole`, `pong` 등)는 시작 후에 만들어집니다. 오델로만 방을 만들 때 빈 보드가 있습니다.
 - `finished` → 두 참가자 재대결 동의 → 흑백 교대 후 `playing`.
 - 게임 시작 후에는 어느 참가자든 명시적으로 나가면 방을 닫고(`closeReason=left`) 상대에게 종료를 알립니다.
 - 대기실(`waiting`)에서 참가자가 나가거나 복귀 기한이 지나면 그 참가자만 내보냅니다. 토큰은 무효가 되고, 방장은 대기실에 남아 같은 초대 링크로 다시 받을 수 있습니다.
@@ -222,9 +222,9 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## 게임 코드 구조
 
-`othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`, `snake/`, `connectfour/`, `jumptower/`는 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오셀로·오목·커넥트 4는 보드 계산을 각각 `OthelloRules`, `OmokRules`, `ConnectFourRules`에 추가로 분리합니다.
+`othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`, `snake/`, `connectfour/`, `jumptower/`는 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오델로·오목·커넥트 4는 보드 계산을 각각 `OthelloRules`, `OmokRules`, `ConnectFourRules`에 추가로 분리합니다.
 
-`game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오셀로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다. 턴제 판 게임(오셀로·오목·커넥트 4)은 `game/TurnBoardMatch`(현재 차례·착수)를 구현하고 `GameType`의 `turnBoard`를 `true`로 둡니다. `RoomService.move`는 이 인터페이스만 사용하므로 새 턴제 게임을 추가해도 착수 코드를 바꾸지 않습니다. 두 표시가 맞는지는 `GameTypeTests`가 확인합니다. 세 게임의 공통 판 계산(복사·경계·줄 찾기)은 `game/board/BoardGrid`, 좌표는 `game/board/Position`에 있습니다.
+`game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오델로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다. 턴제 판 게임(오델로·오목·커넥트 4)은 `game/TurnBoardMatch`(현재 차례·착수)를 구현하고 `GameType`의 `turnBoard`를 `true`로 둡니다. `RoomService.move`는 이 인터페이스만 사용하므로 새 턴제 게임을 추가해도 착수 코드를 바꾸지 않습니다. 두 표시가 맞는지는 `GameTypeTests`가 확인합니다. 세 게임의 공통 판 계산(복사·경계·줄 찾기)은 `game/board/BoardGrid`, 좌표는 `game/board/Position`에 있습니다.
 
 방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨/카드 80ms, 퐁 20ms, 뱀 25ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
 

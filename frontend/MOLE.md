@@ -13,7 +13,7 @@
 
 ## API
 
-`POST /api/games/whack-a-mole/rooms`에 `{ "nickname": "민서", "gameType": "whack-a-mole" }`를 보냅니다. 오셀로는 `/api/games/othello/rooms`를 사용합니다. 공개 초대 정보와 방 상태의 `gameType`을 반드시 검증하며, 선택한 게임과 종류가 다르거나 누락되면 입장을 완료하지 않습니다. 경로와 본문의 게임 종류가 다른 생성 요청도 거절합니다.
+`POST /api/games/whack-a-mole/rooms`에 `{ "nickname": "민서", "gameType": "whack-a-mole" }`를 보냅니다. 오델로는 `/api/games/othello/rooms`를 사용합니다. 공개 초대 정보와 방 상태의 `gameType`을 반드시 검증하며, 선택한 게임과 종류가 다르거나 누락되면 입장을 완료하지 않습니다. 경로와 본문의 게임 종류가 다른 생성 요청도 거절합니다.
 
 두더지 잡기 초대 주소는 `/games/whack-a-mole/room/{code}`, 실시간 경로는 `/ws/games/whack-a-mole/rooms/{code}`입니다. 반대 게임의 방 코드로 조회·입장·소켓 인증·착수·재대결·퇴장을 시도하면 차단합니다. 게임 종류 없는 `/room/{code}` 주소(홈의 초대번호 입장, 예전 초대 링크)는 `GET /api/rooms/{code}`로 게임 종류를 확인한 뒤 올바른 주소로 이동합니다. 이 조회 외의 방 API와 소켓은 모두 게임별 주소만 씁니다.
 

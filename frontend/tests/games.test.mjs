@@ -72,7 +72,7 @@ test('room snapshots of unknown game types are rejected', () => {
   }
   assert.equal(isRoomSnapshot(room), true)
   assert.equal(isRoomSnapshot({ ...room, othello: undefined }), true)
-  // 오셀로도 다른 게임처럼 방장이 시작을 눌러야 보드가 생기므로, 대기실 응답에 보드가 있으면 잘못된 응답입니다.
+  // 오델로도 다른 게임처럼 방장이 시작을 눌러야 보드가 생기므로, 대기실 응답에 보드가 있으면 잘못된 응답입니다.
   assert.equal(isRoomSnapshot({ ...room, othello: createInitialGame() }), false)
   assert.equal(isRoomSnapshot({ ...room, gameType: 'chess' }), false)
   assert.equal(isRoomSnapshot({ ...room, gameType: undefined }), false)

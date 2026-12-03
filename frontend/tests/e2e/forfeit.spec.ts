@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { enterGame } from './helpers/game'
 
 // 기권은 확인창을 거쳐 처리되고, 두 기기 모두 정상 종료와 같은 결과 화면과 재대결 버튼을 봅니다.
-// 오셀로 첫 판은 돌 수가 2:2라서 돌 개수로는 무승부지만, 기권하면 기권하지 않은 사람이 이겨야 합니다.
+// 오델로 첫 판은 돌 수가 2:2라서 돌 개수로는 무승부지만, 기권하면 기권하지 않은 사람이 이겨야 합니다.
 test('a player forfeits after confirming and both devices can start a rematch', async ({
   browser,
 }) => {

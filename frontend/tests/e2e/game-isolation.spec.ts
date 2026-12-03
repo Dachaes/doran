@@ -4,7 +4,7 @@ test('home shows games in development order', async ({ page }) => {
   await page.goto('/')
   const names = page.getByRole('region', { name: '게임 목록' }).locator('button strong')
   await expect(names).toHaveText([
-    '오셀로',
+    '오델로',
     '두더지 잡기',
     '타이밍 벨',
     '퐁',

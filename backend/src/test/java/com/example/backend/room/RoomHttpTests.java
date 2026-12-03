@@ -611,7 +611,7 @@ class RoomHttpTests {
         }
     }
 
-    // 커넥트 4가 오셀로·오목과 같은 착수 주소에 열(col)만 보내 두고, 서버가 착지 행을 정하는지 확인합니다.
+    // 커넥트 4가 오델로·오목과 같은 착수 주소에 열(col)만 보내 두고, 서버가 착지 행을 정하는지 확인합니다.
     @Test
     void connectFourHttpDropsIntoAColumnOnTheSameMovesRoute() throws Exception {
         String base = "/api/games/connect-four/rooms";

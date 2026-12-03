@@ -62,7 +62,7 @@ export function OthelloGame({
     : `게임 종료. ${forfeitNotice ?? ''} ${winner === 'draw' ? '무승부' : winner ? `${STONE_LABEL[winner]} 승리` : ''}.`
 
   return (
-    <main className={styles.game} aria-label="오셀로 온라인 대전">
+    <main className={styles.game} aria-label="오델로 온라인 대전">
       <PlayerPanel players={players} currentTurn={game.currentTurn} myPlayerId={me.playerId} />
       <ScoreBoard
         score={score}

@@ -54,7 +54,7 @@ public class RoomController {
         response.setHeader("Cache-Control", "no-store");
     }
 
-    // 게임별 주소는 해당 종류의 방만 조회/변경할 수 있습니다. 예: 오셀로 주소로 두더지 방에 접근하면 404입니다.
+    // 게임별 주소는 해당 종류의 방만 조회/변경할 수 있습니다. 예: 오델로 주소로 두더지 방에 접근하면 404입니다.
     // @ModelAttribute가 붙은 메서드는 각 API 본문보다 먼저 실행됩니다. 방 생성(code 없음)은 게임 종류만 검사합니다.
     @ModelAttribute
     public void checkGame(
@@ -125,7 +125,7 @@ public class RoomController {
         return rooms.state(code, bearer(authorization));
     }
 
-    // 오셀로·오목·커넥트 4의 착수입니다. 커넥트 4는 열(col)만 보냅니다. 인증 토큰과 착수 좌표/버전을 전달합니다. 토큰으로 누구의 요청인지 서버가 결정합니다.
+    // 오델로·오목·커넥트 4의 착수입니다. 커넥트 4는 열(col)만 보냅니다. 인증 토큰과 착수 좌표/버전을 전달합니다. 토큰으로 누구의 요청인지 서버가 결정합니다.
     @PostMapping("/{code}/moves")
     public RoomView move(
         @PathVariable String code,

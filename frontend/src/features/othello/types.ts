@@ -1,6 +1,6 @@
 import type { PlayerColor, Position } from '../board/types'
 
-// 오셀로의 흑/백 돌 색상입니다. 판 게임 공통 색상(PlayerColor)과 같은 값입니다.
+// 오델로의 흑/백 돌 색상입니다. 판 게임 공통 색상(PlayerColor)과 같은 값입니다.
 export type DiscColor = PlayerColor
 export type { Position }
 // null은 빈칸입니다. 보드는 [행][열]로 접근하며 각 좌표는 0~7입니다.
@@ -8,7 +8,7 @@ export type Cell = DiscColor | null
 // 읽기 전용 타입으로 기존 보드에 직접 쓰는 실수를 줄입니다. 실제 수정은 복사본에 합니다.
 export type Board = ReadonlyArray<ReadonlyArray<Cell>>
 
-// 오셀로 규칙에 관한 상태입니다. 상대 입장 대기 여부는 별도의 Room.status가 관리합니다.
+// 오델로 규칙에 관한 상태입니다. 상대 입장 대기 여부는 별도의 Room.status가 관리합니다.
 export interface OthelloState {
   board: Board
   // 종료되면 다음 차례가 없으므로 null입니다.

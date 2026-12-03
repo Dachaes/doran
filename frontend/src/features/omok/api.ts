@@ -4,7 +4,7 @@ import type { Position } from './types'
 
 // 오목의 입력 계약입니다. 인증과 응답 검증은 공통 전송 함수를 사용합니다.
 export const omokApi = {
-  // 오셀로와 같은 착수 경로를 씁니다. 서버가 방의 게임 종류에 맞는 규칙을 적용합니다.
+  // 오델로와 같은 착수 경로를 씁니다. 서버가 방의 게임 종류에 맞는 규칙을 적용합니다.
   move: (code: string, session: RoomSession, position: Position, revision: number) =>
     requestRoom(code, session, '/moves', {
       method: 'POST',

@@ -147,7 +147,7 @@ test('pause eligibility and countdown use server time without inventing a winner
 })
 
 // 닫힌 방 안내는 게임마다 다른 상태 필드에서 정상 종료 여부를 읽어야 합니다.
-// 카드 짝 맞추기 방은 오셀로 상태(othello)가 비어 있으므로 memory를 봐야 합니다.
+// 카드 짝 맞추기 방은 오델로 상태(othello)가 비어 있으므로 memory를 봐야 합니다.
 test('finished games are read from the state field of each game type', () => {
   const base = { ...snapshot(), othello: null }
   for (const [gameType, field, finished, playing] of [

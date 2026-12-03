@@ -4,7 +4,7 @@ import com.example.backend.game.board.Position;
 import java.util.List;
 
 // 커넥트 4 한 판의 공개 상태입니다. 말은 "black"(선공)/"white"(후공), 빈 칸은 null입니다.
-// 색 이름은 참가자 color와 같은 값을 써서 차례 확인을 오셀로·오목과 똑같이 합니다.
+// 색 이름은 참가자 color와 같은 값을 써서 차례 확인을 오델로·오목과 똑같이 합니다.
 // 화면에서는 black을 빨간 말, white를 노란 말로 그립니다.
 // board는 [행][열]이며 0행이 맨 위, 5행이 맨 아래입니다. 말은 아래(5행)부터 쌓입니다.
 // currentTurn은 종료 시 null, winner는 무승부이거나 진행 중이면 null입니다.
