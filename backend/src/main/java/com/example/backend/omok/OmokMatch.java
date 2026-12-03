@@ -33,6 +33,12 @@ public final class OmokMatch implements TurnBoardMatch<OmokState> {
         state = OmokRules.play(state, row, col);
     }
 
+    // 기권한 쪽의 상대 색을 승자로 기록하고 판을 끝냅니다.
+    @Override
+    public void forfeit(String loserPlayerId, String loserColor) {
+        state = OmokRules.resign(state, loserColor);
+    }
+
     @Override
     public boolean finished() {
         return "finished".equals(state.status());

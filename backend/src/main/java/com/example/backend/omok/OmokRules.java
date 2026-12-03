@@ -73,6 +73,21 @@ public final class OmokRules {
         );
     }
 
+    // loserColor 쪽이 기권해 끝난 새 상태를 만듭니다. 판은 그대로 두고 상대 색을 승자로 기록합니다.
+    // 다섯 돌을 이어 이긴 것이 아니므로 승리한 줄(winningLine)은 비워 둡니다.
+    public static OmokState resign(OmokState game, String loserColor) {
+        return new OmokState(
+            BoardGrid.copy(game.board()),
+            null,
+            "finished",
+            game.lastMove(),
+            BoardGrid.opposite(loserColor),
+            List.of(),
+            game.allowDoubleThree(),
+            game.moveCount()
+        );
+    }
+
     // 기존 상태를 보존하면서 한 수를 적용한 새 상태를 만듭니다. 둘 수 없는 수는 예외로 알립니다.
     public static OmokState play(OmokState game, int row, int col) {
         if (!"playing".equals(game.status())) {

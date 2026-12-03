@@ -3,7 +3,7 @@ import { Disc } from '../../board/components/Disc'
 import { STONE_LABEL } from '../../board/model'
 import { getGameResult } from '../model'
 import type { Player } from '../../room/types'
-import type { Board } from '../types'
+import type { Board, DiscColor } from '../types'
 import styles from './OthelloResult.module.scss'
 
 interface OthelloResultProps {
@@ -12,11 +12,20 @@ interface OthelloResultProps {
   me: Player
   gameNumber: number
   actions: ReactNode
+  // 기권으로 끝난 판이면 이긴 색과 안내 문구입니다. 정상 종료면 null입니다.
+  forfeit: { winner: DiscColor; message: string } | null
 }
 
 // 최종 점수와 본인 기준 승패를 표시합니다. 방의 재대결/로비 동작은 actions로 받아 분리합니다.
-export function OthelloResult({ board, players, me, gameNumber, actions }: OthelloResultProps) {
-  const { score, winner, title } = getGameResult(board, me.color)
+export function OthelloResult({
+  board,
+  players,
+  me,
+  gameNumber,
+  actions,
+  forfeit,
+}: OthelloResultProps) {
+  const { score, winner, title } = getGameResult(board, me.color, forfeit?.winner ?? null)
   const winningPlayer = players.find(player => player.color === winner)
   return (
     <section className={styles.result} aria-label="게임 결과">
@@ -46,7 +55,9 @@ export function OthelloResult({ board, players, me, gameNumber, actions }: Othel
           )
         })}
       </div>
-      <p className={styles.description}>두 사람 모두 둘 곳이 없어 게임이 끝났어요.</p>
+      <p className={styles.description}>
+        {forfeit?.message ?? '두 사람 모두 둘 곳이 없어 게임이 끝났어요.'}
+      </p>
       {actions}
     </section>
   )

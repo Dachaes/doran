@@ -8,10 +8,11 @@ import { OmokGame } from '../../omok/OmokGame'
 import { SnakeGame } from '../../snake/SnakeGame'
 import { ConnectFourGame } from '../../connect-four/ConnectFourGame'
 import { RematchPanel } from '../rematch/RematchPanel'
+import { ForfeitButton } from '../forfeit/ForfeitButton'
 import type { GameType } from '../types'
 import type { GameContext } from './types'
 
-type ScreenProps = GameContext & { finishedActions: ReactNode }
+type ScreenProps = GameContext & { finishedActions: ReactNode; forfeitAction: ReactNode }
 
 // 게임 종류마다 방 응답의 상태 필드를 꺼내 해당 게임 화면에 넘깁니다.
 // 상태가 아직 없으면(친구를 기다리는 중) 아무것도 그리지 않습니다.
@@ -43,6 +44,10 @@ export function RoomGame(props: GameContext) {
         leaving={leaving}
         onLobby={onLeave}
       />
+    ),
+    // 기권 요청과 확인창은 모든 게임이 같으므로 여기서 만들어 넘깁니다.
+    forfeitAction: (
+      <ForfeitButton room={room} session={session} connected={connected} leaving={leaving} />
     ),
   }
 

@@ -63,6 +63,9 @@ export interface Room {
   expiresAt: string
   presence: PlayerPresence[]
   closeReason: CloseReason | null
+  // 현재 판을 기권으로 끝낸 참가자의 ID입니다. 기권 없이 진행·종료된 판이면 null이고 재대결 시 비워집니다.
+  // 이 필드가 생기기 전에 저장된 복구 상태에는 없을 수 있어 선택 필드로 둡니다.
+  forfeitPlayerId?: string | null
   // 서버 시각과 기기 시각의 차이를 보정해 복구 카운트다운을 표시합니다.
   serverTime: string
 }

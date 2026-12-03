@@ -32,7 +32,12 @@ export const canSelectCard = (
   !card.matched &&
   card.fruitId === null
 
-export function isMemoryState(value: unknown, playerIds: Set<string>): value is MemoryState {
+// forfeitPlayerId가 있으면 기권으로 끝난 판입니다. 남은 짝이 있어도 끝나며 점수와 관계없이 상대가 이깁니다.
+export function isMemoryState(
+  value: unknown,
+  playerIds: Set<string>,
+  forfeitPlayerId: string | null = null,
+): value is MemoryState {
   if (!value || typeof value !== 'object') {
     return false
   }
@@ -82,14 +87,15 @@ export function isMemoryState(value: unknown, playerIds: Set<string>): value is 
     revealed.some(card => card.revealedByPlayerId !== game.currentPlayerId) ||
     game.scores.some(
       score =>
-        matched.filter(card => card.revealedByPlayerId === score.playerId).length !== score.score * 2,
+        matched.filter(card => card.revealedByPlayerId === score.playerId).length !==
+        score.score * 2,
     ) ||
     game.cards.some(
       card =>
         card.matched &&
-        game.cards.filter(other => other.matched && other.fruitId === card.fruitId).some(
-          other => other.revealedByPlayerId !== card.revealedByPlayerId,
-        ),
+        game.cards
+          .filter(other => other.matched && other.fruitId === card.fruitId)
+          .some(other => other.revealedByPlayerId !== card.revealedByPlayerId),
     )
   ) {
     return false
@@ -99,7 +105,9 @@ export function isMemoryState(value: unknown, playerIds: Set<string>): value is 
   if (
     matched.length !== scoreTotal * 2 ||
     game.remainingPairs !== 8 - scoreTotal ||
-    game.finished !== (game.remainingPairs === 0) ||
+    (forfeitPlayerId === null
+      ? game.finished !== (game.remainingPairs === 0)
+      : !game.finished || game.resolving || revealed.length > 0) ||
     (game.resolving
       ? revealed.length !== 2 || revealed[0].fruitId === revealed[1].fruitId
       : revealed.length > 1) ||
@@ -109,6 +117,9 @@ export function isMemoryState(value: unknown, playerIds: Set<string>): value is 
     })
   ) {
     return false
+  }
+  if (forfeitPlayerId !== null) {
+    return playerIds.has(game.winnerPlayerId!) && game.winnerPlayerId !== forfeitPlayerId
   }
   const [one, two] = game.scores
   const winner =

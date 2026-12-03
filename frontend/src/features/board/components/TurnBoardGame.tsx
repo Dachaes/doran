@@ -22,6 +22,8 @@ interface TurnBoardGameProps {
   board: ReactNode
   // 진행 중인 판에서만 나가기 버튼을 그립니다. 종료 후에는 결과 카드의 버튼을 씁니다.
   showLeave: boolean
+  // 나가기 버튼 앞에 놓을 기권 버튼입니다.
+  forfeitAction: ReactNode
   leaving: boolean
   onLeave: () => void
   // 접이식 규칙 안내의 내용입니다. <summary>부터 넘깁니다.
@@ -45,6 +47,7 @@ export function TurnBoardGame({
   error,
   board,
   showLeave,
+  forfeitAction,
   leaving,
   onLeave,
   rules,
@@ -91,6 +94,7 @@ export function TurnBoardGame({
       {/* 종료 후의 로비/재대결 버튼은 결과 카드에 모아 중복된 퇴장 버튼을 만들지 않습니다. */}
       {showLeave && (
         <div className={styles.actions}>
+          {forfeitAction}
           <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
         </div>
       )}

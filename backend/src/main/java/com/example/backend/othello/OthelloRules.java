@@ -34,6 +34,18 @@ public final class OthelloRules {
         );
     }
 
+    // 기권으로 판을 끝낸 새 상태를 만듭니다. 판과 착수 기록은 그대로 두고 차례와 패스 표시만 지웁니다.
+    public static OthelloState resign(OthelloState game) {
+        return new OthelloState(
+            BoardGrid.copy(game.board()),
+            null,
+            "finished",
+            game.lastMove(),
+            null,
+            game.moveCount()
+        );
+    }
+
     // 해당 칸에 두었을 때 뒤집힐 돌을 계산합니다. 빈 목록이면 놓을 수 없는 수입니다.
     public static List<Position> flips(String[][] board, String color, int row, int col) {
         List<Position> result = new ArrayList<>();

@@ -227,6 +227,16 @@ public final class MoleMatch implements GameMatch<MoleState> {
         return true;
     }
 
+    // 기권하면 남은 시간과 관계없이 바로 끝냅니다. 두더지를 모두 숨기고 일시정지 표시도 지웁니다.
+    // 두더지 잡기에는 승자 필드가 없으므로 기권한 사람은 방 응답(forfeitPlayerId)으로 알립니다.
+    // 점수는 기권 시점 그대로 남겨 결과 화면에서 확인할 수 있게 합니다.
+    @Override
+    public void forfeit(String loserPlayerId, String loserColor) {
+        finished = true;
+        pausedAt = null;
+        Arrays.fill(holes, null);
+    }
+
     // 방 서비스가 게임 종료 여부를 읽을 때 사용합니다.
     @Override
     public boolean finished() {

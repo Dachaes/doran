@@ -13,6 +13,7 @@ import com.example.backend.pong.PongMatch;
 import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.DirectionRequest;
+import com.example.backend.room.RoomDtos.ForfeitRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.OmokOptionsRequest;
@@ -759,6 +760,29 @@ public class RoomService {
         return publishChange(room);
     }
 
+    // 진행 중인 판을 기권합니다. 기권한 사람이 지고 상대가 이기며, 정상 종료와 같이 방이 finished로 바뀌므로
+    // 결과 화면과 재대결(rematch) 흐름을 그대로 이어서 씁니다.
+    // 검사 순서: 인증 → 입력 형식 → 판 번호 → 현재 시각까지 진행 → 진행 상태 → 기권 처리.
+    // 연결 여부는 검사하지 않습니다. 기권은 요청한 사람에게만 불리하므로 상대가 끊겨 있어도 받아 줍니다.
+    public synchronized RoomView forfeit(String code, String token, ForfeitRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        if (request == null || request.gameNumber() == null || request.gameNumber() < 1) {
+            throw error(HttpStatus.BAD_REQUEST, "INVALID_FORFEIT", "게임 번호가 필요합니다.");
+        }
+        requireCurrentGame(room, request.gameNumber());
+        // 시간이 흐르는 게임은 요청 직전에 이미 끝났을 수 있습니다. 먼저 현재 시각까지 진행해
+        // 정상 종료된 판을 기권 결과로 덮어쓰지 않게 합니다.
+        if (advanceGame(room, clock.instant())) {
+            publishChange(room);
+        }
+        requirePlaying(room, "진행 중인 게임에서만 기권할 수 있습니다.");
+        room.match.forfeit(member.player.playerId(), member.player.color());
+        room.forfeitPlayerId = member.player.playerId();
+        room.status = RoomStatus.FINISHED;
+        return publishChange(room);
+    }
+
     // 두 기기가 같은 게임 번호로 동시에 동의해도 잠금 안에서 순서대로 반영되므로 한 번만 시작합니다.
     // revision을 입력으로 받으면 첫 동의가 버전을 올려 두 번째 정상 동의까지 거절되므로 gameNumber를 씁니다.
     public synchronized RoomView rematch(String code, String token, RematchRequest request) {
@@ -823,6 +847,8 @@ public class RoomService {
             });
         }
         room.status = RoomStatus.PLAYING;
+        // 지난 판의 기권 기록은 새 판에 이어지지 않습니다.
+        room.forfeitPlayerId = null;
         initializeMatch(room);
         advanceGame(room, clock.instant());
         room.gameNumber++;
@@ -1137,6 +1163,7 @@ public class RoomService {
             room.ready.snapshot(),
             room.presence.snapshot(),
             room.closeReason == null ? null : room.closeReason.id(),
+            room.forfeitPlayerId,
             clock.instant(),
             room.gameType.id(),
             room.match instanceof MoleMatch match ? match.snapshot() : null,
@@ -1176,6 +1203,9 @@ public class RoomService {
         final ReadyPlayers ready = new ReadyPlayers();
         final RoomPresence presence = new RoomPresence();
         CloseReason closeReason;
+        // 현재 판을 기권으로 끝낸 참가자의 ID입니다. 기권이 없으면 null이고, 다음 판이 시작되면 비웁니다.
+        // 판이 끝난 뒤 방이 닫혀도 지우지 않아 마지막 결과 화면에서 기권 여부를 계속 보여 줍니다.
+        String forfeitPlayerId;
         // 방이 닫힌 시각입니다. 열린 방은 null이며, 닫힌 방의 보관 기한 계산에 사용합니다.
         Instant closedAt;
         // 방을 만든 사용자의 IP입니다. IP별 생성 제한에만 쓰며 응답(RoomView)에는 담지 않습니다.

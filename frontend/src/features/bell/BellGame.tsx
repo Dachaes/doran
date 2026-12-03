@@ -1,5 +1,7 @@
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { forfeitMessage } from '../room/forfeit/forfeit'
+import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import type { BellState } from './types'
 import { BellIcon } from './components/BellIcon'
 import { bellClock, secondsLabel } from './model'
@@ -11,6 +13,7 @@ import styles from './BellGame.module.scss'
 export function BellGame({
   game,
   finishedActions,
+  forfeitAction,
   room,
   session,
   connected,
@@ -35,9 +38,12 @@ export function BellGame({
         ? '내가 이겼어요!'
         : `${nickname(game.winnerPlayerId)}님이 이겼어요!`
 
+  // 기권으로 끝난 판이면 기록과 관계없이 기권하지 않은 사람이 이깁니다. 승자는 서버가 정합니다.
+  const forfeit = forfeitMessage(room, session.playerId)
+
   let message = '마음속으로 시간을 세어보세요'
   if (game.finished) {
-    message = '두 사람의 기록을 확인해 보세요'
+    message = forfeit ?? '두 사람의 기록을 확인해 보세요'
   } else if (closed) {
     message = '대결이 종료됐어요'
   } else if (!connected || !bothConnected || phase === 'paused') {
@@ -115,6 +121,7 @@ export function BellGame({
       {game.finished && (
         <section className={styles.result} aria-label="게임 결과">
           <h2>{resultTitle}</h2>
+          <ForfeitNotice message={forfeit} />
           <div className={styles.records}>
             {game.results.map(result => (
               <section
@@ -158,7 +165,10 @@ export function BellGame({
         </p>
       </details>
       {!game.finished && (
-        <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        <>
+          {forfeitAction}
+          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        </>
       )}
     </main>
   )

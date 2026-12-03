@@ -102,6 +102,12 @@ export const roomApi = {
   // 방장이 게임을 시작합니다. 다른 참가자가 모두 준비했는지는 서버가 최종 판단합니다.
   start: (code: string, session: RoomSession) =>
     requestRoom(code, session, '/start', { method: 'POST' }),
+  // 진행 중인 판을 기권합니다. 게임 번호로 재대결 직전 화면의 늦은 요청이 새 판을 끝내지 못하게 합니다.
+  forfeit: (code: string, session: RoomSession, gameNumber: number) =>
+    requestRoom(code, session, '/forfeit', {
+      method: 'POST',
+      body: JSON.stringify({ gameNumber }),
+    }),
   rematch: (code: string, session: RoomSession, gameNumber: number, ready: boolean) =>
     requestRoom(code, session, '/rematch', {
       method: 'PUT',

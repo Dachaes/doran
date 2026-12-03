@@ -7,6 +7,7 @@ import { RulesHelp } from './components/RulesHelp'
 import { ScoreBoard } from './components/ScoreBoard'
 import { STONE_LABEL } from '../board/model'
 import { getLegalMoves, getScore, getWinner } from './model'
+import { forfeitMessage, forfeitWinner } from '../room/forfeit/forfeit'
 import type { OthelloState } from './types'
 import type { GameProps } from '../room/game/types'
 import { useOthelloInput } from './hooks/useOthelloInput'
@@ -22,6 +23,7 @@ export function OthelloGame({
   onLeave,
   leaving,
   finishedActions,
+  forfeitAction,
 }: GameProps<OthelloState>) {
   const players = room.players
   const me = players.find(player => player.playerId === session.playerId)!
@@ -47,14 +49,17 @@ export function OthelloGame({
   const score = getScore(game.board)
   // 내 차례가 아니면 가능한 수를 빈 배열로 전달해 보드 클릭도 함께 비활성화합니다.
   const legalMoves = canPlay && game.currentTurn ? getLegalMoves(game.board, game.currentTurn) : []
-  const winner = game.status === 'finished' ? getWinner(game.board) : null
+  // 기권으로 끝난 판은 돌 개수와 관계없이 기권하지 않은 사람의 색이 이깁니다.
+  const forfeitNotice = forfeitMessage(room, me.playerId)
+  const forfeitWinnerColor = forfeitWinner(room)?.color ?? null
+  const winner = game.status === 'finished' ? (forfeitWinnerColor ?? getWinner(game.board)) : null
   const passMessage = game.passedPlayer
     ? `${STONE_LABEL[game.passedPlayer]}이 둘 곳이 없어 자동으로 패스했어요.`
     : ''
   // 화면의 차례/결과를 스크린리더도 전달받을 수 있도록 하나의 문장으로 만듭니다.
   const announcement = game.currentTurn
     ? `${passMessage} ${game.currentTurn === me.color ? '내 차례' : '상대 차례'}입니다.`
-    : `게임 종료. ${winner === 'draw' ? '무승부' : winner ? `${STONE_LABEL[winner]} 승리` : ''}.`
+    : `게임 종료. ${forfeitNotice ?? ''} ${winner === 'draw' ? '무승부' : winner ? `${STONE_LABEL[winner]} 승리` : ''}.`
 
   return (
     <main className={styles.game} aria-label="오셀로 온라인 대전">
@@ -78,6 +83,11 @@ export function OthelloGame({
           me={me}
           gameNumber={gameNumber}
           actions={finishedActions}
+          forfeit={
+            forfeitWinnerColor && forfeitNotice
+              ? { winner: forfeitWinnerColor, message: forfeitNotice }
+              : null
+          }
         />
       )}
       {error && (
@@ -99,6 +109,7 @@ export function OthelloGame({
           onToggleHints={() => setShowHints(value => !value)}
           onLeave={onLeave}
           leaving={leaving}
+          forfeitAction={forfeitAction}
         />
       )}
       <RulesHelp />

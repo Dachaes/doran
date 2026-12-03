@@ -19,4 +19,7 @@ export interface GameContext {
 export interface GameProps<State> extends GameContext {
   game: State
   finishedActions: ReactNode
+  // 진행 중인 판에서 보여 줄 기권 버튼입니다. 판이 끝나거나 방이 닫히면 스스로 사라집니다.
+  // 각 게임은 방 나가기 버튼 바로 앞에 놓습니다.
+  forfeitAction: ReactNode
 }

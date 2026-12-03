@@ -19,8 +19,10 @@ interface GameStateRule<S> {
   // 방 응답에서 이 게임의 상태를 꺼냅니다. 방장이 시작을 누르기 전(대기실)에는 null 또는 undefined입니다.
   read(room: Partial<Room>): S | null | undefined
   // 외부 JSON이 이 게임의 상태 형식에 맞는지 확인합니다. playerIds는 방 참가자 ID 목록입니다.
-  isState(value: unknown, playerIds: Set<string>): value is S
-  // 규칙에 따라 정상 종료된 판인지 확인합니다. 퇴장·만료로 닫힌 방은 따로 판단합니다.
+  // forfeitPlayerId는 기권한 참가자입니다. 기권으로 끝난 판은 정상 종료 조건(점수·승리한 줄 등)을 갖추지 않으므로
+  // 각 게임 검사가 이 값을 보고 기권 결과의 형식을 따로 확인합니다. 기권이 없으면 null입니다.
+  isState(value: unknown, playerIds: Set<string>, forfeitPlayerId: string | null): value is S
+  // 규칙에 따라 정상 종료됐거나 기권으로 끝난 판인지 확인합니다. 퇴장·만료로 닫힌 방은 따로 판단합니다.
   isFinished(state: S): boolean
 }
 
@@ -57,7 +59,7 @@ export const gameStates: Record<GameType, GameStateRule<unknown>> = {
   }),
   omok: rule({
     read: room => room.omok,
-    isState: isOmokState,
+    isState: (value, _playerIds, forfeitPlayerId) => isOmokState(value, forfeitPlayerId !== null),
     isFinished: state => state.status === 'finished',
   }),
   snake: rule({
@@ -67,7 +69,8 @@ export const gameStates: Record<GameType, GameStateRule<unknown>> = {
   }),
   'connect-four': rule({
     read: room => room.connectFour,
-    isState: isConnectFourState,
+    isState: (value, _playerIds, forfeitPlayerId) =>
+      isConnectFourState(value, forfeitPlayerId !== null),
     isFinished: state => state.status === 'finished',
   }),
 }

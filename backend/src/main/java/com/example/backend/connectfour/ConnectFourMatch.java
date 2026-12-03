@@ -30,6 +30,12 @@ public final class ConnectFourMatch implements TurnBoardMatch<ConnectFourState> 
         state = ConnectFourRules.drop(state, col);
     }
 
+    // 기권한 쪽의 상대 색을 승자로 기록하고 판을 끝냅니다.
+    @Override
+    public void forfeit(String loserPlayerId, String loserColor) {
+        state = ConnectFourRules.resign(state, loserColor);
+    }
+
     @Override
     public boolean finished() {
         return "finished".equals(state.status());

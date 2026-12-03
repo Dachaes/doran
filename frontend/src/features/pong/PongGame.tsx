@@ -1,6 +1,8 @@
 import { PongCourt } from './components/PongCourt'
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { forfeitMessage } from '../room/forfeit/forfeit'
+import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import type { PongState } from './types'
 import { pongView } from './model'
 import { usePongInput } from './hooks/usePongInput'
@@ -10,6 +12,7 @@ import styles from './PongGame.module.scss'
 export function PongGame({
   game,
   finishedActions,
+  forfeitAction,
   room,
   session,
   connected,
@@ -77,6 +80,8 @@ export function PongGame({
       {game.finished && (
         <section className={styles.result} aria-label="게임 결과">
           <h2>{message}</h2>
+          {/* 기권으로 끝난 판은 점수와 관계없이 기권하지 않은 사람이 이깁니다. 승자는 서버가 정합니다. */}
+          <ForfeitNotice message={forfeitMessage(room, session.playerId)} />
           {finishedActions}
         </section>
       )}
@@ -96,7 +101,10 @@ export function PongGame({
         </p>
       </details>
       {!game.finished && (
-        <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        <>
+          {forfeitAction}
+          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        </>
       )}
     </main>
   )

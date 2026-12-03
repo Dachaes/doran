@@ -1,5 +1,7 @@
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { forfeitMessage } from '../room/forfeit/forfeit'
+import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import type { MemoryState } from './types'
 import { useMemoryInput } from './hooks/useMemoryInput'
 import { MemoryBoard } from './components/MemoryBoard'
@@ -14,6 +16,7 @@ export function MemoryGame({
   leaving,
   onLeave,
   finishedActions,
+  forfeitAction,
 }: GameProps<MemoryState>) {
   const myTurn = game.currentPlayerId === session.playerId
   const enabled =
@@ -36,8 +39,10 @@ export function MemoryGame({
   let message = myTurn
     ? '내 차례예요. 카드 두 장을 골라요!'
     : `${nickname(game.currentPlayerId)}님의 차례예요`
+  // 기권으로 끝난 판은 남은 짝이 있어도 끝나며, 점수와 관계없이 기권하지 않은 사람이 이깁니다.
+  const forfeit = forfeitMessage(room, session.playerId)
   if (game.finished) {
-    message = '모든 짝을 찾았어요!'
+    message = forfeit ?? '모든 짝을 찾았어요!'
   } else if (room.status === 'closed') {
     message = '대결이 종료됐어요'
   } else if (!connected || !bothConnected) {
@@ -100,6 +105,7 @@ export function MemoryGame({
       {game.finished && (
         <section className={styles.result} aria-label="게임 결과">
           <h2>{resultTitle}</h2>
+          <ForfeitNotice message={forfeit} />
           {finishedActions}
         </section>
       )}
@@ -112,7 +118,10 @@ export function MemoryGame({
         <p>첫 선공은 무작위예요. 재대결에서는 직전 판의 후공이 먼저 시작하고 카드를 새로 섞어요.</p>
       </details>
       {!game.finished && (
-        <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        <>
+          {forfeitAction}
+          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        </>
       )}
     </main>
   )

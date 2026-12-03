@@ -289,6 +289,19 @@ public final class SnakeMatch implements GameMatch<SnakeState> {
         return (countdownNanos + SECOND_NANOS - 1) / SECOND_NANOS;
     }
 
+    // 기권하면 기권한 사람의 뱀만 쓰러진 것으로 처리해 상대가 이깁니다.
+    // 충돌 종료와 같은 finish를 써서 생존 표시·승자·예약된 방향이 한 경로로 정리되게 합니다.
+    @Override
+    public void forfeit(String loserPlayerId, String loserColor) {
+        int loser = playerIds.indexOf(loserPlayerId);
+        if (loser < 0) {
+            throw new IllegalArgumentException("이 판의 참가자가 아닙니다.");
+        }
+        boolean[] crashed = new boolean[2];
+        crashed[loser] = true;
+        finish(crashed);
+    }
+
     @Override
     public boolean finished() {
         return finished;

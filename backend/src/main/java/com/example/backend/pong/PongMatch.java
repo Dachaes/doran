@@ -179,6 +179,19 @@ public final class PongMatch implements GameMatch<PongState> {
         attachBall();
     }
 
+    // 기권하면 점수와 관계없이 상대가 이깁니다. 공을 멈추고 점수는 기권 시점 그대로 남깁니다.
+    @Override
+    public void forfeit(String loserPlayerId, String loserColor) {
+        int loser = playerIds.indexOf(loserPlayerId);
+        if (loser < 0) {
+            throw new IllegalArgumentException("이 판의 참가자가 아닙니다.");
+        }
+        finished = true;
+        winnerPlayerId = playerIds.get(1 - loser);
+        velocityX = 0;
+        velocityY = 0;
+    }
+
     @Override
     public boolean finished() {
         return finished;

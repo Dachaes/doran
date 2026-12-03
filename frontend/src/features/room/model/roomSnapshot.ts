@@ -74,6 +74,15 @@ export function isRoomSnapshot(value: unknown): value is Room {
   ) {
     return false
   }
+  // 기권한 사람은 이 방의 참가자여야 하고, 끝난 판(finished) 또는 그 뒤에 닫힌 방에만 있을 수 있습니다.
+  // 이 필드가 없던 때 저장된 복구 상태(undefined)는 기권이 없는 것으로 봅니다.
+  const forfeitPlayerId = room.forfeitPlayerId ?? null
+  if (
+    forfeitPlayerId !== null &&
+    (!playerIds.has(forfeitPlayerId) || (room.status !== 'finished' && room.status !== 'closed'))
+  ) {
+    return false
+  }
   // 게임별 상태 필드와 형식 검사는 gameState.ts의 표에서 찾습니다. 모르는 게임 종류는 거절합니다.
   if (!isGameType(room.gameType)) {
     return false
@@ -83,14 +92,16 @@ export function isRoomSnapshot(value: unknown): value is Room {
   // 모든 게임은 방장이 시작을 눌러야 판이 생깁니다. 대기실(또는 시작 전에 닫힌 방)에는 상태가 없습니다.
   // 대기실에는 방장 혼자 있을 수도, 상대가 들어와 준비 중일 수도 있습니다.
   if (state == null) {
-    return room.status === 'waiting' || room.status === 'closed'
+    return (room.status === 'waiting' || room.status === 'closed') && forfeitPlayerId === null
   }
   // 판이 있으면 두 사람이 모두 있어야 하고, 방 상태와 판의 종료 여부가 서로 맞아야 합니다.
   // 퇴장·만료로 닫힌 방은 판 도중에도 닫힐 수 있으므로 종료 여부 비교에서 뺍니다.
+  // 기권한 판은 방이 닫혔더라도 판 자체는 끝나 있어야 합니다.
   return (
     room.players.length === 2 &&
     room.status !== 'waiting' &&
-    rule.isState(state, playerIds) &&
-    (room.status === 'closed' || rule.isFinished(state) === (room.status === 'finished'))
+    rule.isState(state, playerIds, forfeitPlayerId) &&
+    (room.status === 'closed' || rule.isFinished(state) === (room.status === 'finished')) &&
+    (forfeitPlayerId === null || rule.isFinished(state))
   )
 }

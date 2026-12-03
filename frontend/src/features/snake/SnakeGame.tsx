@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { forfeitMessage } from '../room/forfeit/forfeit'
+import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import { SnakeBoard } from './components/SnakeBoard'
 import { useSnakeInput } from './hooks/useSnakeInput'
 import { countdownSeconds, directionFromKey, snakeResult, snakeView } from './model'
@@ -25,6 +27,7 @@ const isTyping = (target: EventTarget | null) =>
 export function SnakeGame({
   game,
   finishedActions,
+  forfeitAction,
   room,
   session,
   connected,
@@ -125,6 +128,8 @@ export function SnakeGame({
       {game.finished && (
         <section className={styles.result} aria-label="게임 결과">
           <h2>{message}</h2>
+          {/* 기권한 사람의 뱀은 서버가 쓰러진 것으로 표시하고 상대를 승자로 정합니다. */}
+          <ForfeitNotice message={forfeitMessage(room, session.playerId)} />
           <p>
             먹은 먹이 · 나 {me.score}개, {opponentName}님 {opponent.score}개
           </p>
@@ -147,7 +152,10 @@ export function SnakeGame({
         </p>
       </details>
       {!game.finished && (
-        <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        <>
+          {forfeitAction}
+          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        </>
       )}
     </main>
   )

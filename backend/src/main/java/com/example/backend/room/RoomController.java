@@ -5,6 +5,7 @@ import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.CreateRequest;
 import com.example.backend.room.RoomDtos.DirectionRequest;
+import com.example.backend.room.RoomDtos.ForfeitRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
 import com.example.backend.room.RoomDtos.NicknameRequest;
@@ -190,6 +191,16 @@ public class RoomController {
         @RequestBody OmokOptionsRequest request
     ) {
         return rooms.omokOptions(code, bearer(authorization), request);
+    }
+
+    // 진행 중인 판을 기권합니다. 기권하는 사람은 토큰으로 정하며, 결과는 다른 종료와 같이 방 상태로 알립니다.
+    @PostMapping("/{code}/forfeit")
+    public RoomView forfeit(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody ForfeitRequest request
+    ) {
+        return rooms.forfeit(code, bearer(authorization), request);
     }
 
     // 본인의 재대결 동의를 설정/취소합니다. 클라이언트가 다른 참가자의 ID를 지정할 수 없습니다.

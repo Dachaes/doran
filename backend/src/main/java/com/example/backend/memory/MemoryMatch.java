@@ -34,6 +34,8 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
     private Instant hideAt;
     private Instant pausedAt;
     private int remainingPairs = 8;
+    // 기권으로 끝났을 때 이긴 참가자의 순번(0 또는 1)입니다. 기권이 없으면 -1입니다.
+    private int forfeitWinner = -1;
 
     public MemoryMatch(List<String> playerIds, RandomGenerator random) {
         this(playerIds, random, random.nextInt(2));
@@ -117,9 +119,25 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
         return true;
     }
 
+    // 기권하면 남은 짝과 관계없이 상대가 이깁니다. 찾은 짝과 점수는 그대로 두고,
+    // 짝이 맞지 않아 잠시 공개 중이던 카드는 다시 덮어 덱의 과일이 더 드러나지 않게 합니다.
+    @Override
+    public void forfeit(String loserPlayerId, String loserColor) {
+        int loser = playerIds.indexOf(loserPlayerId);
+        if (loser < 0) {
+            throw new IllegalArgumentException("이 판의 참가자가 아닙니다.");
+        }
+        if (first >= 0) revealedByPlayerIds[first] = null;
+        if (second >= 0) revealedByPlayerIds[second] = null;
+        first = second = -1;
+        hideAt = null;
+        pausedAt = null;
+        forfeitWinner = 1 - loser;
+    }
+
     @Override
     public boolean finished() {
-        return remainingPairs == 0;
+        return remainingPairs == 0 || forfeitWinner >= 0;
     }
 
     @Override
@@ -130,10 +148,13 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
             String fruit = matched[i] || i == first || i == second ? deck.get(i) : null;
             cards.add(new Card(i, fruit, matched[i], revealedByPlayerIds[i]));
         }
-        String winner =
-            finished() && scores[0] != scores[1]
-                ? playerIds.get(scores[0] > scores[1] ? 0 : 1)
-                : null;
+        // 기권으로 끝났으면 점수와 관계없이 기권하지 않은 사람이 승자입니다.
+        String winner = null;
+        if (forfeitWinner >= 0) {
+            winner = playerIds.get(forfeitWinner);
+        } else if (finished() && scores[0] != scores[1]) {
+            winner = playerIds.get(scores[0] > scores[1] ? 0 : 1);
+        }
         return new MemoryState(
             List.copyOf(cards),
             List.of(new Score(playerIds.get(0), scores[0]), new Score(playerIds.get(1), scores[1])),

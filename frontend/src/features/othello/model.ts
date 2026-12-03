@@ -88,9 +88,14 @@ export function getWinner(board: Board): DiscColor | 'draw' {
 }
 
 // 같은 최종 보드라도 내 돌 색상에 따라 승리/패배 문구가 다릅니다. 화면과 분리한 순수 함수입니다.
-export function getGameResult(board: Board, myColor: DiscColor) {
+// forfeitWinner는 상대의 기권으로 이긴 색입니다. 기권으로 끝난 판은 돌 개수와 관계없이 그 색이 이깁니다.
+export function getGameResult(
+  board: Board,
+  myColor: DiscColor,
+  forfeitWinner: DiscColor | null = null,
+) {
   const score = getScore(board)
-  const winner = getWinner(board)
+  const winner = forfeitWinner ?? getWinner(board)
   const { outcome, title } = boardResult(winner === 'draw' ? null : winner, myColor)
   return { score, winner, outcome, title }
 }

@@ -58,6 +58,20 @@ public final class ConnectFourRules {
         );
     }
 
+    // loserColor 쪽이 기권해 끝난 새 상태를 만듭니다. 판은 그대로 두고 상대 색을 승자로 기록합니다.
+    // 네 개를 이어 이긴 것이 아니므로 승리한 줄(winningLine)은 비워 둡니다.
+    public static ConnectFourState resign(ConnectFourState game, String loserColor) {
+        return new ConnectFourState(
+            BoardGrid.copy(game.board()),
+            null,
+            "finished",
+            game.lastMove(),
+            BoardGrid.opposite(loserColor),
+            List.of(),
+            game.moveCount()
+        );
+    }
+
     // 고른 열에 현재 차례의 말을 떨어뜨린 새 상태를 만듭니다. 원래 상태는 바꾸지 않습니다.
     // 둘 수 없는 수(끝난 게임, 판 밖의 열, 가득 찬 열)는 예외로 알립니다.
     public static ConnectFourState drop(ConnectFourState game, int col) {

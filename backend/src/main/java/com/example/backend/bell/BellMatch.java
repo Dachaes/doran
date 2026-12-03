@@ -122,6 +122,19 @@ public final class BellMatch implements GameMatch<BellState> {
         }
     }
 
+    // 기권하면 기록과 관계없이 상대가 이깁니다. 이미 친 기록은 결과 화면에 그대로 공개합니다.
+    @Override
+    public void forfeit(String loserPlayerId, String loserColor) {
+        finished = true;
+        pausedAt = null;
+        winnerPlayerId = elapsedByPlayer
+            .keySet()
+            .stream()
+            .filter(id -> !id.equals(loserPlayerId))
+            .findFirst()
+            .orElse(null);
+    }
+
     @Override
     public boolean finished() {
         return finished;

@@ -1,5 +1,6 @@
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { forfeitMessage, forfeitWinner } from '../room/forfeit/forfeit'
 import type { MoleState } from './types'
 import { MoleHole } from './components/MoleHole'
 import { moleClock } from './model'
@@ -12,6 +13,7 @@ import styles from './MoleGame.module.scss'
 export function MoleGame({
   game,
   finishedActions,
+  forfeitAction,
   room,
   session,
   connected,
@@ -30,8 +32,17 @@ export function MoleGame({
   const opponent = game.scores.find(score => score.playerId !== session.playerId)!
   const nickname = (id: string) =>
     room.players.find(player => player.playerId === id)?.nickname ?? '친구'
+  // 두더지 잡기 상태에는 승자 필드가 없어 점수로 승패를 정합니다.
+  // 단, 기권으로 끝난 판은 점수와 관계없이 기권하지 않은 사람이 이깁니다.
+  const forfeit = forfeitMessage(room, session.playerId)
+  const forfeitWinnerId = forfeitWinner(room)?.playerId ?? null
   let result = `${nickname(opponent.playerId)}님이 이겼어요!`
-  if (me.score === opponent.score) {
+  if (forfeitWinnerId !== null) {
+    result =
+      forfeitWinnerId === session.playerId
+        ? '내가 이겼어요!'
+        : `${nickname(forfeitWinnerId)}님이 이겼어요!`
+  } else if (me.score === opponent.score) {
     result = '무승부예요!'
   } else if (me.score > opponent.score) {
     result = '내가 이겼어요!'
@@ -40,7 +51,7 @@ export function MoleGame({
   // 여러 상태가 겹칠 때는 결과 → 종료 → 연결 대기 → 준비 순으로 안내합니다.
   let message = '먼저 잡으면 내 점수!'
   if (finished) {
-    message = '30초 대결이 끝났어요'
+    message = forfeit ?? '30초 대결이 끝났어요'
   } else if (closed) {
     message = '대결이 종료됐어요'
   } else if (!connected || !bothConnected || game.pausedAt) {
@@ -113,7 +124,7 @@ export function MoleGame({
       </div>
       {finished && (
         <section className={styles.result} aria-label="게임 결과">
-          <p>수고했어요, 두더지 사냥꾼!</p>
+          <p>{forfeit ?? '수고했어요, 두더지 사냥꾼!'}</p>
           <h2>{result}</h2>
           <div className={styles.stats}>
             <span>
@@ -139,7 +150,12 @@ export function MoleGame({
           해요.
         </p>
       </details>
-      {!finished && <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />}
+      {!finished && (
+        <>
+          {forfeitAction}
+          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+        </>
+      )}
     </main>
   )
 }

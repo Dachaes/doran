@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { LeaveButton } from '../../room/components/LeaveButton'
 import styles from './GameActions.module.scss'
 
@@ -7,16 +8,25 @@ interface GameActionsProps {
   onToggleHints: () => void
   onLeave: () => void
   leaving: boolean
+  // 방 나가기 앞에 놓을 기권 버튼입니다.
+  forfeitAction: ReactNode
 }
 
 // 퇴장 요청 중에는 버튼을 막고, 체크박스는 전달받은 showHints를 그대로 표시하는 제어 입력입니다.
-export function GameActions({ showHints, onToggleHints, onLeave, leaving }: GameActionsProps) {
+export function GameActions({
+  showHints,
+  onToggleHints,
+  onLeave,
+  leaving,
+  forfeitAction,
+}: GameActionsProps) {
   return (
     <div className={styles.actions}>
       <label className={styles.hints}>
         <input type="checkbox" checked={showHints} onChange={onToggleHints} />
         놓을 수 있는 곳 표시
       </label>
+      {forfeitAction}
       <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
     </div>
   )

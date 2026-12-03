@@ -1,0 +1,7 @@
+// 결과 제목 아래의 보조 설명입니다. 게임마다 결과 카드 모양이 달라도 같은 크기와 색으로 보입니다.
+.notice {
+  margin: 6px 0 16px;
+  color: var(--color-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

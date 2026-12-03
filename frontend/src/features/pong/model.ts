@@ -5,7 +5,12 @@ const inRange = (value: unknown, min: number, max: number): value is number =>
 
 // 소켓/복구 저장소의 손상된 좌표나 다른 참가자의 상태를 화면에 적용하지 않습니다.
 // 물리나 승패를 새로 계산하지 않고 서버 응답의 구조와 범위만 확인합니다.
-export function isPongState(value: unknown, playerIds: Set<string>): value is PongState {
+// forfeitPlayerId가 있으면 기권으로 끝난 판이므로 승자의 점수가 목표 점수에 닿지 않아도 됩니다.
+export function isPongState(
+  value: unknown,
+  playerIds: Set<string>,
+  forfeitPlayerId: string | null = null,
+): value is PongState {
   if (!value || typeof value !== 'object') {
     return false
   }
@@ -48,6 +53,13 @@ export function isPongState(value: unknown, playerIds: Set<string>): value is Po
   }
   if (!(game.paddles[0].y > game.height / 2 && game.paddles[1].y < game.height / 2)) {
     return false
+  }
+  if (forfeitPlayerId !== null) {
+    return (
+      game.finished &&
+      playerIds.has(game.winnerPlayerId!) &&
+      game.winnerPlayerId !== forfeitPlayerId
+    )
   }
   return game.finished
     ? playerIds.has(game.winnerPlayerId!) &&

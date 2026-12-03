@@ -8,6 +8,7 @@ import { OmokRuleOption } from './components/OmokRuleOption'
 import { useOmokInput } from './hooks/useOmokInput'
 import { ruleLabel, ruleLocked } from './model'
 import type { OmokState } from './types'
+import { forfeitMessage } from '../room/forfeit/forfeit'
 
 // 다른 게임과 같은 방 문맥을 받아 참가자·규칙 선택·판·결과를 공통 화면 틀(TurnBoardGame)에 채웁니다.
 // 차례, 금수, 승패는 모두 서버가 보낸 최신 상태를 그대로 표시합니다.
@@ -20,6 +21,7 @@ export function OmokGame({
   leaving,
   onLeave,
   finishedActions,
+  forfeitAction,
 }: GameProps<OmokState>) {
   const players = room.players
   const me = players.find(player => player.playerId === session.playerId)!
@@ -41,6 +43,8 @@ export function OmokGame({
     canChangeRule,
   )
   const finished = game.status === 'finished'
+  // 기권으로 끝난 판이면 승리 이유 대신 누가 기권했는지 알려 줍니다.
+  const forfeit = forfeitMessage(room, me.playerId)
 
   // 첫 수 전에는 차례 안내 대신 규칙을 정하라는 안내를 보여 줍니다.
   let playing = myTurn ? '내 차례예요.' : `${nickname(game.currentTurn)}님의 차례예요.`
@@ -51,9 +55,11 @@ export function OmokGame({
   }
   const message = turnBoardMessage({
     finished: finished
-      ? game.winner
-        ? `${nickname(game.winner)}님이 다섯 돌을 먼저 이었어요.`
-        : '더 둘 곳이 없어 무승부예요.'
+      ? forfeit
+        ? forfeit
+        : game.winner
+          ? `${nickname(game.winner)}님이 다섯 돌을 먼저 이었어요.`
+          : '더 둘 곳이 없어 무승부예요.'
       : null,
     closed: room.status === 'closed',
     connected,
@@ -97,7 +103,7 @@ export function OmokGame({
         finished
           ? {
               title: boardResult(game.winner, me.color).title,
-              description: `${winnerText} 적용 규칙: ${ruleLabel(game.allowDoubleThree)}`,
+              description: `${forfeit ? `${forfeit} ` : ''}${winnerText} 적용 규칙: ${ruleLabel(game.allowDoubleThree)}`,
             }
           : null
       }
@@ -113,6 +119,7 @@ export function OmokGame({
         />
       }
       showLeave={game.status === 'playing' && room.status !== 'closed'}
+      forfeitAction={forfeitAction}
       leaving={leaving}
       onLeave={onLeave}
       rules={

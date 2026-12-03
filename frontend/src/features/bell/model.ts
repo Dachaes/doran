@@ -6,7 +6,12 @@ const nonnegative = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0
 
 // HTTP와 소켓에서 받은 상태를 같은 기준으로 검사합니다. 승자는 서버가 보낸 값만 사용합니다.
-export function isBellState(value: unknown, playerIds: Set<string>): value is BellState {
+// forfeitPlayerId가 있으면 기권으로 끝난 판입니다. 시작 전에도 끝날 수 있고, 종을 치지 않은 상대도 이깁니다.
+export function isBellState(
+  value: unknown,
+  playerIds: Set<string>,
+  forfeitPlayerId: string | null = null,
+): value is BellState {
   if (!value || typeof value !== 'object') {
     return false
   }
@@ -23,7 +28,7 @@ export function isBellState(value: unknown, playerIds: Set<string>): value is Be
       Date.parse(game.endsAt!) - Date.parse(game.startsAt!) !== (game.targetSeconds! + 5) * 1000) ||
     !(game.pausedAt === null || isDate(game.pausedAt)) ||
     (game.pausedAt !== null && (game.startsAt === null || game.finished)) ||
-    (game.finished && game.startsAt === null) ||
+    (game.finished && game.startsAt === null && forfeitPlayerId === null) ||
     !(game.winnerPlayerId === null || (game.finished && playerIds.has(game.winnerPlayerId!))) ||
     !Array.isArray(game.results) ||
     game.results.length !== playerIds.size ||
@@ -50,8 +55,10 @@ export function isBellState(value: unknown, playerIds: Set<string>): value is Be
         result.errorMillis === Math.abs(result.elapsedMillis - game.targetSeconds! * 1000)
       )
     }) &&
-    (game.winnerPlayerId === null ||
-      game.results.some(result => result.playerId === game.winnerPlayerId && result.rang))
+    (forfeitPlayerId !== null
+      ? game.finished && game.winnerPlayerId !== null && game.winnerPlayerId !== forfeitPlayerId
+      : game.winnerPlayerId === null ||
+        game.results.some(result => result.playerId === game.winnerPlayerId && result.rang))
   )
 }
 

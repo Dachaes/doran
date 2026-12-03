@@ -19,7 +19,8 @@ export const ruleLabel = (allowDoubleThree: boolean) =>
 const isPosition = (value: unknown) => isBoardPosition(value, OMOK_SIZE)
 
 // 서버/복구 저장소에서 받은 오목 상태의 형태만 검사합니다. 승패와 금수 판정은 서버가 수행합니다.
-export function isOmokState(value: unknown): value is OmokState {
+// forfeit가 true이면 기권으로 끝난 판입니다. 승자는 있지만 줄을 이어 이긴 것이 아니므로 승리한 줄이 비어 있습니다.
+export function isOmokState(value: unknown, forfeit = false): value is OmokState {
   if (!value || typeof value !== 'object') {
     return false
   }
@@ -39,6 +40,9 @@ export function isOmokState(value: unknown): value is OmokState {
   // 진행 중에는 다음 차례가 있고 승자가 없습니다. 종료되면 차례가 없고, 승자가 있으면 다섯 돌이 함께 옵니다.
   if (game.status === 'playing') {
     return isPlayerColor(game.currentTurn) && game.winner === null && game.winningLine.length === 0
+  }
+  if (forfeit) {
+    return game.currentTurn === null && isPlayerColor(game.winner) && game.winningLine.length === 0
   }
   return (
     game.currentTurn === null &&
