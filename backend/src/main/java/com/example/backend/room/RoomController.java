@@ -5,6 +5,7 @@ import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.CreateRequest;
 import com.example.backend.room.RoomDtos.DirectionRequest;
+import com.example.backend.room.RoomDtos.DropRequest;
 import com.example.backend.room.RoomDtos.ForfeitRequest;
 import com.example.backend.room.RoomDtos.GameChangeConfirmRequest;
 import com.example.backend.room.RoomDtos.GameChangeRequest;
@@ -195,6 +196,16 @@ public class RoomController {
         @RequestBody JumpRequest request
     ) {
         return rooms.jump(code, bearer(authorization), request);
+    }
+
+    // 케이크 쌓기의 떨어뜨리기입니다. 위치는 서버가 시각으로 계산하므로 요청에는 판 번호와 본 횟수만 있습니다.
+    @PostMapping("/{code}/drops")
+    public RoomView drop(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody DropRequest request
+    ) {
+        return rooms.drop(code, bearer(authorization), request);
     }
 
     // 오목의 첫 수 전 쌍삼 허용 여부를 정합니다. 권한·시점 검사는 서비스가 담당합니다.

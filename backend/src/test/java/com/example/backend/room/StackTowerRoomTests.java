@@ -1,0 +1,150 @@
+package com.example.backend.room;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import com.example.backend.cakestack.CakeStackState;
+import com.example.backend.room.RoomDtos.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.Test;
+
+// 케이크 쌓기 방의 입력 검증·차례·시작 대기·재대결 흐름을 서비스 단위로 검사합니다. 층 규칙은 cakestack 패키지 테스트가 맡습니다.
+class CakeStackRoomTests {
+
+    private final MutableClock clock = new MutableClock();
+    private final RoomService rooms = new RoomService(clock);
+    private final Admission host = rooms.create("host", "cake-stack");
+    private final String code = host.room().code();
+    private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
+
+    private RoomView state() {
+        return rooms.state(code, host.token());
+    }
+
+    // 두 참가자를 연결하고 틱을 돌려 첫 층의 출발 시각을 정한 뒤, 층이 움직이는 시각으로 시계를 옮깁니다.
+    private void begin() {
+        rooms.subscribe(code, host.token(), ignored -> {});
+        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.tickRooms(com.example.backend.game.GameType.CAKE_STACK);
+        clock.now = state().cakeStack().moving().startsAt();
+    }
+
+    private String tokenOf(String playerId) {
+        return playerId.equals(host.playerId()) ? host.token() : guest.token();
+    }
+
+    private DropRequest request() {
+        RoomView room = state();
+        return new DropRequest(room.gameNumber(), room.cakeStack().dropCount());
+    }
+
+    private String errorCode(Runnable action) {
+        return assertThrows(RoomException.class, action::run).code();
+    }
+
+    @Test
+    // 시작하면 케이크 쌓기 상태만 생기고 방장이 1P로 먼저 쌓습니다. 출발 시각은 첫 tick에서 정해집니다.
+    void startingCreatesOnlyCakeStackStateWithHostFirst() {
+        RoomView started = guest.room();
+        assertEquals("cake-stack", started.gameType());
+        assertNotNull(started.cakeStack());
+        assertNull(started.jumpTower());
+        assertNull(started.othello());
+        assertEquals(host.playerId(), started.cakeStack().currentPlayerId());
+        assertNull(started.cakeStack().moving().startsAt());
+        begin();
+        assertNotNull(state().cakeStack().moving().startsAt());
+    }
+
+    @Test
+    // 형식이 틀린 요청, 지난 판, 오래된 횟수는 판을 바꾸지 않고 거절합니다.
+    void rejectsInvalidAndStaleRequests() {
+        begin();
+        String token = host.token();
+        assertEquals("INVALID_DROP", errorCode(() -> rooms.drop(code, token, null)));
+        assertEquals(
+            "INVALID_DROP",
+            errorCode(() -> rooms.drop(code, token, new DropRequest(null, 0)))
+        );
+        assertEquals(
+            "INVALID_DROP",
+            errorCode(() -> rooms.drop(code, token, new DropRequest(1, null)))
+        );
+        assertEquals(
+            "INVALID_DROP",
+            errorCode(() -> rooms.drop(code, token, new DropRequest(1, -1)))
+        );
+        assertEquals("STALE_GAME", errorCode(() -> rooms.drop(code, token, new DropRequest(2, 0))));
+        assertEquals("STALE_ROOM", errorCode(() -> rooms.drop(code, token, new DropRequest(1, 3))));
+        assertEquals(0, state().cakeStack().dropCount());
+    }
+
+    @Test
+    // 상대 차례의 입력과 층이 움직이기 전의 입력은 거절하고 판을 바꾸지 않습니다.
+    void rejectsOutOfTurnAndBeforeTheBlockMoves() {
+        begin();
+        assertEquals("NOT_YOUR_TURN", errorCode(() -> rooms.drop(code, guest.token(), request())));
+        clock.now = clock.now.minusMillis(1);
+        assertEquals(
+            "BLOCK_NOT_MOVING",
+            errorCode(() -> rooms.drop(code, host.token(), request()))
+        );
+        assertEquals(0, state().cakeStack().dropCount());
+    }
+
+    @Test
+    // 떨어뜨리면 층이 쌓이고 차례가 넘어가며, 같은 요청을 다시 보내면 오래된 입력으로 거절합니다.
+    void dropStacksALayerAndPassesTheTurn() {
+        begin();
+        DropRequest first = request();
+        RoomView after = rooms.drop(code, host.token(), first);
+        CakeStackState game = after.cakeStack();
+        assertEquals(1, game.dropCount());
+        assertEquals(guest.playerId(), game.currentPlayerId());
+        assertNotNull(game.lastDrop());
+        if (!game.finished()) {
+            assertEquals(1, game.height());
+        }
+        assertEquals("STALE_ROOM", errorCode(() -> rooms.drop(code, host.token(), first)));
+    }
+
+    @Test
+    // 판이 끝나면 더 떨어뜨릴 수 없습니다. 기권으로 끝낸 판도 마찬가지입니다.
+    void finishedGameRejectsDrops() {
+        begin();
+        rooms.forfeit(code, guest.token(), new ForfeitRequest(1));
+        assertEquals("NOT_PLAYING", errorCode(() -> rooms.drop(code, host.token(), request())));
+    }
+
+    @Test
+    // 다른 게임의 방에서는 쓸 수 없습니다.
+    void otherGameRoomsRejectDrops() {
+        Admission other = rooms.create("other", "othello");
+        assertEquals(
+            "WRONG_GAME",
+            errorCode(() -> rooms.drop(other.room().code(), other.token(), new DropRequest(1, 0)))
+        );
+    }
+
+    private static final class MutableClock extends Clock {
+
+        Instant now = Instant.parse("2026-12-03T00:00:00Z");
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+}

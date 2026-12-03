@@ -1,6 +1,7 @@
 package com.example.backend.game;
 
 import com.example.backend.bell.BellMatch;
+import com.example.backend.cakestack.CakeStackMatch;
 import com.example.backend.connectfour.ConnectFourMatch;
 import com.example.backend.jumptower.JumpTowerMatch;
 import com.example.backend.memory.MemoryMatch;
@@ -25,7 +26,9 @@ public enum GameType {
     SNAKE("snake", false),
     CONNECT_FOUR("connect-four", true),
     // 캐릭터 하나를 번갈아 조작하지만 판 위에 돌을 두는 게임이 아니므로 착수 주소(/moves)를 쓰지 않습니다.
-    JUMP_TOWER("jump-tower", false);
+    JUMP_TOWER("jump-tower", false),
+    // 층을 번갈아 떨어뜨려 쌓는 게임입니다. 판 위에 돌을 두지 않으므로 착수 주소(/moves)를 쓰지 않습니다.
+    CAKE_STACK("cake-stack", false);
 
     private final String id;
     private final boolean turnBoard;
@@ -78,6 +81,10 @@ public enum GameType {
             case JUMP_TOWER -> previous instanceof JumpTowerMatch match
                 ? match.rematch(random)
                 : new JumpTowerMatch(playerIds, random);
+            // 재대결은 직전 판의 2P가 먼저 쌓는 새 판입니다. 층의 움직임은 시간으로만 정해 난수를 쓰지 않습니다.
+            case CAKE_STACK -> previous instanceof CakeStackMatch match
+                ? match.rematch()
+                : new CakeStackMatch(playerIds);
         };
     }
 }

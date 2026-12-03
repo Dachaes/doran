@@ -391,10 +391,10 @@ test('room snapshots require jump tower state only after the host starts the gam
   )
 })
 
-test('jump tower is appended last in the catalog with its own route and texts', () => {
-  assert.equal(games.at(-1).id, 'jump-tower')
-  assert.equal(games.at(-1).path, '/games/jump-tower')
-  assert.equal(games.at(-2).id, 'connect-four')
+test('jump tower is appended after connect four in the catalog with its own route and texts', () => {
+  const index = games.findIndex(game => game.id === 'jump-tower')
+  assert.equal(games[index].path, '/games/jump-tower')
+  assert.equal(games[index - 1].id, 'connect-four')
   assert.equal(isGameType('jump-tower'), true)
   assert.equal(gameName('jump-tower'), '점프 타워')
   assert.equal(gameInfo['jump-tower'].stones, false)

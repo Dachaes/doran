@@ -174,6 +174,13 @@ class RoomForfeitTests {
                 assertEquals(winnerId, view.jumpTower().winnerPlayerId());
                 assertNull(view.jumpTower().currentPlayerId());
             }
+            case CAKE_STACK -> {
+                assertTrue(view.cakeStack().finished());
+                assertEquals("forfeit", view.cakeStack().endReason());
+                assertEquals(winnerId, view.cakeStack().winnerPlayerId());
+                assertNull(view.cakeStack().currentPlayerId());
+                assertNull(view.cakeStack().moving());
+            }
             // 새 게임을 추가하면 이 테스트에 기권 결과 확인도 함께 추가해야 합니다.
             default -> fail("기권 결과를 확인하지 않은 게임입니다: " + view.gameType());
         }

@@ -9,6 +9,7 @@ import type { OmokState } from '../omok/types'
 import type { SnakeState } from '../snake/types'
 import type { ConnectFourState } from '../connect-four/types'
 import type { JumpTowerState } from '../jump-tower/types'
+import type { CakeStackState } from '../cake-stack/types'
 import type { GameType } from './model/gameType'
 
 // 참가자 식별자와 표시 이름을 분리합니다. 닉네임은 인증에 사용하지 않습니다.
@@ -49,6 +50,7 @@ export interface Room {
   snake?: SnakeState | null
   connectFour?: ConnectFourState | null
   jumpTower?: JumpTowerState | null
+  cakeStack?: CakeStackState | null
   code: string
   status: RoomStatus
   players: Player[]

@@ -37,6 +37,7 @@ class RoomGameLifecycleTests {
         assertEquals(type == GameType.SNAKE, started.snake() != null);
         assertEquals(type == GameType.CONNECT_FOUR, started.connectFour() != null);
         assertEquals(type == GameType.JUMP_TOWER, started.jumpTower() != null);
+        assertEquals(type == GameType.CAKE_STACK, started.cakeStack() != null);
 
         disconnect.run();
         RoomView paused = rooms.state(code, host.token());

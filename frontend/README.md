@@ -4,7 +4,7 @@ React + TypeScript + Vite로 구성되어 있습니다.
 
 ## 게임 코드 구조
 
-`src/features/othello`, `mole`, `bell`, `pong`, `memory`, `omok`, `snake`, `connect-four`, `jump-tower`는 같은 역할별 구조를 사용합니다. 폴더 이름은 내부 약칭이며 URL은 각각 `othello`, `whack-a-mole`, `timing-bell`, `pong`, `card-match`, `omok`, `snake`, `connect-four`, `jump-tower`입니다. 소켓으로만 입력하는 퐁과 뱀 게임에는 `api.ts`가 없습니다.
+`src/features/othello`, `mole`, `bell`, `pong`, `memory`, `omok`, `snake`, `connect-four`, `jump-tower`, `cake-stack`은 같은 역할별 구조를 사용합니다. 폴더 이름은 내부 약칭이며 URL은 각각 `othello`, `whack-a-mole`, `timing-bell`, `pong`, `card-match`, `omok`, `snake`, `connect-four`, `jump-tower`, `cake-stack`입니다. 소켓으로만 입력하는 퐁과 뱀 게임에는 `api.ts`가 없습니다.
 
 | 위치 | 역할 |
 | --- | --- |
@@ -108,6 +108,15 @@ PC는 판을 누르지 않아도 방향키나 WASD(한글 자판의 같은 자�
 장면은 서버의 고정 논리 크기(`world.width × world.viewHeight`)를 SVG viewBox로 그대로 써서 화면 크기에 맞춰 확대·축소합니다. 장면 비율도 이 값으로 정하므로(CSS 변수 `--stage-ratio`) 서버 크기를 바꿔도 화면 코드는 그대로입니다. 서버 y는 위로 증가하므로 그릴 때 뒤집습니다(`screenY`).
 
 `tests/jump-tower.test.mjs`는 상태 형태·결과 일관성 검증(기권 포함), 궤적 보간, 재생 단계별 장면·HUD·안내, 힘 비율과 좌우 절반·방향키 변환, 가시 경로, 결과 문구, 방 응답 수명, 목록 순서를 검증합니다.
+
+## 케이크 쌓기
+
+홈 게임 목록 마지막의 **케이크 쌓기** 또는 `/games/cake-stack`에서 방을 만듭니다. 방장이 1P로 먼저 쌓고, 층을 쌓으면 차례가 넘어갑니다. 재대결하면 1P·2P를 바꿉니다.
+좌우로 움직이는 층을 화면(마우스·터치), 스페이스바, 떨어뜨리기 버튼으로 떨어뜨립니다. 화면은 위치를 보내지 않고 `POST …/drops`에 `{ gameNumber, dropCount }`만 보냅니다. 서버가 요청을 처리한 시각으로 층의 위치를 계산하고 잘림·완벽·승패를 판정합니다. `dropCount`는 화면이 본 떨어뜨린 횟수이며, 이미 처리된 뒤 늦게 도착한 입력은 `STALE_ROOM`으로 거절됩니다.
+움직이는 층은 서버가 보낸 `moving`(`minLeft`·`maxLeft`·`sweepMillis`·`startFromMax`·`startsAt`)으로 서버와 같은 삼각파 식(`movingLeft`)을 써서 그립니다. 기기 시계 차이는 방 연결의 `serverOffset`으로 보정하지만 네트워크 지연만큼은 서버 기준과 어긋날 수 있습니다.
+떨어뜨린 직후에는 `lastDrop`으로 장면을 재생합니다. 잘린 조각(`cutLeft`·`cutWidth`)이 기울며 떨어져 투명해지고, 카메라가 한 층씩 내려와 맨 위 층이 항상 같은 높이에 머뭅니다(`cameraProgress`·`fallingPiece`). 화면을 다시 열면 이미 끝난 장면은 재생하지 않습니다.
+
+`tests/cake-stack.test.mjs`는 상태 형태·결과 일관성 검증(기권 포함), 삼각파 위치, 떨어뜨리기 가능 시점, 층 높이 배치, 카메라·조각 낙하, 결과 문구, 방 응답 수명, 목록 순서를 검증합니다.
 
 ## 배포와 검사
 

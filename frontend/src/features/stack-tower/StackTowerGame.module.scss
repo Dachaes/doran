@@ -1,0 +1,220 @@
+// 케이크 쌓기 화면 스타일입니다. 장면(SVG)은 서버 논리 좌표(무대 너비 100)를 그대로 쓰므로 글자 크기도 논리 단위입니다.
+$sky-top: #f3dfe3;
+$sky-bottom: #fbf3ee;
+$plate: #d9c3a5;
+$current: var(--color-primary);
+
+.game {
+  width: min(100% - 32px, 480px);
+  margin: 20px auto 0;
+  padding-bottom: 32px;
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  h1 {
+    font-size: 1.7rem;
+  }
+  span {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    text-align: right;
+  }
+}
+.hud {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 12px;
+}
+.height {
+  color: var(--color-muted);
+  strong {
+    color: var(--color-text);
+    font-size: 2rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.combo {
+  justify-self: end;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: $current;
+}
+.builders {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+  li {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 2px solid var(--color-border);
+    border-radius: 8px;
+    font-size: 0.875rem;
+  }
+  b {
+    flex: none;
+  }
+  .current {
+    border-color: $current;
+    background: var(--color-surface);
+    b {
+      color: $current;
+    }
+  }
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.placed {
+  flex: none;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.message {
+  min-height: 24px;
+  margin: 8px 0 12px;
+  text-align: center;
+  font-size: 0.875rem;
+}
+// 장면과 그 위에 겹치는 안내의 기준 상자입니다. --stage-ratio(가로 ÷ 세로)는 서버가 보낸 무대 너비로 화면이 정합니다.
+.stageWrap {
+  position: relative;
+  max-width: calc(62svh * var(--stage-ratio));
+  margin: 0 auto;
+}
+.stage {
+  display: block;
+  width: 100%;
+  // 세로가 긴 화면에서도 버튼이 함께 보이도록 높이를 제한하고, 그만큼 너비도 같은 비율로 줄입니다.
+  max-height: 62svh;
+  height: auto;
+  margin: 0 auto;
+  background: linear-gradient($sky-top, $sky-bottom);
+  border-radius: 8px;
+  overflow: hidden;
+  // 연속으로 누르는 동안 스크롤·확대·글자 선택·길게 누르기 메뉴가 끼어들지 않게 합니다.
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: default;
+}
+.active {
+  cursor: pointer;
+}
+.plate {
+  fill: $plate;
+}
+.layerLabel {
+  font-size: 3px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  fill: rgb(65 52 52 / 0.55);
+  pointer-events: none;
+}
+.notices {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  p {
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgb(36 43 35 / 0.78);
+    color: var(--color-white);
+    font-size: 1rem;
+    font-weight: 700;
+    white-space: nowrap;
+    animation: pop 0.25s ease-out;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+.dropButton {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  &:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+.error {
+  margin-top: 12px;
+  text-align: center;
+  color: var(--color-error);
+}
+.result {
+  margin-top: 24px;
+  text-align: center;
+  h2 {
+    font-size: 1.4rem;
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin-top: 6px;
+  }
+}
+.finalHeight {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.rules {
+  margin-top: 20px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 16px;
+  line-height: 1.7;
+  summary {
+    cursor: pointer;
+  }
+  ul {
+    margin-top: 10px;
+    padding-left: 20px;
+    color: var(--color-muted);
+  }
+}
+.leave {
+  display: block;
+  margin: 16px auto 0;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .notices p {
+    animation: none;
+  }
+}

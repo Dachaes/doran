@@ -1,4 +1,5 @@
 import { isBellState } from '../../bell/model.ts'
+import { isCakeStackState } from '../../cake-stack/model.ts'
 import { isConnectFourState } from '../../connect-four/model.ts'
 import { isJumpTowerState } from '../../jump-tower/model.ts'
 import { isMemoryState } from '../../memory/model.ts'
@@ -77,6 +78,11 @@ export const gameStates: Record<GameType, GameStateRule<unknown>> = {
   'jump-tower': rule({
     read: room => room.jumpTower,
     isState: isJumpTowerState,
+    isFinished: state => state.finished,
+  }),
+  'cake-stack': rule({
+    read: room => room.cakeStack,
+    isState: isCakeStackState,
     isFinished: state => state.finished,
   }),
 }

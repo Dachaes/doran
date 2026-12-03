@@ -230,6 +230,7 @@ test('pong is appended after existing games and has its own route and session ty
       'snake',
       'connect-four',
       'jump-tower',
+      'cake-stack',
     ],
   )
   assert.equal(isGameType('pong'), true)

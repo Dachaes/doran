@@ -17,6 +17,7 @@ export const gameTypes = [
   'snake',
   'connect-four',
   'jump-tower',
+  'cake-stack',
 ] as const
 
 // 배열에 적힌 값들로 타입을 만듭니다. gameTypes에 ID를 추가하면 GameType에도 자동으로 추가됩니다.
@@ -174,6 +175,21 @@ export const gameInfo: Record<GameType, GameInfo> = {
     rematchHint: '재대결은 1P·2P를 바꿔, 직전 판의 2P가 먼저 뛰어요.',
     reconnectHint: '연결을 확인한 뒤 같은 높이와 차례로 이어갑니다.',
     pausedHint: '게임을 잠시 멈췄어요. 돌아오면 같은 발판과 차례로 이어갑니다.',
+  },
+  // 두 사람이 층을 번갈아 떨어뜨려 케이크를 쌓는 턴제 게임입니다. 연결이 끊겨도 쌓인 층과 차례는 서버가 보관합니다.
+  'cake-stack': {
+    name: '케이크 쌓기',
+    description: '움직이는 층을 번갈아 떨어뜨려 케이크를 높이 쌓아요!',
+    detail: '2명 · 번갈아 쌓기 · 순발력',
+    genres: ['순발력', '아케이드'],
+    stones: false,
+    lobbyHint:
+      '타이밍에 맞춰 눌러요 · 삐져나온 부분은 잘려요 · 케이크를 놓치면 패배 · 방장이 1P로 먼저!',
+    inviteHint: '나는 2P',
+    waitingHint: '1P(방장)부터 번갈아 층을 떨어뜨려요. 층은 갈수록 좁고 빨라져요.',
+    rematchHint: '재대결은 1P·2P를 바꿔, 직전 판의 2P가 먼저 쌓아요.',
+    reconnectHint: '연결을 확인한 뒤 같은 케이크와 차례로 이어갑니다.',
+    pausedHint: '게임을 잠시 멈췄어요. 돌아오면 같은 케이크와 차례로 이어갑니다.',
   },
 }
 

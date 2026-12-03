@@ -1,6 +1,7 @@
 package com.example.backend.room;
 
 import com.example.backend.bell.BellState;
+import com.example.backend.cakestack.CakeStackState;
 import com.example.backend.connectfour.ConnectFourState;
 import com.example.backend.jumptower.JumpTowerState;
 import com.example.backend.memory.MemoryState;
@@ -53,6 +54,10 @@ public final class RoomDtos {
         Integer gameNumber,
         Integer revision
     ) {}
+
+    // 케이크 쌓기의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 요청을 처리한 시각으로 정합니다.
+    // gameNumber는 지난 판, dropCount는 화면이 본 떨어뜨린 횟수입니다. 이미 처리된 뒤 늦게 도착한 입력과 중복 입력을 거절합니다.
+    public record DropRequest(Integer gameNumber, Integer dropCount) {}
 
     // 카드 위치와 화면에서 본 판/버전만 받습니다. 과일·점수·참가자는 서버가 결정합니다.
     public record CardRequest(Integer index, Integer gameNumber, Integer revision) {}
@@ -132,7 +137,8 @@ public final class RoomDtos {
         OmokState omok,
         SnakeState snake,
         ConnectFourState connectFour,
-        JumpTowerState jumpTower
+        JumpTowerState jumpTower,
+        CakeStackState cakeStack
     ) {}
 
     // 생성/입장 요청자에게만 반환하는 비밀 토큰 포함 응답입니다.

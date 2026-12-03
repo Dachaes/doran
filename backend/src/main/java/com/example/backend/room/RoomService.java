@@ -1,6 +1,7 @@
 package com.example.backend.room;
 
 import com.example.backend.bell.BellMatch;
+import com.example.backend.cakestack.CakeStackMatch;
 import com.example.backend.connectfour.ConnectFourMatch;
 import com.example.backend.game.GameMatch;
 import com.example.backend.game.GameType;
@@ -15,6 +16,7 @@ import com.example.backend.pong.PongMatch;
 import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.DirectionRequest;
+import com.example.backend.room.RoomDtos.DropRequest;
 import com.example.backend.room.RoomDtos.ForfeitRequest;
 import com.example.backend.room.RoomDtos.GameChangeConfirmRequest;
 import com.example.backend.room.RoomDtos.GameChangeRequest;
@@ -777,6 +779,56 @@ public class RoomService {
         return publishChange(room);
     }
 
+    // 케이크 쌓기의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 처리한 시각으로 움직이는 층의 위치를 계산합니다.
+    // 검사 순서: 인증 → 게임 종류 → 입력 형식 → 판 번호 → 진행 상태 → 연결 → 본 횟수 → 차례 → 층이 움직이는 중인지.
+    // 방 버전(revision) 대신 떨어뜨린 횟수로 오래된 입력을 가립니다. 연결 상태 변경처럼 판과 무관한 갱신 때문에 입력이 거절되면 안 되기 때문입니다.
+    public synchronized RoomView drop(String code, String token, DropRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        requireGame(room, GameType.CAKE_STACK, "케이크 쌓기 방에서만 층을 떨어뜨릴 수 있습니다.");
+        if (
+            request == null ||
+            request.gameNumber() == null ||
+            request.gameNumber() < 1 ||
+            request.dropCount() == null ||
+            request.dropCount() < 0
+        ) {
+            throw error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_DROP",
+                "게임 번호와 떨어뜨린 횟수를 확인해 주세요."
+            );
+        }
+        requireCurrentGame(room, request.gameNumber());
+        requirePlaying(room, "진행 중인 케이크 쌓기에서만 층을 떨어뜨릴 수 있습니다.");
+        requireConnected(room);
+        CakeStackMatch match = (CakeStackMatch) room.match;
+        // 이미 처리된 뒤 늦게 도착한 입력이나 같은 화면에서 두 번 보낸 입력을 거절합니다.
+        if (request.dropCount() != match.dropCount()) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "STALE_ROOM",
+                "방 상태가 변경되었습니다. 최신 화면에서 다시 눌러 주세요."
+            );
+        }
+        // 자기 차례가 아닌 사람의 입력은 판을 바꾸지 않고 거절합니다.
+        if (!member.player.playerId().equals(match.currentPlayerId())) {
+            throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
+        }
+        Instant now = clock.instant();
+        // 층이 아직 움직이기 전(시작 대기·직전 장면 재생 중)에는 받지 않습니다.
+        if (!match.ready(now)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "BLOCK_NOT_MOVING",
+                "층이 움직이기 시작한 뒤에 눌러 주세요."
+            );
+        }
+        match.drop(member.player.playerId(), now);
+        room.status = match.finished() ? RoomStatus.FINISHED : RoomStatus.PLAYING;
+        return publishChange(room);
+    }
+
     // 점프 방향 이름을 값으로 바꿉니다. 형식이 틀리면 null입니다. 예: "LEFT"는 허용, "left"·"UP"은 거절.
     private static JumpDirection parseJumpDirection(JumpRequest request) {
         if (request == null || request.direction() == null) {
@@ -1414,7 +1466,8 @@ public class RoomService {
             room.match instanceof OmokMatch match ? match.snapshot() : null,
             room.match instanceof SnakeMatch match ? match.snapshot() : null,
             room.match instanceof ConnectFourMatch match ? match.snapshot() : null,
-            room.match instanceof JumpTowerMatch match ? match.snapshot() : null
+            room.match instanceof JumpTowerMatch match ? match.snapshot() : null,
+            room.match instanceof CakeStackMatch match ? match.snapshot() : null
         );
     }
 
