@@ -29,10 +29,15 @@ public final class JumpTowerPhysics {
     public static final double PLAYER_WIDTH = 1.0;
     public static final double PLAYER_HEIGHT = 1.2 * PLAYER_WIDTH;
     // 양쪽 벽 사이의 고정 월드 너비입니다. 기기 화면이 넓든 좁든 같은 너비로 계산합니다.
-    // 가운데에 선 플레이어가 위로 오르는 동안 머리를 부딪히지 않으면서 옆에 가장 넓은 발판(5배)을 둘 공간이 필요해
-    // 14배로 정했습니다. 더 줄이면 다음 발판을 만들 수 없는 위치가 생깁니다(JumpTowerCourseTests가 확인).
-    public static final double WORLD_WIDTH = 14 * PLAYER_WIDTH;
-    // 화면 한 장에 보이는 높이입니다. 화면 비율(너비:높이)은 WORLD_WIDTH:VIEW_HEIGHT = 7:8입니다.
+    // 화면을 반으로 나눠 왼쪽 절반은 1P 존, 오른쪽 절반은 2P 존으로 씁니다(ZONE_WIDTH).
+    // 한 존(9배)에 가장 넓은 발판(5배)을 두고도 좌우로 4배만큼 위치를 바꿀 수 있도록 18배로 정했습니다.
+    // 존 바깥쪽 벽 근처에서는 반대 존까지 바로 건너기 어려우므로, 발판 생성이 한 단계 앞을 확인해
+    // 건널 수 있는 발판만 만듭니다(JumpTowerCourse). 값을 바꾸면 JumpTowerCourseTests로 다시 확인하세요.
+    public static final double WORLD_WIDTH = 18 * PLAYER_WIDTH;
+    // 한 사람의 존 너비입니다. 1P가 올라갈 발판은 [0, ZONE_WIDTH], 2P가 올라갈 발판은 [ZONE_WIDTH, WORLD_WIDTH]
+    // 안에만 만들어 두 사람이 좌우 대칭인 조건에서 겨루게 합니다. 시작 발판만 가운데에 걸쳐 놓습니다.
+    public static final double ZONE_WIDTH = WORLD_WIDTH / 2;
+    // 화면 한 장에 보이는 높이입니다. 화면 비율(너비:높이)은 WORLD_WIDTH:VIEW_HEIGHT = 9:8입니다.
     // 최대 점프의 꼭대기(지금 발판 + 7.2 + 키)까지 보이도록 CAMERA_BELOW와 함께 정합니다.
     public static final double VIEW_HEIGHT = 16 * PLAYER_WIDTH;
     // 카메라는 지금 서 있는 발판 윗면이 화면 아래에서 이만큼 위에 오도록 맞춥니다.

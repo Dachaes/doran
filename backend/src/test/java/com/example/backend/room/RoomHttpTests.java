@@ -694,7 +694,7 @@ class RoomHttpTests {
         var tower = started.path("jumpTower");
         assertEquals(0, tower.path("height").asInt());
         assertEquals(2, tower.path("platforms").size());
-        assertEquals(14.0, tower.path("world").path("width").asDouble());
+        assertEquals(18.0, tower.path("world").path("width").asDouble());
         assertEquals(
             tower.path("climbers").get(0).path("playerId").asString(),
             tower.path("currentPlayerId").asString()

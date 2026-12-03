@@ -14,6 +14,7 @@ import {
   NOTICE_MILLIS,
   screenY,
   spikePath,
+  zoneBounds,
 } from '../src/features/jump-tower/model.ts'
 import { isRoomSnapshot } from '../src/features/room/model/roomSnapshot.ts'
 import { decodeRoomMessage } from '../src/features/room/realtime/protocol.ts'
@@ -22,7 +23,7 @@ import { games } from '../src/features/home/catalog/games.ts'
 
 // 서버 JumpTowerPhysics 상수와 같은 고정 크기입니다(플레이어 너비 = 1).
 const world = {
-  width: 14,
+  width: 18,
   viewHeight: 16,
   cameraBelow: 3,
   playerWidth: 1,
@@ -148,7 +149,7 @@ test('server jump tower states are accepted only with consistent platforms, turn
     // 화면의 두 발판은 지금 발판과 바로 다음 발판이며, 지금 발판의 번호가 높이 단계입니다.
     { ...game, platforms: [start, second] },
     { ...game, height: 1 },
-    { ...game, platforms: [start, { ...first, left: 10 }] },
+    { ...game, platforms: [start, { ...first, left: 14 }] },
     { ...game, platforms: [start, { ...first, spikeSide: 'LEFT', spikeWidth: 0 }] },
     { ...game, platforms: [start, { ...first, spikeSide: 'LEFT', spikeWidth: 5 }] },
     { ...game, platforms: [start, { ...first, spikeSide: 'UP', spikeWidth: 1 }] },
@@ -326,6 +327,11 @@ test('charge, pointer halves and arrow keys become jump inputs', () => {
   assert.equal(directionFromKey('ArrowRight'), 'RIGHT')
   assert.equal(directionFromKey('ArrowUp'), null)
   assert.equal(directionFromKey('a'), null)
+})
+
+test('the left half is the 1P zone and the right half is the 2P zone', () => {
+  assert.deepEqual(zoneBounds(0, world), { left: 0, right: 9 })
+  assert.deepEqual(zoneBounds(1, world), { left: 9, right: 18 })
 })
 
 test('spikes are drawn as teeth over the covered end of a platform', () => {

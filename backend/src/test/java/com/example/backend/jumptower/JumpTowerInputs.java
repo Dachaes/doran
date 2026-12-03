@@ -3,6 +3,7 @@ package com.example.backend.jumptower;
 import com.example.backend.jumptower.JumpTowerSimulator.Flight;
 import com.example.backend.jumptower.JumpTowerSimulator.Outcome;
 import com.example.backend.jumptower.JumpTowerState.Platform;
+import com.example.backend.jumptower.JumpTowerState.Point;
 import java.util.function.Predicate;
 
 /**
@@ -39,6 +40,49 @@ public final class JumpTowerInputs {
                     case SPIKE -> flight.outcome() == Outcome.SPIKE;
                     case FALL -> flight.outcome() == Outcome.FELL;
                 }
+        );
+    }
+
+    /**
+     * 다음 발판에 바로 닿지 않을 때 쓰는 위치 조정 점프입니다(같은 발판에 다시 내려앉아 차례 유지).
+     * 내려앉은 자리에서 다음 발판에 닿는 점프를 먼저 고르고, 없으면 다음 발판 쪽으로 0.5 이상 다가가는 점프를 고릅니다.
+     * 둘 다 없으면 null입니다.
+     */
+    public static Input reposition(JumpTowerState state) {
+        Platform current = state.platforms().get(0);
+        Platform next = state.platforms().get(1);
+        Predicate<Flight> same = flight ->
+            flight.outcome() == Outcome.LANDED && flight.landedOn().level() == current.level();
+        Input ready = find(
+            state,
+            flight -> same.test(flight) && find(standingAt(state, flight.end()), Goal.NEXT) != null
+        );
+        if (ready != null) {
+            return ready;
+        }
+        double target = next.left() + next.width() / 2;
+        double distance = Math.abs(state.player().x() - target);
+        return find(
+            state,
+            flight -> same.test(flight) && Math.abs(flight.end().x() - target) < distance - 0.5
+        );
+    }
+
+    // 같은 화면에서 캐릭터 위치만 spot으로 옮긴 상태입니다.
+    private static JumpTowerState standingAt(JumpTowerState state, Point spot) {
+        return new JumpTowerState(
+            state.world(),
+            spot,
+            state.platforms(),
+            state.height(),
+            state.climbers(),
+            state.currentPlayerId(),
+            state.jumpCount(),
+            state.lastJump(),
+            state.spikesActive(),
+            state.finished(),
+            state.winnerPlayerId(),
+            state.endReason()
         );
     }
 

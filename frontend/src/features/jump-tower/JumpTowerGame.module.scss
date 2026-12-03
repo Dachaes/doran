@@ -96,9 +96,10 @@ $current: var(--color-primary);
   font-size: 0.875rem;
 }
 // 장면과 그 위에 겹치는 게이지·안내의 기준 상자입니다. 장면과 같은 너비로 가운데에 놓습니다.
+// --stage-ratio(가로 ÷ 세로)는 서버가 보낸 월드 크기로 화면이 정합니다.
 .stageWrap {
   position: relative;
-  max-width: calc(62svh * 14 / 16);
+  max-width: calc(62svh * var(--stage-ratio));
   margin: 0 auto;
 }
 .stage {
@@ -106,7 +107,7 @@ $current: var(--color-primary);
   width: 100%;
   // 세로가 긴 화면에서도 게이지와 안내가 함께 보이도록 높이를 제한하고, 그만큼 너비도 같은 비율로 줄입니다.
   max-height: 62svh;
-  max-width: calc(62svh * 14 / 16);
+  max-width: calc(62svh * var(--stage-ratio));
   height: auto;
   margin: 0 auto;
   background: linear-gradient($sky-top, $sky-bottom);
@@ -117,6 +118,27 @@ $current: var(--color-primary);
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   cursor: pointer;
+}
+// 1P·2P 존 표시입니다. 지금 뛰는 사람이 올라갈 존을 조금 밝게 칠합니다.
+.zone {
+  fill: transparent;
+}
+.activeZone {
+  fill: rgb(255 255 255 / 0.2);
+}
+.zoneLabel,
+.activeZoneLabel {
+  font-size: 0.6px;
+  fill: rgb(65 68 64 / 0.35);
+}
+.activeZoneLabel {
+  font-weight: 700;
+  fill: rgb(65 68 64 / 0.65);
+}
+.midline {
+  stroke: rgb(65 68 64 / 0.25);
+  stroke-width: 0.05;
+  stroke-dasharray: 0.3 0.3;
 }
 .half {
   fill: transparent;

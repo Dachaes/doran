@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
 import { forfeitMessage } from '../room/forfeit/forfeit'
@@ -111,11 +112,20 @@ export function JumpTowerGame({
         {message}
       </p>
       {/* 힘 게이지와 안내는 장면 위에 겹쳐, 모바일에서 화면을 누르는 동안에도 함께 보이게 합니다. */}
-      <div className={styles.stageWrap}>
+      {/* 장면 비율(가로:세로)은 서버의 고정 크기를 그대로 따릅니다. */}
+      <div
+        className={styles.stageWrap}
+        style={{ '--stage-ratio': game.world.width / game.world.viewHeight } as CSSProperties}
+      >
         <JumpTowerStage
           world={game.world}
           scene={scene}
           jumperLabel={hud.currentPlayerId && !result ? labelOf(hud.currentPlayerId) : null}
+          activeZone={
+            hud.currentPlayerId && !result
+              ? game.climbers.findIndex(climber => climber.playerId === hud.currentPlayerId)
+              : null
+          }
           facing={charge.direction ?? game.lastJump?.direction ?? 'RIGHT'}
           charge={charge}
           enabled={canJump && !pending}
@@ -157,6 +167,11 @@ export function JumpTowerGame({
           <li>
             캐릭터 하나를 1P부터 번갈아 조종해요. 다음 발판에 올라서면 높이가 1 오르고 차례가
             넘어가요.
+          </li>
+          <li>
+            화면 왼쪽 절반은 1P 존, 오른쪽 절반은 2P 존이에요. 1P가 올라갈 발판은 1P 존에, 2P가
+            올라갈 발판은 2P 존에만 생겨서 두 사람이 같은 조건으로 겨뤄요. 바깥쪽 끝에 내려앉았다면
+            짧게 뛰어 가운데 쪽으로 옮긴 뒤 건너요.
           </li>
           <li>
             누르는 시간이 길수록 더 높고 멀리 뛰어요. {game.world.maxChargeMillis / 1000}초 넘게

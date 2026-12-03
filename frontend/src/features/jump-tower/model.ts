@@ -353,6 +353,13 @@ export function directionFromKey(key: string): JumpDirection | null {
   return key === 'ArrowRight' ? 'RIGHT' : null
 }
 
+// [1P, 2P] 중 index번째 사람의 존(가로 범위)입니다. 서버(JumpTowerCourse.zoneLeft/zoneRight)와 같은 규칙으로,
+// 화면을 반으로 나눠 왼쪽 절반이 1P 존, 오른쪽 절반이 2P 존입니다. 각자가 올라갈 발판은 자기 존 안에만 생깁니다.
+export function zoneBounds(index: number, world: Pick<JumpTowerWorld, 'width'>) {
+  const middle = world.width / 2
+  return index === 0 ? { left: 0, right: middle } : { left: middle, right: world.width }
+}
+
 // 서버 y(위로 증가)를 SVG y(아래로 증가)로 바꿉니다. 화면 아래 끝(cameraBottom)이 SVG의 viewHeight입니다.
 export const screenY = (y: number, cameraBottom: number, world: JumpTowerWorld) =>
   world.viewHeight - (y - cameraBottom)

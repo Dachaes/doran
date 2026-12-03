@@ -27,6 +27,7 @@ import static com.example.backend.jumptower.JumpTowerPhysics.SPIKE_MAX_WIDTH;
 import static com.example.backend.jumptower.JumpTowerPhysics.SPIKE_MIN_WIDTH;
 import static com.example.backend.jumptower.JumpTowerPhysics.SPIKE_START_STAGE;
 import static com.example.backend.jumptower.JumpTowerPhysics.WORLD_WIDTH;
+import static com.example.backend.jumptower.JumpTowerPhysics.ZONE_WIDTH;
 
 import com.example.backend.jumptower.JumpTowerSimulator.Flight;
 import com.example.backend.jumptower.JumpTowerSimulator.Outcome;
@@ -50,11 +51,21 @@ import java.util.random.RandomGenerator;
  *       벽·발판 옆면·아랫면 충돌도 실제 점프와 같은 계산으로 포함됩니다.</li>
  * </ol>
  *
+ * <p>1P·2P 존: 화면을 반으로 나눠 왼쪽 절반은 1P 존, 오른쪽 절반은 2P 존입니다. 1P가 올라갈 발판(홀수 번째)은
+ * 1P 존, 2P가 올라갈 발판(짝수 번째)은 2P 존을 벗어나지 않게 만듭니다. 그래서 매 점프가 가운데 선을 넘는
+ * 지그재그가 되고, 두 사람은 서로 좌우를 뒤집은 것과 같은 조건에서 뜁니다.
+ *
+ * <p>한 단계 앞 확인: 존 바깥쪽 벽 근처의 발판에 서면 반대 존까지 바로 건너기 어렵습니다. 그래서 새 발판을 채택하기 전에
+ * "그 발판 위 어딘가에서 반대 존으로 건너갈 수 있는지"(crossable)를 같은 시뮬레이터로 확인합니다.
+ *
  * <p>찾는 순서
  * <ol>
  *   <li>지금 선 자리에서 바로 닿는 배치를 무작위로 찾고, 없으면 정해진 후보를 차례로 검사합니다.</li>
- *   <li>가시 바로 옆이면서 반대쪽 벽도 가까운 자리처럼, 어떤 힘으로도 바로 벗어날 수 없는 자리가 있습니다.
- *       이때는 짧은 위치 조정 점프 한 번으로 옮길 수 있는 자리에서 닿는 배치를 같은 방법으로 찾습니다.</li>
+ *   <li>가시 바로 옆처럼 바로 벗어날 수 없는 자리라면, 짧은 위치 조정 점프 한 번으로 옮길 수 있는 자리에서
+ *       닿는 배치를 같은 방법으로 찾습니다.</li>
+ *   <li>그래도 없으면(존 바깥쪽 끝에 선 경우 등) 지금 발판의 다른 자리에서 건너는 가장 쉬운 배치(crossing)를 씁니다.
+ *       플레이어는 같은 발판 위 짧은 점프(차례 유지)로 그 자리까지 옮겨 갈 수 있습니다.
+ *       직전 발판을 만들 때 한 단계 앞 확인을 했으므로 이 배치는 항상 있습니다.</li>
  * </ol>
  */
 final class JumpTowerCourse {
@@ -62,6 +73,11 @@ final class JumpTowerCourse {
     private static final double EPSILON = 1e-9;
     // 정해진 후보를 고를 때 높이 차이·힘·착지 위치를 나누는 칸 수입니다.
     private static final int GRID_STEPS = 8;
+    // 가장 쉬운 건너기 배치(crossing)에서 새 발판을 가운데 선으로부터 띄우는 간격 후보입니다(가까운 것부터).
+    // 0.5 이상 띄우므로, 플레이어가 지금 발판 끝에 몸을 걸치고 위치를 옮겨도 새 발판에 부딪히지 않습니다.
+    static final double[] CROSSING_GAPS = { 0.5, 1.0, 2.0, 3.0 };
+    // 건너기 출발 자리를 지금 발판 위에서 고르는 간격입니다.
+    private static final double SPOT_STEP = 0.25;
 
     private JumpTowerCourse() {}
 
@@ -94,6 +110,21 @@ final class JumpTowerCourse {
         return height >= SPIKE_START_STAGE;
     }
 
+    // level번째 발판이 놓일 존의 왼쪽·오른쪽 끝입니다. 높이 단계 h에서는 [1P, 2P] 중 h % 2번째가 뛰므로
+    // 홀수 번째 발판은 1P가, 짝수 번째 발판은 2P가 올라갈 발판입니다. 1P 존은 왼쪽, 2P 존은 오른쪽 절반입니다.
+    static double zoneLeft(int level) {
+        return level % 2 == 1 ? 0 : ZONE_WIDTH;
+    }
+
+    static double zoneRight(int level) {
+        return level % 2 == 1 ? ZONE_WIDTH : WORLD_WIDTH;
+    }
+
+    // level번째 발판의 존으로 가려면 뛰어야 하는 방향입니다. 1P 존(왼쪽)이면 LEFT입니다.
+    static JumpDirection towardZone(int level) {
+        return level % 2 == 1 ? JumpDirection.LEFT : JumpDirection.RIGHT;
+    }
+
     /**
      * 지금 발판(current)에 선 플레이어(player)가 닿을 수 있는 다음 발판을 만듭니다.
      * height는 방금 안착을 반영한 높이 단계이며, 너비와 가시 여부를 정합니다.
@@ -104,9 +135,17 @@ final class JumpTowerCourse {
         // 가시 여부는 배치 시도와 따로 한 번만 뽑습니다. 그래야 등장 확률이 정확히 SPIKE_CHANCE가 됩니다.
         boolean spiky = spikesAt(height) && random.nextDouble() < SPIKE_CHANCE;
         Start here = new Start(player, null);
-        Platform found = searchRandom(random, current, here, width, spiky, GENERATION_ATTEMPTS);
+        Platform found = searchRandom(
+            random,
+            current,
+            here,
+            width,
+            spiky,
+            height,
+            GENERATION_ATTEMPTS
+        );
         if (found == null) {
-            found = searchGrid(current, here, width, spiky);
+            found = searchGrid(current, here, width, spiky, height);
         }
         if (found != null) {
             return found;
@@ -114,19 +153,89 @@ final class JumpTowerCourse {
         // 바로 벗어날 수 없는 자리입니다. 짧은 위치 조정 점프 한 번 뒤의 자리에서 찾습니다(가까운 자리부터).
         List<Start> hops = hopStarts(current, player);
         for (Start hop : hops) {
-            found = searchRandom(random, current, hop, width, spiky, HOP_ATTEMPTS);
+            found = searchRandom(random, current, hop, width, spiky, height, HOP_ATTEMPTS);
             if (found != null) {
                 return found;
             }
         }
         for (Start hop : hops) {
-            found = searchGrid(current, hop, width, spiky);
+            found = searchGrid(current, hop, width, spiky, height);
             if (found != null) {
                 return found;
             }
         }
-        // 위 검색은 발판 위 어느 자리에서도 하나 이상 통과합니다(JumpTowerCourseTests가 여러 시드·자리로 확인).
+        // 존 바깥쪽 끝처럼 멀리 선 경우입니다. 지금 발판의 다른 자리에서 건너는 가장 쉬운 배치를 씁니다.
+        found = crossing(current, height, spiky);
+        if (found != null) {
+            return found;
+        }
+        // 직전 발판을 만들 때 crossable로 확인했으므로 생성기가 만든 발판에서는 일어나지 않습니다
+        // (JumpTowerCourseTests가 여러 시드로 탑을 쌓아 확인).
         throw new IllegalStateException("닿을 수 있는 다음 발판을 만들지 못했습니다.");
+    }
+
+    /**
+     * 존 바깥쪽 끝에 선 경우에 쓰는 가장 쉬운 다음 발판입니다. 없으면 null입니다.
+     * 다음 발판의 존에서 가운데 선 가까이(CROSSING_GAPS만큼 띄워) 가장 낮은 높이(RISE_MIN)에 놓고, 가시는 먼 쪽 끝에 둡니다.
+     * 지금 발판의 안전한 자리를 가운데 선 쪽부터 차례로 출발점으로 삼아, 여유 마진을 두고 닿는 첫 배치를 고릅니다.
+     * 같은 입력이면 항상 같은 결과입니다. 이렇게 만든 발판은 다시 반대 존으로 건널 수 있습니다(JumpTowerCourseTests가
+     * 모든 너비·가시·간격 조합으로 확인).
+     */
+    static Platform crossing(Platform current, int height, boolean spiky) {
+        int level = current.level() + 1;
+        double width = widthAt(height);
+        JumpDirection toward = towardZone(level);
+        double spikeWidth = spiky ? SPIKE_MIN_WIDTH : 0;
+        for (Point spot : standingSpots(current, toward)) {
+            for (double gap : CROSSING_GAPS) {
+                double left =
+                    toward == JumpDirection.LEFT ? ZONE_WIDTH - gap - width : ZONE_WIDTH + gap;
+                if (left < zoneLeft(level) - EPSILON || left + width > zoneRight(level) + EPSILON) {
+                    continue;
+                }
+                Platform candidate = new Platform(
+                    level,
+                    left,
+                    current.top() + RISE_MIN,
+                    width,
+                    spiky ? toward.name() : null,
+                    spikeWidth
+                );
+                if (hasLandingWindow(current, candidate, spot, toward, 0, PLANNED_MAX_POWER)) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 한 단계 앞 확인입니다. platform(높이 단계 height-1에 만든 발판)에 선 사람이, 높이 단계 height가 되어
+     * 반대 존에 생길 발판으로 건너갈 수 있는지 확인합니다. 가시가 나올 수 있는 단계면 가시가 있는 경우로 확인합니다.
+     * 가시가 있는 배치에 닿는 점프는 같은 자리의 가시 없는 발판에도 그대로 닿으므로 이쪽이 더 엄격합니다.
+     */
+    static boolean crossable(Platform platform, int height) {
+        return crossing(platform, height, spikesAt(height)) != null;
+    }
+
+    // 발판 위에서 몸 전체가 발판 위에 있고 가시에 닿지 않는 자리들입니다. toward 쪽 끝 자리부터 SPOT_STEP 간격으로 담습니다.
+    static List<Point> standingSpots(Platform platform, JumpDirection toward) {
+        double half = PLAYER_WIDTH / 2;
+        double low =
+            platform.left() +
+            ("LEFT".equals(platform.spikeSide()) ? platform.spikeWidth() : 0) +
+            half;
+        double high =
+            platform.right() -
+            ("RIGHT".equals(platform.spikeSide()) ? platform.spikeWidth() : 0) -
+            half;
+        List<Point> spots = new ArrayList<>();
+        int count = (int) Math.floor((high - low) / SPOT_STEP + EPSILON);
+        for (int i = 0; i <= count; i++) {
+            double x = toward == JumpDirection.LEFT ? low + i * SPOT_STEP : high - i * SPOT_STEP;
+            spots.add(new Point(x, platform.top()));
+        }
+        return spots;
     }
 
     // 무작위 배치를 attempts번 시도합니다. 통과한 발판이 없으면 null입니다.
@@ -136,6 +245,7 @@ final class JumpTowerCourse {
         Start start,
         double width,
         boolean spiky,
+        int height,
         int attempts
     ) {
         for (int attempt = 0; attempt < attempts; attempt++) {
@@ -158,7 +268,7 @@ final class JumpTowerCourse {
                 spikeWidth,
                 random.nextDouble()
             );
-            Platform candidate = tryPlan(plan, current, start, width);
+            Platform candidate = tryPlan(plan, current, start, width, height);
             if (candidate != null) {
                 return candidate;
             }
@@ -166,16 +276,21 @@ final class JumpTowerCourse {
         return null;
     }
 
-    // 정해진 후보를 넓은 쪽 방향부터 차례로 검사합니다. 같은 입력이면 항상 같은 결과가 나옵니다.
-    private static Platform searchGrid(Platform current, Start start, double width, boolean spiky) {
-        JumpDirection roomier =
-            start.at().x() < WORLD_WIDTH / 2 ? JumpDirection.RIGHT : JumpDirection.LEFT;
+    // 정해진 후보를 다음 발판의 존 쪽 방향부터 차례로 검사합니다. 같은 입력이면 항상 같은 결과가 나옵니다.
+    private static Platform searchGrid(
+        Platform current,
+        Start start,
+        double width,
+        boolean spiky,
+        int height
+    ) {
+        JumpDirection toward = towardZone(current.level() + 1);
         JumpDirection other =
-            roomier == JumpDirection.RIGHT ? JumpDirection.LEFT : JumpDirection.RIGHT;
+            toward == JumpDirection.RIGHT ? JumpDirection.LEFT : JumpDirection.RIGHT;
         double spikeWidth = spiky ? SPIKE_MIN_WIDTH : 0;
         // List.of는 null을 담지 못하므로, 가시가 없는 경우는 null 하나만 담은 목록을 따로 만듭니다.
         List<String> sides = spiky ? List.of("RIGHT", "LEFT") : Collections.singletonList(null);
-        for (JumpDirection direction : List.of(roomier, other)) {
+        for (JumpDirection direction : List.of(toward, other)) {
             for (String side : sides) {
                 for (int r = 0; r <= GRID_STEPS; r++) {
                     double rise = RISE_MIN + ((RISE_MAX - RISE_MIN) * r) / GRID_STEPS;
@@ -191,7 +306,7 @@ final class JumpTowerCourse {
                                 spikeWidth,
                                 (double) o / GRID_STEPS
                             );
-                            Platform candidate = tryPlan(plan, current, start, width);
+                            Platform candidate = tryPlan(plan, current, start, width, height);
                             if (candidate != null) {
                                 return candidate;
                             }
@@ -207,7 +322,13 @@ final class JumpTowerCourse {
      * 한 가지 배치 계획(plan)으로 발판을 놓아 보고, 실제로 닿는지 확인되면 그 발판을, 아니면 null을 돌려줍니다.
      * plan.offset은 0~1이며 착지 예정 지점을 안전 구역의 어디쯤에 둘지 정합니다(0이면 안쪽 왼쪽 끝).
      */
-    private static Platform tryPlan(Plan plan, Platform current, Start start, double width) {
+    private static Platform tryPlan(
+        Plan plan,
+        Platform current,
+        Start start,
+        double width,
+        int height
+    ) {
         if (plan.power() > highestPlannedPower() + EPSILON) {
             return null;
         }
@@ -223,14 +344,15 @@ final class JumpTowerCourse {
         }
         double[] range = landingRange(width, plan.spikeSide(), plan.spikeWidth());
         double offset = range[0] + (range[1] - range[0]) * plan.offset();
-        // 벽 밖으로 나가면 벽 안쪽으로 밀어 넣습니다. 밀어도 착지 예정 지점이 안전 구역 안에 남아야 합니다.
-        double left = Math.clamp(landingX - offset, 0, WORLD_WIDTH - width);
+        // 발판이 자기 존(1P 존·2P 존)을 벗어나면 존 안쪽으로 밀어 넣습니다. 밀어도 착지 예정 지점이 안전 구역 안에 남아야 합니다.
+        int level = current.level() + 1;
+        double left = Math.clamp(landingX - offset, zoneLeft(level), zoneRight(level) - width);
         double shifted = landingX - left;
         if (shifted < range[0] - EPSILON || shifted > range[1] + EPSILON) {
             return null;
         }
         Platform candidate = new Platform(
-            current.level() + 1,
+            level,
             left,
             current.top() + plan.rise(),
             width,
@@ -241,9 +363,11 @@ final class JumpTowerCourse {
         if (start.hop() != null && !hopStillLands(current, candidate, start)) {
             return null;
         }
-        return reachable(current, candidate, start.at(), plan.direction(), plan.power())
-            ? candidate
-            : null;
+        if (!reachable(current, candidate, start.at(), plan.direction(), plan.power())) {
+            return null;
+        }
+        // 한 단계 앞 확인: 이 발판에서 다음 차례 사람이 반대 존으로 건너갈 수 있어야 합니다.
+        return crossable(candidate, height + 1) ? candidate : null;
     }
 
     /**

@@ -25,23 +25,41 @@ class JumpTowerMatchTests {
 
     // 원하는 결과가 나오는 입력으로 현재 차례의 참가자가 뜁니다. 직전 점프 재생이 끝난 뒤의 시각을 씁니다.
     private Jump jump(JumpTowerMatch match, Goal goal) {
-        JumpTowerState state = match.snapshot();
-        Input input = JumpTowerInputs.find(state, goal);
+        Input input = JumpTowerInputs.find(match.snapshot(), goal);
         assertNotNull(input, goal + " 입력이 있어야 합니다.");
+        return jump(match, input);
+    }
+
+    private Jump jump(JumpTowerMatch match, Input input) {
         now = now.plusSeconds(10);
-        match.jump(state.currentPlayerId(), input.direction(), input.chargeMillis(), now);
+        match.jump(match.currentPlayerId(), input.direction(), input.chargeMillis(), now);
         return match.snapshot().lastJump();
     }
 
-    // 다음 발판으로 올라갑니다. 지금 자리에서 바로 닿지 않으면 짧은 위치 조정 점프부터 합니다.
+    // 다음 발판으로 올라갑니다. 지금 자리에서 바로 닿지 않으면(존 바깥쪽 끝 등) 같은 발판 위에서 위치를 옮긴 뒤 뜁니다.
     private Jump climb(JumpTowerMatch match) {
         for (int tries = 0; tries < 10; tries++) {
             if (JumpTowerInputs.find(match.snapshot(), Goal.NEXT) != null) {
                 return jump(match, Goal.NEXT);
             }
-            jump(match, Goal.SAME);
+            Input hop = JumpTowerInputs.reposition(match.snapshot());
+            assertNotNull(hop, "위치를 옮길 입력이 있어야 합니다.");
+            assertEquals("same", jump(match, hop).outcome());
         }
         return fail("다음 발판으로 올라갈 입력을 찾지 못했습니다.");
+    }
+
+    // 1P가 첫 발판에 오른 뒤, 2P 자리에서 떨어지는 점프가 있는 첫 시드의 판입니다.
+    // 배치에 따라 다음 발판과 벽이 막아 떨어지는 점프가 없는 경우도 있습니다.
+    private JumpTowerMatch fallableAfterFirstClimb() {
+        for (long seed = 0; seed < 50; seed++) {
+            JumpTowerMatch match = match(seed);
+            climb(match);
+            if (JumpTowerInputs.find(match.snapshot(), Goal.FALL) != null) {
+                return match;
+            }
+        }
+        return fail("떨어질 수 있는 배치가 있어야 합니다.");
     }
 
     @Test
@@ -139,10 +157,7 @@ class JumpTowerMatchTests {
     @Test
     // 자기 차례에 발판에 서지 못하고 떨어지면 그 사람이 지고 상대가 이깁니다.
     void fallingLosesForTheJumper() {
-        // 시드 7은 1P가 첫 발판에 오른 뒤 2P 자리에서 떨어지는 점프가 있는 배치입니다.
-        // 낮은 높이에서는 다음 발판과 벽이 막아 떨어지는 점프가 없는 배치도 많습니다.
-        JumpTowerMatch match = match(7);
-        climb(match);
+        JumpTowerMatch match = fallableAfterFirstClimb();
         Jump jump = jump(match, Goal.FALL);
         JumpTowerState state = match.snapshot();
         assertEquals("fall", jump.outcome());

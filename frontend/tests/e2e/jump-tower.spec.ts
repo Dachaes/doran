@@ -56,6 +56,9 @@ test('players charge and release jumps, see the same tower and swap 1P on rematc
     await expect(height(guest)).toContainText('차례 1P 민서')
     await expect(guest.getByText('민서님의 차례예요.', { exact: true })).toBeVisible()
 
+    // 시작 화면: 가운데 시작 발판, 1P 존(왼쪽)에 생긴 첫 발판, 지금 뛸 1P의 존 강조를 남깁니다.
+    await host.screenshot({ path: 'test-results/jump-tower-start-desktop.png' })
+
     // 차례가 아닌 손님이 눌러도 요청을 보내지 않습니다.
     let guestRequests = 0
     guest.on('request', request => {

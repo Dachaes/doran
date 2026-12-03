@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { directionFromPointer, screenY, spikePath, type JumpTowerScene } from '../model'
+import { directionFromPointer, screenY, spikePath, zoneBounds, type JumpTowerScene } from '../model'
 import type { JumpDirection, JumpTowerWorld } from '../types'
 import styles from '../JumpTowerGame.module.scss'
 
@@ -8,6 +8,8 @@ interface JumpTowerStageProps {
   scene: JumpTowerScene
   // 캐릭터 머리 위에 표시할 지금 뛰는 사람(1P/2P)입니다. 끝난 판이면 null입니다.
   jumperLabel: string | null
+  // 지금 뛰는 사람이 올라갈 존(0: 1P 존, 1: 2P 존)입니다. 그 존을 밝게 표시합니다. 끝난 판이면 null입니다.
+  activeZone: number | null
   // 캐릭터가 바라보는 방향과, 누르고 있는 동안의 힘 비율(0~1)입니다.
   facing: JumpDirection
   charge: { direction: JumpDirection | null; ratio: number }
@@ -25,6 +27,7 @@ export function JumpTowerStage({
   world,
   scene,
   jumperLabel,
+  activeZone,
   facing,
   charge,
   enabled,
@@ -79,6 +82,39 @@ export function JumpTowerStage({
       // 길게 누를 때 모바일 메뉴가 뜨지 않게 합니다.
       onContextMenu={event => event.preventDefault()}
     >
+      {/* 1P 존(왼쪽 절반)과 2P 존(오른쪽 절반)입니다. 각자 올라갈 발판은 자기 존 안에만 생깁니다. */}
+      <g aria-hidden="true">
+        {['1P', '2P'].map((label, index) => {
+          const zone = zoneBounds(index, world)
+          const active = activeZone === index
+          return (
+            <g key={label}>
+              <rect
+                x={zone.left}
+                y="0"
+                width={zone.right - zone.left}
+                height={world.viewHeight}
+                className={active ? styles.activeZone : styles.zone}
+              />
+              <text
+                x={(zone.left + zone.right) / 2}
+                y={world.viewHeight - 0.6}
+                textAnchor="middle"
+                className={active ? styles.activeZoneLabel : styles.zoneLabel}
+              >
+                {label} 존
+              </text>
+            </g>
+          )
+        })}
+        <line
+          x1={world.width / 2}
+          x2={world.width / 2}
+          y1="0"
+          y2={world.viewHeight}
+          className={styles.midline}
+        />
+      </g>
       {/* 왼쪽·오른쪽 절반 누르기 안내입니다. 누르는 쪽은 밝게 표시합니다. */}
       {enabled && (
         <g className={styles.halves} aria-hidden="true">
