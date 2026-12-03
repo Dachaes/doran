@@ -102,6 +102,10 @@
 * {
   box-sizing: border-box;
 }
+// 스크롤을 잠가 스크롤바가 사라져도 화면 너비가 흔들리지 않도록 스크롤바 자리를 항상 확보합니다.
+html {
+  scrollbar-gutter: stable;
+}
 body {
   margin: 0;
   min-width: 280px;
