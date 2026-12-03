@@ -16,6 +16,8 @@ import com.example.backend.room.RoomDtos.Admission;
 import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.DirectionRequest;
 import com.example.backend.room.RoomDtos.ForfeitRequest;
+import com.example.backend.room.RoomDtos.GameChangeConfirmRequest;
+import com.example.backend.room.RoomDtos.GameChangeRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.JumpRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
@@ -24,6 +26,7 @@ import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomDtos.Player;
 import com.example.backend.room.RoomDtos.Preview;
 import com.example.backend.room.RoomDtos.ReadyRequest;
+import com.example.backend.room.RoomDtos.RematchDeclineRequest;
 import com.example.backend.room.RoomDtos.RematchRequest;
 import com.example.backend.room.RoomDtos.RingRequest;
 import com.example.backend.room.RoomDtos.RoomView;
@@ -363,6 +366,11 @@ public class RoomService {
                 recovery.gracePeriod()
             )
         ) {
+            // 게임을 고르던 사람의 연결이 끊기면 주도권을 놓습니다. 두 사람은 결과 화면에 그대로 머물고,
+            // 남은 사람은 기존처럼 "상대가 다시 연결되면…" 안내를 봅니다. 돌아온 뒤 다시 게임 변경을 누를 수 있습니다.
+            if (playerId.equals(room.gameChooserPlayerId)) {
+                room.gameChooserPlayerId = null;
+            }
             advanceGame(room, clock.instant());
             publishChange(room);
         }
@@ -884,10 +892,16 @@ public class RoomService {
         }
         if (request.ready()) {
             requireConnected(room);
+            // 누군가 다음 게임을 고르는 동안에는 재대결을 요청할 수 없습니다.
+            requireNoGameChooser(room);
         }
         // 같은 상태를 반복 요청하면 버전을 올리거나 알림을 중복 전송하지 않습니다.
         if (!room.rematch.setReady(member.player.playerId(), request.ready())) {
             return view(room);
+        }
+        // 새 재대결 요청이 들어오면 지난 거절 안내는 더 이상 보여 주지 않습니다.
+        if (request.ready()) {
+            room.rematchDeclinedPlayerId = null;
         }
         List<String> playerIds = room.members
             .stream()
@@ -898,6 +912,160 @@ public class RoomService {
             startNextGame(room);
         }
         return publishChange(room);
+    }
+
+    // 상대의 재대결 요청을 거절합니다. 상대의 동의만 지우고 두 사람은 결과 화면에 그대로 남습니다.
+    // 검사 순서: 인증 → 입력 형식 → 끝난 현재 판인지 → 상대의 요청이 있는지.
+    // 상대의 요청이 이미 없다면(취소했거나 이미 거절함) 아무것도 바꾸지 않고 현재 상태를 돌려줍니다.
+    public synchronized RoomView declineRematch(
+        String code,
+        String token,
+        RematchDeclineRequest request
+    ) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        if (request == null || request.gameNumber() == null || request.gameNumber() < 1) {
+            throw error(HttpStatus.BAD_REQUEST, "INVALID_REMATCH", "게임 번호가 필요합니다.");
+        }
+        requireFinishedGame(room, request.gameNumber(), "게임이 끝난 뒤 거절할 수 있습니다.");
+        Member opponent = opponentOf(room, member);
+        if (opponent == null || !room.rematch.setReady(opponent.player.playerId(), false)) {
+            return view(room);
+        }
+        room.rematchDeclinedPlayerId = member.player.playerId();
+        return publishChange(room);
+    }
+
+    // 끝난 판에서 다음 게임을 고르는 주도권을 잡거나 놓습니다. 먼저 처리된 한 사람만 고를 수 있습니다.
+    // 검사 순서: 인증 → 입력 형식 → 끝난 현재 판인지 → (잡을 때) 연결 → 재대결 요청 없음 → 다른 사람이 고르는 중이 아님.
+    // 두 사람이 동시에 눌러도 잠금 안에서 순서대로 처리되므로 늦은 쪽은 GAME_CHANGE_IN_PROGRESS를 받습니다.
+    public synchronized RoomView gameChange(String code, String token, GameChangeRequest request) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        if (
+            request == null ||
+            request.gameNumber() == null ||
+            request.choosing() == null ||
+            request.gameNumber() < 1
+        ) {
+            throw error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_GAME_CHANGE",
+                "게임 번호와 게임 변경 여부가 필요합니다."
+            );
+        }
+        requireFinishedGame(room, request.gameNumber(), "게임이 끝난 뒤 게임을 바꿀 수 있습니다.");
+        String playerId = member.player.playerId();
+        if (!request.choosing()) {
+            // 본인이 고르던 중일 때만 취소합니다. 이미 놓았거나 상대가 고르는 중이면 아무것도 바꾸지 않습니다.
+            if (!playerId.equals(room.gameChooserPlayerId)) {
+                return view(room);
+            }
+            room.gameChooserPlayerId = null;
+            return publishChange(room);
+        }
+        // 같은 사람이 다시 보내면(새로고침 후 재전송 등) 이미 고르는 중이므로 그대로 둡니다.
+        if (playerId.equals(room.gameChooserPlayerId)) {
+            return view(room);
+        }
+        requireConnected(room);
+        requireNoGameChooser(room);
+        // 재대결 요청이 남아 있으면 먼저 취소하거나 수락·거절해야 합니다. 두 흐름이 섞이지 않게 합니다.
+        if (!room.rematch.snapshot().isEmpty()) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "REMATCH_PENDING",
+                "재대결 요청을 먼저 취소하거나 수락·거절해 주세요."
+            );
+        }
+        room.gameChooserPlayerId = playerId;
+        room.rematchDeclinedPlayerId = null;
+        return publishChange(room);
+    }
+
+    // 고르던 사람이 확인을 누르면 같은 방(같은 코드·참가자·토큰)을 새 게임의 대기실로 바꿉니다.
+    // 검사 순서: 인증 → 입력 형식 → 끝난 현재 판인지 → 고르는 사람인지 → 게임 종류 → 연결.
+    public synchronized RoomView confirmGameChange(
+        String code,
+        String token,
+        GameChangeConfirmRequest request
+    ) {
+        Room room = find(code);
+        Member member = authenticate(room, token);
+        if (request == null || request.gameNumber() == null || request.gameNumber() < 1) {
+            throw error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_GAME_CHANGE",
+                "게임 번호와 바꿀 게임이 필요합니다."
+            );
+        }
+        requireFinishedGame(room, request.gameNumber(), "게임이 끝난 뒤 게임을 바꿀 수 있습니다.");
+        if (!member.player.playerId().equals(room.gameChooserPlayerId)) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "NOT_GAME_CHOOSER",
+                "게임 변경을 먼저 누른 사람만 게임을 고를 수 있어요."
+            );
+        }
+        GameType next = gameTypeOf(request.gameType());
+        if (next == room.gameType) {
+            throw error(HttpStatus.CONFLICT, "SAME_GAME", "지금과 다른 게임을 골라 주세요.");
+        }
+        requireConnected(room);
+        changeGame(room, next);
+        return publishChange(room);
+    }
+
+    // 방을 새 게임의 대기실로 되돌립니다. 이후 흐름은 첫 판과 같습니다(참가자 준비 → 방장 시작).
+    // - gameNumber를 올려 지난 게임 화면에서 늦게 도착한 입력·재대결 요청을 STALE_GAME으로 거절합니다.
+    // - 돌 색은 방장 흑, 참가자 백으로 되돌립니다. 지난 게임의 재대결로 바뀐 선공이 새 게임에 이어지지 않게 합니다.
+    // - 방장은 그대로 첫 번째 참가자입니다. 게임을 고른 사람이 참가자여도 시작은 방장이 누릅니다.
+    private void changeGame(Room room, GameType next) {
+        room.gameType = next;
+        room.status = RoomStatus.WAITING;
+        room.match = null;
+        room.gameNumber++;
+        room.rematch.clear();
+        room.ready.clear();
+        room.forfeitPlayerId = null;
+        room.gameChooserPlayerId = null;
+        room.rematchDeclinedPlayerId = null;
+        room.members.replaceAll(member -> {
+            Player player = member.player;
+            String color = isHost(room, member) ? "black" : "white";
+            return new Member(
+                new Player(player.playerId(), player.nickname(), color),
+                member.token
+            );
+        });
+    }
+
+    // 재대결 거절·게임 변경은 화면이 본 판이 지금 판이고, 그 판이 끝났을 때만 받습니다.
+    private static void requireFinishedGame(Room room, int gameNumber, String message) {
+        requireCurrentGame(room, gameNumber);
+        if (room.status != RoomStatus.FINISHED) {
+            throw error(HttpStatus.CONFLICT, "GAME_NOT_FINISHED", message);
+        }
+    }
+
+    // 누군가 다음 게임을 고르는 중이면 재대결 요청과 다른 사람의 게임 변경을 막습니다.
+    private static void requireNoGameChooser(Room room) {
+        if (room.gameChooserPlayerId != null) {
+            throw error(
+                HttpStatus.CONFLICT,
+                "GAME_CHANGE_IN_PROGRESS",
+                "상대가 다음 게임을 고르는 중이에요."
+            );
+        }
+    }
+
+    // 두 사람 방에서 요청한 사람의 상대를 찾습니다. 상대가 없으면 null입니다.
+    private static Member opponentOf(Room room, Member member) {
+        return room.members
+            .stream()
+            .filter(other -> other != member)
+            .findFirst()
+            .orElse(null);
     }
 
     // 참가 ID·닉네임·토큰은 유지하고 돌 색상과 게임 상태만 초기화합니다.
@@ -915,8 +1083,9 @@ public class RoomService {
             });
         }
         room.status = RoomStatus.PLAYING;
-        // 지난 판의 기권 기록은 새 판에 이어지지 않습니다.
+        // 지난 판의 기권·거절 기록은 새 판에 이어지지 않습니다.
         room.forfeitPlayerId = null;
+        room.rematchDeclinedPlayerId = null;
         initializeMatch(room);
         advanceGame(room, clock.instant());
         room.gameNumber++;
@@ -1036,6 +1205,8 @@ public class RoomService {
         room.closedAt = clock.instant();
         room.rematch.clear();
         room.ready.clear();
+        // 닫힌 방에서는 게임을 바꿀 수 없으므로 고르던 주도권도 함께 놓습니다.
+        room.gameChooserPlayerId = null;
         room.presence.close();
         publishChange(room);
     }
@@ -1232,6 +1403,8 @@ public class RoomService {
             room.presence.snapshot(),
             room.closeReason == null ? null : room.closeReason.id(),
             room.forfeitPlayerId,
+            room.gameChooserPlayerId,
+            room.rematchDeclinedPlayerId,
             clock.instant(),
             room.gameType.id(),
             room.match instanceof MoleMatch match ? match.snapshot() : null,
@@ -1258,7 +1431,9 @@ public class RoomService {
 
         final String code;
         final Instant expiresAt;
-        final GameType gameType;
+        // 끝난 판에서 게임 변경을 확인하면 바뀝니다. 방 코드는 그대로이므로 저장소의 키(rooms)는 바뀌지 않습니다.
+        // 게임별 주소 검사(requireGameType)와 게임별 틱(tickRooms)은 매번 이 값을 읽으므로 바뀐 게임을 바로 따릅니다.
+        GameType gameType;
         // 한 방에는 선택한 게임 한 판만 보관합니다. 다른 게임의 상태가 섞일 수 없습니다.
         GameMatch<?> match;
         final List<Member> members = new ArrayList<>();
@@ -1275,6 +1450,11 @@ public class RoomService {
         // 현재 판을 기권으로 끝낸 참가자의 ID입니다. 기권이 없으면 null이고, 다음 판이 시작되면 비웁니다.
         // 판이 끝난 뒤 방이 닫혀도 지우지 않아 마지막 결과 화면에서 기권 여부를 계속 보여 줍니다.
         String forfeitPlayerId;
+        // 끝난 판에서 다음 게임을 고르는 중인 참가자의 ID입니다. 먼저 누른 한 사람만 가질 수 있고,
+        // 취소·확인·그 사람의 연결 끊김·방 종료 때 비웁니다. 고르는 동안에는 두 사람 모두 재대결을 요청할 수 없습니다.
+        String gameChooserPlayerId;
+        // 현재 판에서 상대의 재대결 요청을 거절한 참가자의 ID입니다. 요청했던 사람 화면에 거절 안내를 띄우는 데 씁니다.
+        String rematchDeclinedPlayerId;
         // 방이 닫힌 시각입니다. 열린 방은 null이며, 닫힌 방의 보관 기한 계산에 사용합니다.
         Instant closedAt;
         // 방을 만든 사용자의 IP입니다. IP별 생성 제한에만 쓰며 응답(RoomView)에는 담지 않습니다.

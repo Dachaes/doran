@@ -113,6 +113,33 @@ export const roomApi = {
       method: 'PUT',
       body: JSON.stringify({ gameNumber, ready }),
     }),
+  // 상대의 재대결 요청을 거절합니다. 누구의 요청을 지울지는 서버가 토큰으로 정합니다.
+  declineRematch: (code: string, session: RoomSession, gameNumber: number) =>
+    requestRoom(code, session, '/rematch/decline', {
+      method: 'POST',
+      body: JSON.stringify({ gameNumber }),
+    }),
+  // 끝난 판에서 다음 게임을 고르는 주도권을 잡거나(choosing=true) 놓습니다(false).
+  gameChange: (code: string, session: RoomSession, gameNumber: number, choosing: boolean) =>
+    requestRoom(code, session, '/game-change', {
+      method: 'PUT',
+      body: JSON.stringify({ gameNumber, choosing }),
+    }),
+  // 고른 게임으로 방을 바꿉니다. 요청은 지금 게임의 주소로 보내고, 응답은 바뀐 게임(gameType)의 방이어야 합니다.
+  // 그래서 다른 요청과 달리 세션의 게임이 아니라 고른 게임으로 응답을 검사합니다.
+  confirmGameChange: async (
+    code: string,
+    session: RoomSession,
+    gameNumber: number,
+    gameType: GameType,
+  ) => {
+    const room = await request<Room>(
+      `/${encodeURIComponent(code)}/game-change/confirm`,
+      { method: 'POST', body: JSON.stringify({ gameNumber, gameType }) },
+      session,
+    )
+    return checkedRoom(room, gameType, code)
+  },
 }
 
 // 참가 후의 모든 방 API(공통 기능과 게임별 입력)가 공통 인증과 방 상태 검증을 거쳐 응답을 받도록 합니다.

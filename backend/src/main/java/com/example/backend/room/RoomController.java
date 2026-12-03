@@ -6,6 +6,8 @@ import com.example.backend.room.RoomDtos.CardRequest;
 import com.example.backend.room.RoomDtos.CreateRequest;
 import com.example.backend.room.RoomDtos.DirectionRequest;
 import com.example.backend.room.RoomDtos.ForfeitRequest;
+import com.example.backend.room.RoomDtos.GameChangeConfirmRequest;
+import com.example.backend.room.RoomDtos.GameChangeRequest;
 import com.example.backend.room.RoomDtos.HitRequest;
 import com.example.backend.room.RoomDtos.JumpRequest;
 import com.example.backend.room.RoomDtos.MoveRequest;
@@ -14,6 +16,7 @@ import com.example.backend.room.RoomDtos.OmokOptionsRequest;
 import com.example.backend.room.RoomDtos.PaddleRequest;
 import com.example.backend.room.RoomDtos.Preview;
 import com.example.backend.room.RoomDtos.ReadyRequest;
+import com.example.backend.room.RoomDtos.RematchDeclineRequest;
 import com.example.backend.room.RoomDtos.RematchRequest;
 import com.example.backend.room.RoomDtos.RingRequest;
 import com.example.backend.room.RoomDtos.RoomView;
@@ -222,6 +225,36 @@ public class RoomController {
         @RequestBody RematchRequest request
     ) {
         return rooms.rematch(code, bearer(authorization), request);
+    }
+
+    // 상대의 재대결 요청을 거절합니다. 누구의 요청을 지울지는 토큰으로 서버가 정합니다.
+    @PostMapping("/{code}/rematch/decline")
+    public RoomView declineRematch(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody RematchDeclineRequest request
+    ) {
+        return rooms.declineRematch(code, bearer(authorization), request);
+    }
+
+    // 끝난 판에서 다음 게임을 고르는 주도권을 잡거나 놓습니다. 먼저 처리된 한 사람만 잡을 수 있습니다.
+    @PutMapping("/{code}/game-change")
+    public RoomView gameChange(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody GameChangeRequest request
+    ) {
+        return rooms.gameChange(code, bearer(authorization), request);
+    }
+
+    // 고른 게임으로 방을 바꿉니다. 주소의 {gameType}은 바꾸기 전 게임이고, 응답의 gameType은 바뀐 게임입니다.
+    @PostMapping("/{code}/game-change/confirm")
+    public RoomView confirmGameChange(
+        @PathVariable String code,
+        @RequestHeader(value = "Authorization", required = false) String authorization,
+        @RequestBody GameChangeConfirmRequest request
+    ) {
+        return rooms.confirmGameChange(code, bearer(authorization), request);
     }
 
     // 명시적 퇴장 요청입니다. 성공 시 반환할 데이터가 없으므로 204를 사용합니다.

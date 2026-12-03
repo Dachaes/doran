@@ -18,10 +18,20 @@ interface RoomConnectionOptions {
   onRoom: (room: Room) => void
   onStatus: (status: ConnectionStatus) => void
   onError: (error: RoomApiError | null) => void
+  // 방의 게임이 바뀌었을 때 한 번 부릅니다. 바뀐 방 상태를 받았으면 그 상태를, 주소 검사에서 알게 됐으면 null을 넘깁니다.
+  // 이 연결은 지난 게임 주소로 맺은 것이므로 부른 뒤에는 닫힌 채로 끝납니다.
+  onGameChange: (room: Room | null) => void
 }
 
 // React와 분리된 연결 수명 관리자입니다. 오프라인/절전/페이지 복귀에서도 같은 참가 토큰으로 재인증합니다.
-export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomConnectionOptions) {
+export function connectRoom({
+  code,
+  session,
+  onRoom,
+  onStatus,
+  onError,
+  onGameChange,
+}: RoomConnectionOptions) {
   let socket: WebSocket | null = null
   // dispose는 화면을 떠난 상태, terminal은 복구 불가능한 종료, suspended는 페이지 일시 중단입니다.
   let disposed = false
@@ -144,6 +154,12 @@ export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomCo
       if (message.type === 'room' && message.room.gameType !== session.gameType) {
         terminal = true
         stopSocket()
+        // 내가 참가한 같은 방이 다른 게임으로 바뀌었다면 오류가 아니라 게임 변경입니다.
+        // 이 연결은 지난 게임 주소로 맺었으므로 닫고, 호출한 쪽이 새 게임 주소로 옮겨 다시 연결합니다.
+        if (message.room.players.some(player => player.playerId === session.playerId)) {
+          onGameChange(message.room)
+          return
+        }
         onError(
           new RoomApiError(
             '선택한 게임과 다른 방에 연결할 수 없습니다.',
@@ -159,6 +175,14 @@ export function connectRoom({ code, session, onRoom, onStatus, onError }: RoomCo
       }
       if (message.type === 'error') {
         const error = new RoomApiError(message.error.message, message.error.code, message.status)
+        // 지난 게임 주소로 연결했는데 방의 게임이 바뀌어 있는 경우입니다(예: 게임 변경 순간에 새로고침).
+        // 바뀐 방 상태는 받지 못했으므로 null을 넘기고, 호출한 쪽이 방 코드로 지금 게임을 찾아 옮깁니다.
+        if (error.code === 'GAME_TYPE_MISMATCH') {
+          terminal = true
+          stopSocket()
+          onGameChange(null)
+          return
+        }
         // 인증/없는 방/만료 등은 재시도로 해결되지 않습니다. 일시적인 서버 오류는 재연결합니다.
         if (isTerminalError(error) || error.status === 400) {
           terminal = true

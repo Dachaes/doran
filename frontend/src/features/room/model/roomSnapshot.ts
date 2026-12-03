@@ -83,6 +83,23 @@ export function isRoomSnapshot(value: unknown): value is Room {
   ) {
     return false
   }
+  // 게임을 고르는 사람은 이 방의 참가자여야 하고 끝난 판에만 있을 수 있습니다. 방이 닫히면 서버가 비웁니다.
+  const gameChooserPlayerId = room.gameChooserPlayerId ?? null
+  if (
+    gameChooserPlayerId !== null &&
+    (!playerIds.has(gameChooserPlayerId) || room.status !== 'finished')
+  ) {
+    return false
+  }
+  // 재대결을 거절한 사람도 이 방의 참가자여야 하며, 끝난 판이나 그 뒤에 닫힌 방에만 남습니다.
+  const rematchDeclinedPlayerId = room.rematchDeclinedPlayerId ?? null
+  if (
+    rematchDeclinedPlayerId !== null &&
+    (!playerIds.has(rematchDeclinedPlayerId) ||
+      (room.status !== 'finished' && room.status !== 'closed'))
+  ) {
+    return false
+  }
   // 게임별 상태 필드와 형식 검사는 gameState.ts의 표에서 찾습니다. 모르는 게임 종류는 거절합니다.
   if (!isGameType(room.gameType)) {
     return false

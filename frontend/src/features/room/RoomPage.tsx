@@ -13,6 +13,7 @@ import { RoomDialog } from './components/RoomDialog'
 import { allPlayersConnected } from './recovery/recoveryState'
 import type { Admission, GameType, RoomSession } from './types'
 import { admissionSession } from './model/gameType'
+import { changedGameSession } from './gameChange/gameSwitch'
 import styles from './RoomPage.module.scss'
 
 // 방 코드와 기존 참가 정보를 받아, 입장 전/후 화면을 결정하는 페이지의 입력값입니다.
@@ -26,8 +27,10 @@ interface RoomPageProps {
 // 참가 정보가 없으면 닉네임 폼, 있으면 인증이 필요한 방 화면을 보여줍니다.
 export function RoomPage({ code, gameType, initialSession, onHome }: RoomPageProps) {
   // 초기화 함수로 읽으므로 매 렌더마다 저장소에 접근하지 않습니다.
+  // 게임 변경으로 이 주소에 온 경우, 저장소가 차단돼 있으면 메모리에 남긴 참가 정보를 씁니다.
   const [session, setSession] = useState<RoomSession | null>(
-    () => initialSession ?? readSession(code, gameType),
+    () =>
+      initialSession ?? readSession(code, gameType) ?? changedGameSession(code, gameType) ?? null,
   )
 
   // 링크 입장 성공 후 조회/착수 요청에 사용할 참가 ID와 토큰을 보관합니다.

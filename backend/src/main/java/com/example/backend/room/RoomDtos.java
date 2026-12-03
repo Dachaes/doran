@@ -68,6 +68,17 @@ public final class RoomDtos {
     // 기권하는 사람은 인증 토큰으로 정하므로 다른 참가자를 대신 기권시킬 수 없습니다.
     public record ForfeitRequest(Integer gameNumber) {}
 
+    // 상대의 재대결 요청을 거절합니다. 거절할 판의 번호만 받고, 누구의 요청을 지울지는 서버가 정합니다.
+    public record RematchDeclineRequest(Integer gameNumber) {}
+
+    // 끝난 판에서 다음 게임을 고르는 주도권을 잡거나(choosing=true) 놓습니다(choosing=false).
+    // 토글이 아닌 원하는 상태를 보내므로 같은 요청이 반복돼도 결과가 같습니다.
+    public record GameChangeRequest(Integer gameNumber, Boolean choosing) {}
+
+    // 고른 게임으로 방을 바꿉니다. gameType은 URL에 쓰는 게임 ID(예: "omok")입니다.
+    // 지금 주소의 게임이 아니라 바꿀 게임이므로 주소의 {gameType}과 다른 값이 와야 합니다.
+    public record GameChangeConfirmRequest(Integer gameNumber, String gameType) {}
+
     // 대기실에서 방장이 아닌 참가자의 준비 여부입니다. 토글이 아닌 원하는 값을 보내므로 반복 요청해도 결과가 같습니다.
     public record ReadyRequest(Boolean ready) {}
 
@@ -89,6 +100,10 @@ public final class RoomDtos {
     // gameNumber는 재대결 시작 시에만 증가하고 revision은 모든 방 상태 변경 시 증가합니다.
     // presence는 연결/복귀 기한, closeReason은 방 종료 이유, serverTime은 기기 시각 보정용입니다.
     // forfeitPlayerId는 현재 판을 기권으로 끝낸 참가자입니다. 기권 없이 진행·종료된 판이면 null이며 재대결 시 비웁니다.
+    // gameChooserPlayerId는 끝난 판에서 다음 게임을 고르는 중인 참가자입니다. 아무도 고르지 않으면 null입니다.
+    // rematchDeclinedPlayerId는 현재 판에서 상대의 재대결 요청을 거절한 참가자입니다.
+    // 누군가 다시 재대결을 요청하거나 게임 변경을 시작하거나 다음 판이 시작되면 비웁니다.
+    // gameType은 게임 변경을 확인하면 바뀔 수 있습니다. 방 코드·참가자·토큰은 그대로 유지됩니다.
     // readyPlayerIds는 대기실에서 "준비"를 누른 참가자입니다. 방장은 포함하지 않으며 게임이 시작되면 비웁니다.
     // players의 첫 번째 참가자가 방장입니다. 서버는 참가 순서를 바꾸지 않습니다.
     // othello·mole 등 게임별 필드에는 이 방 게임의 판 상태만 담기고 나머지는 null입니다.
@@ -106,6 +121,8 @@ public final class RoomDtos {
         List<PresenceView> presence,
         String closeReason,
         String forfeitPlayerId,
+        String gameChooserPlayerId,
+        String rematchDeclinedPlayerId,
         Instant serverTime,
         String gameType,
         MoleState mole,
