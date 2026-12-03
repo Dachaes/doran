@@ -4,7 +4,7 @@ export function OmokIcon({ className }: { className?: string }) {
   const lines = [22, 34, 46, 58]
   return (
     <svg className={className} viewBox="0 0 80 80" fill="none" aria-hidden="true">
-      <rect x="8" y="8" width="64" height="64" rx="11" fill="var(--color-board)" />
+      <rect x="4" y="4" width="72" height="72" rx="14" fill="var(--color-board)" />
       {lines.map(value => (
         <g key={value} stroke="var(--color-grid)" strokeWidth="1.2">
           <path d={`M${value} 14v52`} />

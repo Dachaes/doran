@@ -23,7 +23,7 @@ const PIECES: Record<string, string> = {
 export function ConnectFourIcon({ className }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 80 80" fill="none" aria-hidden="true">
-      <rect x="8" y="10" width="64" height="60" rx="11" fill="var(--color-primary)" />
+      <rect x="4" y="4" width="72" height="72" rx="14" fill="#8a9ea8" />
       {XS.map((cx, col) =>
         YS.map((cy, row) => (
           <circle
