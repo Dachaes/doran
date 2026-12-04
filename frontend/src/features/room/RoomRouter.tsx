@@ -7,6 +7,7 @@ import { RoomPage } from './RoomPage'
 import type { Admission } from './types'
 import styles from './RoomPage.module.scss'
 import { HomePage } from '../home/HomePage'
+import { useServerHealth } from '../health/useServerHealth'
 import { roomApi } from './api/roomApi'
 import { admissionSession, gameTypes, isGameType, lobbyPath, roomPath } from './model/gameType'
 
@@ -23,6 +24,9 @@ export function RoomRouter() {
   const lobbyType = gameTypes.find(gameType => pathname === lobbyPath(gameType))
   // 게임 종류 없이 방 코드만 있는 주소입니다. 홈의 "초대번호로 방 입장"과 예전 초대 링크가 씁니다.
   const invite = /^\/room\/([A-HJ-NP-Z2-9]{6})\/?$/i.exec(pathname)
+  // 홈 또는 게임 로비에 처음 들어오면 서버 상태를 한 번 확인합니다.
+  // 잠든 서버를 방 만들기 전에 미리 깨우려는 목적이며, 결과는 ['server-health'] 캐시에 남습니다.
+  useServerHealth(pathname === '/' || !!lobbyType)
 
   // 이전 방 생성 응답을 비우고 닉네임 입력 화면으로 돌아갑니다.
   function home() {

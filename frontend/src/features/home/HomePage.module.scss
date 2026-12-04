@@ -82,10 +82,10 @@
   line-height: 1.6;
 }
 
-// 복귀 카드가 초대번호 입력칸과 같은 너비 및 왼쪽 시작점을 갖도록 버튼 영역을 비웁니다.
+// 복귀 카드는 초대번호 입력칸과 같은 너비로, 화면 가운데에 배치합니다.
+// 입력 영역 너비에서 입장 버튼과 간격(8px)을 뺀 값이 입력칸 너비입니다.
 .recovery {
-  width: min(100%, 416px);
-  padding-right: calc(var(--invite-action-width) + 8px);
+  width: min(100%, calc(416px - var(--invite-action-width) - 8px));
   margin: 26px auto 0;
 }
 
@@ -139,7 +139,7 @@
   }
 
   .recovery {
-    width: min(100%, 632px);
+    width: min(100%, calc(632px - var(--invite-action-width) - 8px));
   }
 
   .games {
