@@ -86,8 +86,11 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                     connection.fail("INVALID_SESSION", "먼저 참가 인증이 필요합니다.", 401);
                     return;
                 }
-                // 방의 게임 종류는 바뀌지 않으므로 인증할 때 한 번만 확인합니다.
+                // 주소의 게임 종류는 인증할 때 한 번만 확인합니다.
                 // 패들·방향 입력처럼 초당 수십 번 오는 메시지마다 서비스 잠금을 한 번 더 잡지 않게 합니다.
+                // 게임 변경으로 방의 게임 종류가 바뀌어도 이미 인증된 연결은 끊지 않습니다. 브라우저가 새 상태를 받고
+                // 새 게임 주소로 옮기며 다시 연결합니다. 입력 메시지는 서비스가 매번 방의 게임 종류를 다시 확인하므로
+                // 옛 주소의 연결로 다른 게임을 조작할 수는 없습니다.
                 rooms.requireGameType(code, path[3]);
                 String token = body.path("token").asString("");
                 // subscribe는 방이 바뀔 때 connection.state를 호출하도록 등록합니다.

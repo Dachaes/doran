@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import {
-  getFlips,
-  getLegalMoves,
-  getScore,
-  getWinner,
-  isOthelloState,
-} from '../src/features/othello/model.ts'
+import { getFlips, getLegalMoves, getScore, isOthelloState } from '../src/features/othello/model.ts'
 import { createInitialGame } from './fixtures/othello.ts'
 
 const emptyBoard = () => Array.from({ length: 8 }, () => Array(8).fill(null))
@@ -22,7 +16,6 @@ test('initial server board has four legal hints and is preserved by display calc
     { row: 5, col: 4 },
   ])
   assert.deepEqual(getScore(game.board), { black: 2, white: 2 })
-  assert.equal(getWinner(game.board), 'draw')
   assert.deepEqual(game, before)
 })
 
@@ -65,11 +58,10 @@ test('hints stop at gaps, the board edge, and the first own disc', () => {
   assert.equal(getFlips(board, 'black', { row: 0, col: 0 }).length, 6)
 })
 
-test('display counts only occupied cells and supports both winners', () => {
+test('display counts only occupied cells of both colors', () => {
   for (const color of ['black', 'white']) {
     const board = emptyBoard()
     board[0][0] = color
-    assert.equal(getWinner(board), color)
     assert.equal(getScore(board)[color], 1)
   }
 })
@@ -77,7 +69,10 @@ test('display counts only occupied cells and supports both winners', () => {
 test('othello snapshots reject malformed boards, colors and last moves', () => {
   const game = createInitialGame()
   assert.equal(isOthelloState(game), true)
-  assert.equal(isOthelloState({ ...game, status: 'finished', currentTurn: null }), true)
+  const finished = { ...game, status: 'finished', currentTurn: null }
+  // 정상 종료는 무승부(null) 또는 이긴 색을 받습니다.
+  assert.equal(isOthelloState(finished), true)
+  assert.equal(isOthelloState({ ...finished, winner: 'white' }), true)
   for (const invalid of [
     null,
     {},
@@ -87,6 +82,12 @@ test('othello snapshots reject malformed boards, colors and last moves', () => {
     { ...game, moveCount: 0.5 },
     { ...game, lastMove: { row: 8, col: 0 } },
     { ...game, lastMove: { row: 2.5, col: 3 } },
+    // 진행 중인 판에는 승자가 없습니다.
+    { ...game, winner: 'black' },
+    { ...finished, winner: 'red' },
   ])
     assert.equal(isOthelloState(invalid), false)
+  // 승자 필드가 생기기 전의 예전 형식은 무승부로 잘못 보이지 않도록 거절합니다.
+  const { winner: _unused, ...legacy } = finished
+  assert.equal(isOthelloState(legacy), false)
 })

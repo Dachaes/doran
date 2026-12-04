@@ -1,3 +1,4 @@
+import { useBoardMoveMutation } from '../../board/hooks/useBoardMove'
 import { errorAtRevision, useGameMutation } from '../../room/hooks/useGameMutation'
 import { useSubmitLock } from '../../room/hooks/useSubmitLock'
 import type { Room, RoomSession } from '../../room/types'
@@ -14,12 +15,8 @@ export function useOmokInput(
 ) {
   // 착수와 옵션 변경이 같은 잠금을 공유해 둘 중 하나만 처리 중이 됩니다.
   const submit = useSubmitLock()
-  const move = useGameMutation(
-    room.code,
-    session,
-    ({ position, revision }: { position: Position; revision: number }) =>
-      omokApi.move(room.code, session, position, revision),
-  )
+  // 착수는 오델로·커넥트 4와 같은 공통 요청을 씁니다.
+  const move = useBoardMoveMutation(room, session)
   // revision은 서버로 보내지 않습니다. 어느 화면에서 난 오류인지 구분해 새 상태에서는 숨기기 위해 기록합니다.
   const option = useGameMutation(
     room.code,
@@ -31,7 +28,7 @@ export function useOmokInput(
 
   const play = (position: Position) =>
     canMove && !pending
-      ? submit(() => move.mutateAsync({ position, revision: room.revision }))
+      ? submit(() => move.mutateAsync({ move: position, revision: room.revision }))
       : undefined
   const setAllowDoubleThree = (allowDoubleThree: boolean) =>
     canChangeRule && !pending

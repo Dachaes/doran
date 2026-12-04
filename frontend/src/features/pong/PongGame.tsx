@@ -1,6 +1,7 @@
 import { PongCourt } from './components/PongCourt'
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { GameRules } from '../room/components/GameRules'
 import { forfeitMessage } from '../room/forfeit/forfeit'
 import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import type { PongState } from './types'
@@ -85,7 +86,7 @@ export function PongGame({
           {finishedActions}
         </section>
       )}
-      <details className={styles.rules}>
+      <GameRules>
         <summary>어떻게 하나요?</summary>
         <p>
           위는 상대, 아래는 내 패들이에요. 공을 받아치며 {game.winningScore}점을 먼저 얻으면 이겨요.
@@ -99,11 +100,11 @@ export function PongGame({
           패들 끝으로 칠수록 비스듬히 튀어요. 패들에 맞을 때마다 공이 2% 빨라지며 최고 속도가
           있어요. 벽에서는 속도가 같고, 새 서브는 처음 속도로 돌아가요.
         </p>
-      </details>
+      </GameRules>
       {!game.finished && (
         <>
           {forfeitAction}
-          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+          <LeaveButton leaving={leaving} onLeave={onLeave} />
         </>
       )}
     </main>

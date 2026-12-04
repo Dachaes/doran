@@ -3,14 +3,11 @@ import { test } from 'node:test'
 import { isBellState } from '../src/features/bell/model.ts'
 import { isConnectFourState } from '../src/features/connect-four/model.ts'
 import { isMemoryState } from '../src/features/memory/model.ts'
+import { isMoleState } from '../src/features/mole/model.ts'
 import { isOmokState } from '../src/features/omok/model.ts'
-import { getGameResult } from '../src/features/othello/model.ts'
+import { getGameResult, isOthelloState } from '../src/features/othello/model.ts'
 import { isPongState } from '../src/features/pong/model.ts'
-import {
-  forfeitMessage,
-  forfeitPlayerOf,
-  forfeitWinner,
-} from '../src/features/room/forfeit/forfeit.ts'
+import { forfeitMessage, forfeitPlayerOf } from '../src/features/room/forfeit/forfeit.ts'
 import { isRoomSnapshot } from '../src/features/room/model/roomSnapshot.ts'
 
 // 기권으로 끝난 판은 정상 종료 조건(목표 점수, 승리한 줄, 모든 짝)을 갖추지 않습니다.
@@ -58,7 +55,8 @@ const room = {
   forfeitPlayerId: null,
 }
 
-test('forfeit messages and winners are shown from each player’s point of view', () => {
+// 승자는 각 게임 상태에 서버가 담아 보냅니다. 기권 기록은 안내 문구에만 씁니다.
+test('forfeit messages are shown from each player’s point of view', () => {
   const ended = { ...room, forfeitPlayerId: 'guest' }
   assert.equal(forfeitPlayerOf(room), null)
   // 이 필드가 생기기 전에 저장된 복구 상태에는 값이 없습니다.
@@ -66,8 +64,6 @@ test('forfeit messages and winners are shown from each player’s point of view'
   assert.equal(forfeitMessage(room, 'host'), null)
   assert.equal(forfeitMessage(ended, 'guest'), '내가 기권해 이번 판이 끝났어요.')
   assert.equal(forfeitMessage(ended, 'host'), '지훈님이 기권해 이번 판이 끝났어요.')
-  assert.equal(forfeitWinner(room), null)
-  assert.equal(forfeitWinner(ended).playerId, 'host')
 })
 
 test('room snapshots accept a forfeit only on a finished game of a room player', () => {
@@ -100,6 +96,7 @@ test('turn board games accept a forfeit winner without a winning line', () => {
   // 기권으로 끝난 판에는 승자가 있어야 하고, 차례는 없어야 합니다.
   assert.equal(isConnectFourState({ ...forfeited, winner: null }, true), false)
   assert.equal(isConnectFourState({ ...forfeited, currentTurn: 'white' }, true), false)
+  assert.equal(isConnectFourState({ ...forfeited, winningLine: [{ row: 5, col: 0 }] }, true), false)
 
   const omok = {
     board: Array.from({ length: 15 }, () => Array(15).fill(null)),
@@ -113,16 +110,50 @@ test('turn board games accept a forfeit winner without a winning line', () => {
   }
   assert.equal(isOmokState(omok, true), true)
   assert.equal(isOmokState(omok), false)
+  assert.equal(isOmokState({ ...omok, winner: null }, true), false)
+  assert.equal(isOmokState({ ...omok, currentTurn: 'black' }, true), false)
+  assert.equal(isOmokState({ ...omok, winningLine: [{ row: 7, col: 0 }] }, true), false)
 })
 
-test('othello forfeits decide the winner regardless of the disc count', () => {
-  // 흑이 돌은 더 많지만 흑이 기권했으므로 백이 이깁니다.
+test('othello forfeits show the server winner regardless of the disc count', () => {
+  // 흑이 돌은 더 많지만 흑이 기권했으므로 서버가 백을 승자로 보냅니다.
   const board = Array.from({ length: 8 }, () => Array(8).fill(null))
   board[0] = ['black', 'black', 'black', 'white', null, null, null, null]
-  assert.equal(getGameResult(board, 'black').outcome, 'win')
-  assert.equal(getGameResult(board, 'black', 'white').outcome, 'lose')
-  assert.equal(getGameResult(board, 'white', 'white').outcome, 'win')
-  assert.deepEqual(getGameResult(board, 'white', 'white').score, { black: 3, white: 1 })
+  const othello = {
+    board,
+    currentTurn: null,
+    status: 'finished',
+    lastMove: null,
+    passedPlayer: null,
+    moveCount: 0,
+    winner: 'white',
+  }
+  assert.equal(getGameResult(othello, 'black').outcome, 'lose')
+  assert.equal(getGameResult(othello, 'white').outcome, 'win')
+  assert.deepEqual(getGameResult(othello, 'white').score, { black: 3, white: 1 })
+  assert.equal(isOthelloState(othello, true), true)
+  // 기권으로 끝난 판에는 반드시 승자가 있어야 합니다.
+  assert.equal(isOthelloState({ ...othello, winner: null }, true), false)
+})
+
+test('whack-a-mole forfeits name the player who did not forfeit regardless of score', () => {
+  const mole = {
+    startsAt: '2026-12-02T00:00:03Z',
+    endsAt: '2026-12-02T00:00:33Z',
+    pausedAt: null,
+    finished: true,
+    holes: Array(16).fill(null),
+    // 기권한 host가 점수는 더 높습니다.
+    scores: [
+      { playerId: 'host', score: 200, hits: 2, misses: 0, combo: 2, bestCombo: 2 },
+      { playerId: 'guest', score: 0, hits: 0, misses: 0, combo: 0, bestCombo: 0 },
+    ],
+    winnerPlayerId: 'guest',
+  }
+  assert.equal(isMoleState(mole, ids, 'host'), true)
+  // 기권한 사람이 승자로 오거나 승자가 없으면 잘못된 응답입니다.
+  assert.equal(isMoleState({ ...mole, winnerPlayerId: 'host' }, ids, 'host'), false)
+  assert.equal(isMoleState({ ...mole, winnerPlayerId: null }, ids, 'host'), false)
 })
 
 test('timing bell forfeits can end before the start and without anyone ringing', () => {
@@ -182,7 +213,7 @@ test('card match forfeits end with pairs left and hide unmatched cards', () => {
     })),
     scores: [...ids].map(playerId => ({ playerId, score: 0 })),
     startingPlayerId: 'host',
-    currentPlayerId: 'host',
+    currentPlayerId: null,
     remainingPairs: 8,
     resolving: false,
     finished: true,

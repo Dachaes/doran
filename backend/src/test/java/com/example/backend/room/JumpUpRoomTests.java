@@ -131,10 +131,18 @@ class JumpUpRoomTests {
                 rooms.jump(code, host.token(), new JumpRequest("LEFT", 0.0, 2, revision))
             )
         );
+        // 판이 시작되기 전(대기실)의 버전과 서버가 보낸 적 없는 미래 버전은 오래된 입력입니다.
+        int beforeStart = guest.room().revision() - 1;
         assertEquals(
             "STALE_ROOM",
             errorCode(() ->
-                rooms.jump(code, host.token(), new JumpRequest("LEFT", 0.0, 1, revision - 1))
+                rooms.jump(code, host.token(), new JumpRequest("LEFT", 0.0, 1, beforeStart))
+            )
+        );
+        assertEquals(
+            "STALE_ROOM",
+            errorCode(() ->
+                rooms.jump(code, host.token(), new JumpRequest("LEFT", 0.0, 1, revision + 1))
             )
         );
         assertEquals(

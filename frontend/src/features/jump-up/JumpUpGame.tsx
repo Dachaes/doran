@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { GameRules } from '../room/components/GameRules'
 import { forfeitMessage } from '../room/forfeit/forfeit'
 import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import { ChargeGauge } from './components/ChargeGauge'
@@ -161,7 +162,7 @@ export function JumpUpGame({
           {finishedActions}
         </section>
       )}
-      <details className={styles.rules}>
+      <GameRules>
         <summary>어떻게 하나요?</summary>
         <ul>
           <li>
@@ -185,12 +186,12 @@ export function JumpUpGame({
           <li>가시에 닿거나 화면 아래로 떨어지면 뛴 사람이 져요.</li>
           <li>재대결하면 1P·2P를 바꿔, 직전 판의 2P가 먼저 뛰어요.</li>
         </ul>
-      </details>
+      </GameRules>
       {/* 마지막 점프로 끝난 판은 착지 장면까지 본 뒤 결과와 재대결 버튼으로 바뀝니다. */}
       {!result && (
         <>
           {forfeitAction}
-          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+          <LeaveButton leaving={leaving} onLeave={onLeave} />
         </>
       )}
     </main>

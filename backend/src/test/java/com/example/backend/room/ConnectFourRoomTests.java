@@ -102,10 +102,22 @@ class ConnectFourRoomTests {
                 rooms.move(code, guest.token(), new MoveRequest(null, 0, state().revision()))
             )
         );
+        // 판이 시작되기 전(대기실)의 버전과 서버가 보낸 적 없는 미래 버전은 오래된 입력입니다.
+        // 연결로만 오른 버전은 판이 그대로이므로 받습니다(RoomServiceTests.presenceOnlyUpdatesDoNotMakeMovesStale).
         assertEquals(
             "STALE_ROOM",
             errorCode(() ->
-                rooms.move(code, host.token(), new MoveRequest(null, 0, state().revision() - 1))
+                rooms.move(
+                    code,
+                    host.token(),
+                    new MoveRequest(null, 0, guest.room().revision() - 1)
+                )
+            )
+        );
+        assertEquals(
+            "STALE_ROOM",
+            errorCode(() ->
+                rooms.move(code, host.token(), new MoveRequest(null, 0, state().revision() + 1))
             )
         );
         for (var invalid : new Runnable[] {

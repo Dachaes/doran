@@ -129,6 +129,8 @@ test('completed scores support winner and draw, recovery uses the same protocol'
     ...game,
     remainingPairs: 0,
     finished: true,
+    // 끝난 판에는 차례가 없습니다.
+    currentPlayerId: null,
     winnerPlayerId: 'two',
     scores: [
       { playerId: 'one', score: 3 },
@@ -143,6 +145,9 @@ test('completed scores support winner and draw, recovery uses the same protocol'
   }
   assert.equal(isMemoryState(finished, ids), true)
   assert.equal(isMemoryState({ ...finished, winnerPlayerId: 'one' }, ids), false)
+  // 끝난 판에 차례가 남아 있거나, 진행 중인 판에 차례가 없으면 잘못된 응답입니다.
+  assert.equal(isMemoryState({ ...finished, currentPlayerId: 'one' }, ids), false)
+  assert.equal(isMemoryState({ ...game, currentPlayerId: null }, ids), false)
   assert.equal(
     isMemoryState(
       {

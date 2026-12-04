@@ -1,7 +1,10 @@
 import type { MoleScore, MoleState, MoleTarget } from './types.ts'
+import { isCount, isDate } from '../room/model/validation.ts'
 
-const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
-const nonnegative = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0
+// 서버 MoleMatch와 같은 규칙 값입니다. 서버 값을 바꾸면 여기도 함께 바꿔야 상태 검증을 통과합니다.
+// 구멍 수(MoleMatch.HOLE_COUNT)와 한 판의 길이(MoleMatch.GAME_SECONDS)입니다.
+export const HOLE_COUNT = 16
+export const GAME_SECONDS = 30
 
 // 두더지 ID, 위치, 시각, 득점자가 유효한지 확인합니다. null은 정상적인 빈 구멍입니다.
 function isValidTarget(target: MoleTarget | null, hole: number, playerIds: Set<string>) {
@@ -16,7 +19,7 @@ function isValidTarget(target: MoleTarget | null, hole: number, playerIds: Set<s
     isDate(target.appearedAt) &&
     isDate(target.expiresAt) &&
     (target.claimedBy === null || playerIds.has(target.claimedBy)) &&
-    nonnegative(target.points)
+    isCount(target.points)
   )
 }
 
@@ -25,24 +28,40 @@ function isValidScore(score: MoleScore, playerIds: Set<string>) {
   return (
     !!score &&
     playerIds.has(score.playerId) &&
-    [score.score, score.hits, score.misses, score.combo, score.bestCombo].every(nonnegative) &&
+    [score.score, score.hits, score.misses, score.combo, score.bestCombo].every(isCount) &&
     score.combo <= score.bestCombo &&
     score.bestCombo <= score.hits
   )
 }
 
-// 외부 JSON은 타입 선언만으로 검증되지 않습니다. 시간, 구멍, 점수를 각각 확인한 후 화면에 적용합니다.
-export function isMoleState(value: unknown, playerIds: Set<string>): value is MoleState {
+// 외부 JSON은 타입 선언만으로 검증되지 않습니다. 시간, 구멍, 점수, 승자를 각각 확인한 후 화면에 적용합니다.
+// forfeitPlayerId가 있으면 기권으로 끝난 판입니다. 점수와 관계없이 기권하지 않은 참가자가 승자여야 합니다.
+export function isMoleState(
+  value: unknown,
+  playerIds: Set<string>,
+  forfeitPlayerId: string | null = null,
+): value is MoleState {
   if (!value || typeof value !== 'object') {
     return false
   }
   const game = value as Partial<MoleState>
+  // 승자는 진행 중이면 없고, 끝난 판이면 참가자 중 한 명이거나 무승부(null)입니다.
+  // 승자 필드가 없는 예전 형식(복구 저장소의 상태)은 무승부로 잘못 보이지 않도록 거절합니다.
+  if (
+    !(game.winnerPlayerId === null || playerIds.has(game.winnerPlayerId!)) ||
+    (!game.finished && game.winnerPlayerId !== null) ||
+    (forfeitPlayerId !== null &&
+      (game.winnerPlayerId === null || game.winnerPlayerId === forfeitPlayerId))
+  ) {
+    return false
+  }
   if (
     typeof game.finished !== 'boolean' ||
     !(game.startsAt === null || isDate(game.startsAt)) ||
     !(game.endsAt === null || isDate(game.endsAt)) ||
     (game.startsAt === null) !== (game.endsAt === null) ||
-    (game.startsAt !== null && Date.parse(game.endsAt!) - Date.parse(game.startsAt!) !== 30000) ||
+    (game.startsAt !== null &&
+      Date.parse(game.endsAt!) - Date.parse(game.startsAt!) !== GAME_SECONDS * 1000) ||
     !(game.pausedAt === null || isDate(game.pausedAt))
   ) {
     return false
@@ -50,7 +69,7 @@ export function isMoleState(value: unknown, playerIds: Set<string>): value is Mo
 
   if (
     !Array.isArray(game.holes) ||
-    game.holes.length !== 16 ||
+    game.holes.length !== HOLE_COUNT ||
     !game.holes.every((target, hole) => isValidTarget(target, hole, playerIds))
   ) {
     return false

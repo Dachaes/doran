@@ -205,6 +205,8 @@ class MemoryMatchTests {
         for (int i = 4; i < 8; i++) pair(match, i);
         assertTrue(match.finished());
         assertNull(match.snapshot().winnerPlayerId());
+        // 끝난 판에는 차례가 없습니다. 점프 업·스택 타워와 같은 형식입니다.
+        assertNull(match.snapshot().currentPlayerId());
         assertEquals(
             List.of(4, 4),
             match.snapshot().scores().stream().map(MemoryState.Score::score).toList()

@@ -1,10 +1,10 @@
 import { PlayerPanel } from '../board/components/PlayerPanel'
 import { TurnBoardGame } from '../board/components/TurnBoardGame'
+import { useBoardMove } from '../board/hooks/useBoardMove'
 import { boardResult, turnBoardMessage } from '../board/model'
 import type { GameProps } from '../room/game/types'
 import { ConnectFourBoard } from './components/ConnectFourBoard'
 import { Piece } from './components/Piece'
-import { useConnectFourInput } from './hooks/useConnectFourInput'
 import { PIECE_LABEL } from './model'
 import type { ConnectFourState } from './types'
 import { forfeitMessage } from '../room/forfeit/forfeit'
@@ -31,7 +31,8 @@ export function ConnectFourGame({
     room.status === 'playing' && game.status === 'playing' && connected && bothConnected && !leaving
   const myTurn = game.currentTurn === me.color
   const canMove = active && myTurn
-  const { drop, pending, error } = useConnectFourInput(room, session, canMove)
+  // 열만 보내면 서버가 말이 놓일 행을 정합니다.
+  const { play, pending, error } = useBoardMove(room, session, canMove)
   const finished = game.status === 'finished'
   // 기권으로 끝난 판이면 승리 이유 대신 누가 기권했는지 알려 줍니다.
   const forfeit = forfeitMessage(room, me.playerId)
@@ -92,7 +93,7 @@ export function ConnectFourGame({
           winningLine={game.winningLine}
           myColor={me.color}
           enabled={canMove && !pending}
-          onDrop={col => void drop(col)}
+          onDrop={col => void play({ col })}
         />
       }
       showLeave={game.status === 'playing' && room.status !== 'closed'}

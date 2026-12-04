@@ -1,4 +1,4 @@
-import { isBoardGrid, isBoardPosition, isPlayerColor } from '../board/model.ts'
+import { isLineBoardState } from '../board/model.ts'
 import type { ConnectFourBoard, ConnectFourState, PieceColor } from './types.ts'
 
 // 화면 표시와 응답 형태 검사에 쓰는 순수 함수 모음입니다.
@@ -23,39 +23,15 @@ export function landingRow(board: ConnectFourBoard, col: number) {
   return -1
 }
 
-const isPosition = (value: unknown) =>
-  isBoardPosition(value, CONNECT_FOUR_ROWS, CONNECT_FOUR_COLUMNS)
-
 // 서버/복구 저장소에서 받은 커넥트 4 상태의 형태만 검사합니다. 승패 판정은 서버가 수행합니다.
 // forfeit가 true이면 기권으로 끝난 판입니다. 승자는 있지만 줄을 이어 이긴 것이 아니므로 승리한 줄이 비어 있습니다.
 export function isConnectFourState(value: unknown, forfeit = false): value is ConnectFourState {
-  if (!value || typeof value !== 'object') {
-    return false
-  }
-  const game = value as Partial<ConnectFourState>
-  if (
-    (game.status !== 'playing' && game.status !== 'finished') ||
-    !Number.isInteger(game.moveCount) ||
-    game.moveCount! < 0 ||
-    game.moveCount! > CONNECT_FOUR_ROWS * CONNECT_FOUR_COLUMNS ||
-    !isBoardGrid(game.board, CONNECT_FOUR_ROWS, CONNECT_FOUR_COLUMNS) ||
-    !Array.isArray(game.winningLine) ||
-    !game.winningLine.every(isPosition) ||
-    (game.lastMove !== null && !isPosition(game.lastMove))
-  ) {
-    return false
-  }
-  // 진행 중에는 다음 차례가 있고 승자가 없습니다. 종료되면 차례가 없고, 승자가 있으면 4칸 이상의 줄이 함께 옵니다.
-  if (game.status === 'playing') {
-    return isPlayerColor(game.currentTurn) && game.winner === null && game.winningLine.length === 0
-  }
-  if (forfeit) {
-    return game.currentTurn === null && isPlayerColor(game.winner) && game.winningLine.length === 0
-  }
   return (
-    game.currentTurn === null &&
-    (game.winner === null
-      ? game.winningLine.length === 0
-      : isPlayerColor(game.winner) && game.winningLine.length >= 4)
+    isLineBoardState(value, {
+      rows: CONNECT_FOUR_ROWS,
+      cols: CONNECT_FOUR_COLUMNS,
+      isWinningLength: length => length >= 4,
+      forfeit,
+    }) && value.moveCount <= CONNECT_FOUR_ROWS * CONNECT_FOUR_COLUMNS
   )
 }

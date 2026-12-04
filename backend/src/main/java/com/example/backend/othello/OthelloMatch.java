@@ -18,11 +18,11 @@ public final class OthelloMatch implements TurnBoardMatch<OthelloState> {
         state = OthelloRules.play(state, row, col);
     }
 
-    // 오델로 상태에는 승자 필드가 없고 정상 종료 승패는 돌 개수로 정합니다.
-    // 기권한 판은 판을 그대로 둔 채 종료만 표시하며, 기권한 사람은 방 응답(forfeitPlayerId)으로 알립니다.
+    // 기권한 판은 판을 그대로 둔 채 끝내고, 돌 개수와 관계없이 기권하지 않은 색을 승자(winner)로 기록합니다.
+    // 오델로는 돌 색으로 승자를 나타내므로 loserColor를 씁니다. 기권한 사람은 방 응답(forfeitPlayerId)으로도 알립니다.
     @Override
     public void forfeit(String loserPlayerId, String loserColor) {
-        state = OthelloRules.resign(state);
+        state = OthelloRules.resign(state, loserColor);
     }
 
     @Override

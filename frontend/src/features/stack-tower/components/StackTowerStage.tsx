@@ -5,6 +5,7 @@ import {
   cameraProgress,
   cameraShift,
   fallingPiece,
+  isMovingNow,
   layerColor,
   layerShade,
   layerY,
@@ -38,8 +39,7 @@ export function StackTowerStage({ game, serverNow, elapsed, labelOf, enabled, on
   const pieceLevel = drop?.outcome === 'miss' ? topLevel + 1 : topLevel
   const moving = game.moving
   const movingX = moving ? movingLeft(moving, serverNow) : 0
-  const ready =
-    moving !== null && moving.startsAt !== null && serverNow >= Date.parse(moving.startsAt)
+  const ready = isMovingNow(moving, serverNow)
   const base = tower[0].level === 0 ? tower[0] : null
 
   function handleKey(event: React.KeyboardEvent) {

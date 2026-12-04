@@ -117,6 +117,38 @@ class StackTowerMatchTests {
     }
 
     @Test
+    // 요청이 네트워크 지연만큼 늦게 도착해도, 화면에서 누른 시각으로 판정해 본 그대로 완벽이 됩니다.
+    // 다음 층의 출발 시각은 누른 시각이 아니라 도착 시각 기준입니다.
+    void lateArrivalIsJudgedAtThePressedTime() {
+        start();
+        Instant pressed = timeWhenLeftIs(25.8);
+        Instant arrived = pressed.plusMillis(120);
+        match.drop("one", arrived, pressed);
+        var state = match.snapshot();
+        assertEquals("perfect", state.lastDrop().outcome());
+        assertEquals(arrived.plusMillis(900), state.moving().startsAt());
+    }
+
+    @Test
+    // 누른 시각은 [도착 − 250ms, 도착] 안으로만 믿습니다. 층이 움직이기 전으로는 당기지 않습니다.
+    void pressedTimeIsClampedToTheLatencyWindow() {
+        Instant startsAt = start();
+        Moving moving = match.snapshot().moving();
+        Instant now = startsAt.plusMillis(1000);
+        assertEquals(
+            now.minusMillis(100),
+            StackTowerMatch.judgedAt(moving, now, now.minusMillis(100))
+        );
+        assertEquals(
+            now.minusMillis(250),
+            StackTowerMatch.judgedAt(moving, now, now.minusMillis(5000))
+        );
+        assertEquals(now, StackTowerMatch.judgedAt(moving, now, now.plusMillis(500)));
+        Instant early = startsAt.plusMillis(100);
+        assertEquals(startsAt, StackTowerMatch.judgedAt(moving, early, startsAt.minusMillis(50)));
+    }
+
+    @Test
     // 왼쪽으로 삐져나와도 겹친 부분만 남고 왼쪽 조각이 잘립니다.
     void cutsTheLeftOverhang() {
         start();

@@ -6,6 +6,7 @@ import type {
   JumpUpState,
   JumpUpWorld,
 } from './types.ts'
+import { isCount, isNumber, isPositive } from '../room/model/validation.ts'
 
 // 점프 업 화면에서 쓰는 순수 함수 모음입니다. 물리 계산·발판 생성·승패 판정은 백엔드가 하고,
 // 여기서는 서버가 보낸 궤적을 시간에 맞춰 이어 그리고(재생), 그 시점의 화면·안내 값을 고르기만 합니다.
@@ -17,11 +18,6 @@ const OUTCOMES = ['next', 'same', 'spike', 'fall']
 const DIRECTIONS: readonly unknown[] = ['LEFT', 'RIGHT']
 // 서버 좌표의 소수 오차를 허용하는 범위입니다.
 const EPSILON = 1e-6
-
-const isNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value)
-const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0
-const isPositive = (value: unknown): value is number => isNumber(value) && value > 0
 
 function isWorld(value: unknown): value is JumpUpWorld {
   if (!value || typeof value !== 'object') {

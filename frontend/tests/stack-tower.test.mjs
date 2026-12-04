@@ -9,6 +9,7 @@ import {
   isMovingNow,
   layerY,
   movingLeft,
+  needsFrameClock,
   PLAYBACK_MILLIS,
   TOP_Y,
 } from '../src/features/stack-tower/model.ts'
@@ -180,6 +181,17 @@ test('block can be dropped only once it starts moving', () => {
   assert.equal(isMovingNow(moving, startMs), true)
   assert.equal(isMovingNow({ ...moving, startsAt: null }, startMs), false)
   assert.equal(isMovingNow(null, startMs), false)
+})
+
+test('frame clock runs only while a layer is moving in an open room', () => {
+  // 진행 중인 판은 움직이는 층을 그려야 하므로 시계를 돌립니다. 출발 대기 중에도 출발 순간을 알아채야 합니다.
+  assert.equal(needsFrameClock(first.moving, false), true)
+  assert.equal(needsFrameClock(afterCut.moving, false), true)
+  // 끝난 판은 마지막 떨어뜨리기(lastDrop)가 남아 있어도 결과 화면에서 시계를 멈춥니다.
+  assert.notEqual(lost.lastDrop, null)
+  assert.equal(needsFrameClock(lost.moving, false), false)
+  // 진행 중에 방이 닫히면 움직이는 층이 남아 있어도 멈춥니다.
+  assert.equal(needsFrameClock(afterCut.moving, true), false)
 })
 
 test('layers are placed relative to the top layer', () => {

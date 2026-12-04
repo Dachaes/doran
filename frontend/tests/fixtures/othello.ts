@@ -20,5 +20,6 @@ export function createInitialGame(): OthelloState {
     lastMove: null,
     passedPlayer: null,
     moveCount: 0,
+    winner: null,
   }
 }

@@ -1,0 +1,11 @@
+// 기본 모양과 터치 영역은 모든 화면이 공유합니다.
+// :where로 우선순위를 낮춰 화면별 className의 여백·글꼴이 불러오는 순서와 관계없이 적용되게 합니다.
+:where(.button) {
+  display: block;
+  min-height: 44px;
+  margin: 16px auto 0;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+}

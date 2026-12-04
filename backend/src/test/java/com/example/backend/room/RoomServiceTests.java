@@ -169,6 +169,41 @@ class RoomServiceTests {
     }
 
     @Test
+    // 상대가 끊겼다가 다시 연결되면 접속 표시 때문에 방 버전(revision)은 오르지만 판은 그대로입니다.
+    // 이때 그 전에 본 화면에서 보낸 착수는 받아야 합니다(예전에는 STALE_ROOM으로 거절했습니다).
+    // 판이 바뀐 뒤 같은 화면에서 보낸 입력과, 서버가 보낸 적 없는 미래 버전은 계속 거절합니다.
+    void presenceOnlyUpdatesDoNotMakeMovesStale() {
+        Admission host = rooms.create("host", "othello");
+        String code = host.room().code();
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
+        rooms.subscribe(code, host.token(), ignored -> {});
+        Runnable guestSocket = rooms.subscribe(code, guest.token(), ignored -> {});
+        int seen = rooms.state(code, host.token()).revision();
+
+        guestSocket.run();
+        rooms.subscribe(code, guest.token(), ignored -> {});
+        int latest = rooms.state(code, host.token()).revision();
+        assertTrue(latest > seen);
+
+        assertEquals(
+            "STALE_ROOM",
+            assertThrows(RoomException.class, () ->
+                rooms.move(code, host.token(), new MoveRequest(2, 3, latest + 1))
+            ).code()
+        );
+        RoomView moved = rooms.move(code, host.token(), new MoveRequest(2, 3, seen));
+        assertEquals("white", moved.othello().currentTurn());
+        assertEquals(
+            "STALE_ROOM",
+            assertThrows(RoomException.class, () ->
+                rooms.move(code, guest.token(), new MoveRequest(2, 2, latest))
+            ).code()
+        );
+        rooms.move(code, guest.token(), new MoveRequest(2, 2, moved.revision()));
+        assertEquals(2, rooms.state(code, host.token()).othello().moveCount());
+    }
+
+    @Test
     // 응답으로 받은 배열을 일부러 수정해 서버 내부 배열과 참조가 분리되어 있는지 확인합니다.
     void returningSnapshotsCannotMutateTheServerBoard() {
         Admission host = rooms.create("host", "othello");

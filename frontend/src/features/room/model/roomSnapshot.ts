@@ -1,8 +1,7 @@
 import type { Room } from '../types.ts'
 import { gameStates } from './gameState.ts'
 import { isGameType } from './gameType.ts'
-
-const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
+import { isDate } from './validation.ts'
 
 // 소켓 응답과 저장된 보드에 같은 검증을 적용합니다. TypeScript 타입만으로 외부 JSON을 신뢰하지 않습니다.
 export function isRoomSnapshot(value: unknown): value is Room {

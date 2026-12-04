@@ -5,6 +5,7 @@ import type {
   StackTowerState,
   StackTowerWorld,
 } from './types.ts'
+import { isCount, isDate, isNumber, isPositive } from '../room/model/validation.ts'
 
 // 스택 타워 화면에서 쓰는 순수 함수 모음입니다. 잘림·완벽·승패 판정은 백엔드가 하고,
 // 여기서는 서버가 보낸 상태의 형태를 검사하고, 움직이는 층의 위치를 서버와 같은 식으로 그리고,
@@ -23,12 +24,6 @@ const GRAVITY = 260
 const OUTCOMES: readonly unknown[] = ['perfect', 'cut', 'miss']
 // 서버 좌표의 소수 오차를 허용하는 범위입니다.
 const EPSILON = 1e-6
-
-const isNumber = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value)
-const isCount = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0
-const isPositive = (value: unknown): value is number => isNumber(value) && value > 0
-const isDate = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value))
 
 function isWorld(value: unknown): value is StackTowerWorld {
   if (!value || typeof value !== 'object') {
@@ -204,6 +199,13 @@ export function movingLeft(moving: StackTowerMoving, serverNow: number) {
 // 층이 움직이는 중이라 지금 떨어뜨릴 수 있는지입니다. 서버도 같은 조건을 다시 확인합니다.
 export const isMovingNow = (moving: StackTowerMoving | null, serverNow: number) =>
   moving !== null && moving.startsAt !== null && serverNow >= Date.parse(moving.startsAt)
+
+// 화면 주사율마다 시계를 돌려 다시 그려야 하는지입니다. 시계는 움직이는 층의 위치를 그릴 때만 필요합니다.
+// - 끝난 판은 서버가 움직이는 층을 비우므로(moving=null) 결과 화면에서는 시계를 멈춥니다.
+// - 진행 중에 방이 닫히면 움직이는 층이 남아 있어도 판이 더 진행되지 않으므로 그 자리에 멈춥니다.
+// 떨어뜨린 뒤 장면은 재생 훅(usePlayback)이 스스로 매 프레임 다시 그리므로 여기서 따지지 않습니다.
+export const needsFrameClock = (moving: StackTowerMoving | null, closed: boolean) =>
+  moving !== null && !closed
 
 // 층 번호가 level인 층의 윗면 높이(장면 y)입니다. 맨 위 층 윗면이 TOP_Y이고 아래로 갈수록 커집니다.
 export const layerY = (level: number, topLevel: number, world: StackTowerWorld) =>

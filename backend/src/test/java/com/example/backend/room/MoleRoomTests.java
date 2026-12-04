@@ -202,6 +202,8 @@ class MoleRoomTests {
         assertEquals("finished", ended.status());
         assertTrue(ended.mole().finished());
         assertEquals(0, ended.mole().scores().getFirst().score());
+        // 두 사람 모두 0점이므로 무승부이고 승자가 없습니다.
+        assertNull(ended.mole().winnerPlayerId());
         rooms.rematch(code, host.token(), new RematchRequest(1, true));
         var next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
         assertEquals(2, next.gameNumber());

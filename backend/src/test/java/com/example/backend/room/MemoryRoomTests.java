@@ -47,8 +47,9 @@ class MemoryRoomTests {
         return rooms.state(code, host.token());
     }
 
+    // 끝난 판은 차례(currentPlayerId)가 null입니다. 이때는 손님 토큰으로 보내 NOT_PLAYING 거절을 확인합니다.
     private String token(String id) {
-        return id.equals(host.playerId()) ? host.token() : guest.token();
+        return host.playerId().equals(id) ? host.token() : guest.token();
     }
 
     private RoomView select(int index) {

@@ -144,10 +144,17 @@ class OmokRoomTests {
                 rooms.move(code, guest.token(), new MoveRequest(7, 7, state().revision()))
             )
         );
+        // 판이 시작되기 전(대기실)의 버전과 서버가 보낸 적 없는 미래 버전은 오래된 입력입니다.
         assertEquals(
             "STALE_ROOM",
             errorCode(() ->
-                rooms.move(code, host.token(), new MoveRequest(7, 7, state().revision() - 1))
+                rooms.move(code, host.token(), new MoveRequest(7, 7, guest.room().revision() - 1))
+            )
+        );
+        assertEquals(
+            "STALE_ROOM",
+            errorCode(() ->
+                rooms.move(code, host.token(), new MoveRequest(7, 7, state().revision() + 1))
             )
         );
         // 흑: (7,5) (7,6) (5,7) (6,7)을 만든 뒤 (7,7)은 쌍삼입니다. 백은 멀리 둡니다.

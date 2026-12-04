@@ -8,3 +8,18 @@ export interface Position {
   row: number
   col: number
 }
+
+// 오목·커넥트 4처럼 승리한 줄을 전달하는 판 게임의 공통 응답입니다.
+// 판 크기와 승리한 줄의 길이는 각 게임의 model.ts에서 검사합니다.
+export interface LineBoardState {
+  board: ReadonlyArray<ReadonlyArray<PlayerColor | null>>
+  // 종료되면 다음 차례가 없으므로 null입니다.
+  currentTurn: PlayerColor | null
+  status: 'playing' | 'finished'
+  lastMove: Position | null
+  // 진행 중이거나 무승부면 승자가 없습니다.
+  winner: PlayerColor | null
+  // 무승부·진행 중·기권 종료에는 빈 배열입니다.
+  winningLine: Position[]
+  moveCount: number
+}

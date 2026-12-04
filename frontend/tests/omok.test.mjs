@@ -72,6 +72,8 @@ test('server omok states are accepted only with a 15×15 board and consistent fi
     { ...game, lastMove: { row: 15, col: 0 } },
     { ...won, currentTurn: 'white' },
     { ...won, winningLine: line.slice(1) },
+    // 커넥트 4와 공통 검증을 쓰더라도 오목의 승리한 줄은 정확히 다섯 칸이어야 합니다.
+    { ...won, winningLine: [...line, { row: 7, col: 5 }] },
     { ...won, winningLine: [...line.slice(1), { row: 2.5, col: 0 }] },
   ]) {
     assert.equal(isOmokState(invalid), false)

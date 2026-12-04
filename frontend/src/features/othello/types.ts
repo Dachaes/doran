@@ -20,4 +20,7 @@ export interface OthelloState {
   passedPlayer: DiscColor | null
   // 초기 배치된 4개 돌을 제외하고 실제로 둔 횟수입니다.
   moveCount: number
+  // 서버가 정한 승자 색입니다. 진행 중이거나 무승부면 null입니다(오목·커넥트 4와 같은 형식).
+  // 정상 종료는 돌이 더 많은 색, 기권 종료는 돌 개수와 관계없이 기권하지 않은 색입니다.
+  winner: DiscColor | null
 }

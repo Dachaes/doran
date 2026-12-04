@@ -1,0 +1,19 @@
+// 체크박스와 설명을 하나의 클릭 가능한 라벨처럼 정렬합니다. 아래의 기권·나가기 버튼과는 줄을 나눕니다.
+.hints {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 15px 0 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+  cursor: pointer;
+
+  // 브라우저 기본 체크박스를 사용하고 accent-color로 브랜드 색상만 맞춥니다.
+  input {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--color-primary);
+  }
+}

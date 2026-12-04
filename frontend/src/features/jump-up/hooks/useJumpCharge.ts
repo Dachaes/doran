@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { chargeRatio, directionFromKey } from '../model'
 import type { JumpDirection } from '../types'
+// 입력란에 글자를 쓰는 중이거나 기권·나가기 확인창이 떠 있을 때는 방향키를 점프로 가로채지 않습니다.
+import { isTypingOrInDialog } from '../../room/game/keyboard'
 
 interface Charge {
   direction: JumpDirection
@@ -8,14 +10,6 @@ interface Charge {
   startedAt: number
   revision: number
 }
-
-// 입력란에 글자를 쓰는 중이거나 기권·나가기 확인창이 떠 있을 때는 방향키를 점프로 가로채지 않습니다.
-// 확인창(showModal)은 포커스를 창 안에 가두므로, 키 이벤트의 대상이 창 안에 있는지로 확인합니다.
-const isTypingOrInDialog = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-    target.closest('dialog') !== null)
 
 // "누르고 있다가 떼면 점프"를 관리합니다. 누르는 동안 게이지를 위해 화면 주사율마다 다시 그리고,
 // 떼면 누른 시간을 onRelease로 넘깁니다. 키보드 ←/→는 이 훅이 window에서 직접 받습니다.

@@ -281,7 +281,7 @@
   border-radius: 12px;
   text-align: center;
   background: var(--color-surface);
-  > p {
+  .eyebrow {
     font-size: 11px;
     color: var(--color-primary-hover);
   }
@@ -306,14 +306,11 @@
   }
 }
 .rules {
-  margin-top: 20px;
   padding: 14px 0;
-  border-top: 1px solid var(--color-border);
   color: var(--color-muted);
   font-size: 11px;
   line-height: 1.8;
   summary {
-    cursor: pointer;
     color: var(--color-text);
     font-size: 12px;
   }
@@ -322,14 +319,8 @@
   }
 }
 .leave {
-  display: block;
   margin: 6px auto 0;
-  min-height: 44px;
-  padding: 10px 16px;
-  border: 0;
   border-radius: 6px;
-  color: var(--color-muted);
-  background: transparent;
   font-size: 12px;
 }
 .error {

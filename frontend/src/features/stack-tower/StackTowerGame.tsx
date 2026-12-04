@@ -2,13 +2,21 @@ import { useEffect } from 'react'
 import type { CSSProperties } from 'react'
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { GameRules } from '../room/components/GameRules'
+import { isTypingOrInDialog } from '../room/game/keyboard'
 import { forfeitMessage } from '../room/forfeit/forfeit'
 import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import { StackTowerStage } from './components/StackTowerStage'
 import { useStackTowerInput } from './hooks/useStackTowerInput'
 import { useDropPlayback } from './hooks/useDropPlayback'
 import { useFrameClock } from './hooks/useFrameClock'
-import { STAGE_HEIGHT, stackTowerNotice, stackTowerResult, isMovingNow } from './model'
+import {
+  STAGE_HEIGHT,
+  stackTowerNotice,
+  stackTowerResult,
+  isMovingNow,
+  needsFrameClock,
+} from './model'
 import type { StackTowerState } from './types'
 import styles from './StackTowerGame.module.scss'
 
@@ -28,9 +36,10 @@ export function StackTowerGame({
 }: GameProps<StackTowerState>) {
   const closed = room.status === 'closed'
   const playing = room.status === 'playing' && !game.finished && connected && bothConnected
-  // 움직이는 층이 있는 동안과 떨어뜨리기 장면을 재생하는 동안 매 프레임 다시 그립니다.
+  // 떨어뜨리기 장면은 재생 훅이 재생하는 동안 스스로 매 프레임 다시 그립니다.
+  // 프레임 시계는 열린 방에서 층이 움직이는 동안만 돌립니다. 결과 화면·닫힌 방에서는 멈춥니다.
   const elapsed = useDropPlayback(game.lastDrop)
-  const now = useFrameClock(game.moving !== null || elapsed !== null)
+  const now = useFrameClock(needsFrameClock(game.moving, closed))
   const serverNow = now + serverOffset
   const nameOf = (playerId: string) =>
     room.players.find(player => player.playerId === playerId)?.nickname ?? '상대'
@@ -40,16 +49,26 @@ export function StackTowerGame({
   // 연결된 진행 중 판에서 내 차례이고 층이 움직이는 중일 때만 떨어뜨릴 수 있습니다. 서버도 같은 조건을 다시 확인합니다.
   const myTurn = game.currentPlayerId === session.playerId
   const canDrop = playing && !leaving && myTurn && isMovingNow(game.moving, serverNow)
-  const { drop, pending, error } = useStackTowerInput(room, session, game.dropCount, canDrop)
+  const { drop, pending, error } = useStackTowerInput(
+    room,
+    session,
+    game.dropCount,
+    canDrop,
+    serverOffset,
+  )
 
-  // 스페이스바·Enter로도 떨어뜨릴 수 있게 합니다. 버튼이나 입력창에 포커스가 있으면 그쪽 동작을 우선합니다.
+  // 스페이스바로도 떨어뜨릴 수 있게 합니다. 버튼·입력창·확인창에 포커스가 있으면 그쪽 동작을 우선합니다.
   useEffect(() => {
     if (!canDrop || pending) {
       return
     }
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      if (event.key !== ' ' || target?.closest('button, input, textarea, [role="button"]')) {
+      if (
+        event.key !== ' ' ||
+        isTypingOrInDialog(target) ||
+        target?.closest('button, [role="button"]')
+      ) {
         return
       }
       event.preventDefault()
@@ -154,7 +173,7 @@ export function StackTowerGame({
           {finishedActions}
         </section>
       )}
-      <details className={styles.rules}>
+      <GameRules>
         <summary>어떻게 하나요?</summary>
         <ul>
           <li>좌우로 움직이는 층을 1P부터 번갈아 떨어뜨려 케이크를 높이 쌓아요.</li>
@@ -168,12 +187,12 @@ export function StackTowerGame({
           <li>자기 차례에 아래 층에 하나도 걸치지 못하면 져요.</li>
           <li>재대결하면 1P·2P를 바꿔, 직전 판의 2P가 먼저 쌓아요.</li>
         </ul>
-      </details>
+      </GameRules>
       {/* 판이 끝나면 결과와 재대결 버튼으로 바뀝니다. */}
       {!result && (
         <>
           {forfeitAction}
-          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+          <LeaveButton leaving={leaving} onLeave={onLeave} />
         </>
       )}
     </main>

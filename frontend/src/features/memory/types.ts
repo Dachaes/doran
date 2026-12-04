@@ -21,7 +21,8 @@ export interface MemoryState {
   cards: MemoryCard[]
   scores: { playerId: string; score: number }[]
   startingPlayerId: string
-  currentPlayerId: string
+  // 지금 카드를 고를 차례인 참가자입니다. 끝난 판은 차례가 없어 null입니다(점프 업·스택 타워와 같음).
+  currentPlayerId: string | null
   remainingPairs: number
   resolving: boolean
   finished: boolean

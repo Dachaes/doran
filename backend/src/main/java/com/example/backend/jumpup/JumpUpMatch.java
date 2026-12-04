@@ -87,7 +87,8 @@ public final class JumpUpMatch implements GameMatch<JumpUpState> {
         return new JumpUpMatch(List.of(playerIds.get(1), playerIds.get(0)), random);
     }
 
-    public long seed() {
+    // 같은 시드면 같은 발판이 나오는지 확인하는 테스트용입니다. 화면에는 보내지 않습니다.
+    long seed() {
         return seed;
     }
 
@@ -115,8 +116,9 @@ public final class JumpUpMatch implements GameMatch<JumpUpState> {
         if (jumping(now)) {
             throw new IllegalStateException("점프가 끝난 뒤 다시 뛰어 주세요.");
         }
+        // 누른 시간을 0~최대로 보정하고(기록용), 같은 값을 0~1의 힘으로 바꿉니다(궤적 계산용).
         double charge = JumpUpPhysics.clampCharge(chargeMillis);
-        double power = charge / JumpUpPhysics.MAX_CHARGE_MILLIS;
+        double power = JumpUpPhysics.powerOf(chargeMillis);
         int jumper = turn;
         List<Platform> before = List.of(current, next);
         Flight flight = JumpUpSimulator.fly(

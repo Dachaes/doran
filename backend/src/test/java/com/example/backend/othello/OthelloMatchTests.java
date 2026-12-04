@@ -25,5 +25,16 @@ class OthelloMatchTests {
         assertEquals("white", before.board()[3][3]);
         assertThrows(IllegalArgumentException.class, () -> match.play(2, 3));
         assertEquals(1, match.snapshot().moveCount());
+        assertNull(match.snapshot().winner());
+    }
+
+    @Test
+    // 방 서비스가 넘긴 기권한 사람의 돌 색(loserColor)으로 상대 색을 승자로 기록합니다.
+    void forfeitRecordsTheOtherColorAsWinner() {
+        OthelloMatch match = new OthelloMatch();
+        match.forfeit("guest", "white");
+        assertTrue(match.finished());
+        assertEquals("black", match.snapshot().winner());
+        assertNull(match.currentTurn());
     }
 }

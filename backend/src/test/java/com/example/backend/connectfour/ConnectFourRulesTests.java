@@ -195,7 +195,8 @@ class ConnectFourRulesTests {
     // 외부로 내보내는 복사본을 바꿔도 원래 상태의 보드는 바뀌지 않습니다.
     void copyDoesNotShareTheBoard() {
         var match = new ConnectFourMatch();
-        match.drop(0);
+        // 방 서비스와 같은 공통 착수 경로를 씁니다. 커넥트 4는 행(첫 인자)을 쓰지 않습니다.
+        match.play(0, 0);
         var snapshot = match.snapshot();
         snapshot.board()[BOTTOM][0] = W;
         assertEquals(B, match.snapshot().board()[BOTTOM][0]);

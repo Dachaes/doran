@@ -55,9 +55,11 @@ public final class RoomDtos {
         Integer revision
     ) {}
 
-    // 스택 타워의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 요청을 처리한 시각으로 정합니다.
+    // 스택 타워의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 시각으로 계산합니다.
     // gameNumber는 지난 판, dropCount는 화면이 본 떨어뜨린 횟수입니다. 이미 처리된 뒤 늦게 도착한 입력과 중복 입력을 거절합니다.
-    public record DropRequest(Integer gameNumber, Integer dropCount) {}
+    // pressedAt은 화면에서 누른 순간의 서버 기준 시각(epoch 밀리초)입니다. 네트워크 지연을 보정하는 데 쓰며,
+    // 서버가 허용 범위(StackTowerMatch.MAX_LATENCY_MILLIS) 안으로 맞춥니다. 없으면 요청이 도착한 시각으로 판정합니다.
+    public record DropRequest(Integer gameNumber, Integer dropCount, Long pressedAt) {}
 
     // 카드 위치와 화면에서 본 판/버전만 받습니다. 과일·점수·참가자는 서버가 결정합니다.
     public record CardRequest(Integer index, Integer gameNumber, Integer revision) {}

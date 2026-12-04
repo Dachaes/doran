@@ -37,7 +37,7 @@ class StackTowerRoomTests {
 
     private DropRequest request() {
         RoomView room = state();
-        return new DropRequest(room.gameNumber(), room.stackTower().dropCount());
+        return new DropRequest(room.gameNumber(), room.stackTower().dropCount(), null);
     }
 
     private String errorCode(Runnable action) {
@@ -66,18 +66,28 @@ class StackTowerRoomTests {
         assertEquals("INVALID_DROP", errorCode(() -> rooms.drop(code, token, null)));
         assertEquals(
             "INVALID_DROP",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(null, 0)))
+            errorCode(() -> rooms.drop(code, token, new DropRequest(null, 0, null)))
         );
         assertEquals(
             "INVALID_DROP",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(1, null)))
+            errorCode(() -> rooms.drop(code, token, new DropRequest(1, null, null)))
         );
         assertEquals(
             "INVALID_DROP",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(1, -1)))
+            errorCode(() -> rooms.drop(code, token, new DropRequest(1, -1, null)))
         );
-        assertEquals("STALE_GAME", errorCode(() -> rooms.drop(code, token, new DropRequest(2, 0))));
-        assertEquals("STALE_ROOM", errorCode(() -> rooms.drop(code, token, new DropRequest(1, 3))));
+        assertEquals(
+            "INVALID_DROP",
+            errorCode(() -> rooms.drop(code, token, new DropRequest(1, 0, -1L)))
+        );
+        assertEquals(
+            "STALE_GAME",
+            errorCode(() -> rooms.drop(code, token, new DropRequest(2, 0, null)))
+        );
+        assertEquals(
+            "STALE_ROOM",
+            errorCode(() -> rooms.drop(code, token, new DropRequest(1, 3, null)))
+        );
         assertEquals(0, state().stackTower().dropCount());
     }
 
@@ -111,6 +121,27 @@ class StackTowerRoomTests {
     }
 
     @Test
+    // 화면에서 누른 시각(pressedAt)을 보내면 요청이 늦게 도착해도 그 시각의 위치로 판정합니다.
+    // 1층은 출발 순간 오른쪽 끝(maxLeft)에 있으므로, 출발 순간에 누르고 100ms 뒤 도착해도 maxLeft에 놓입니다.
+    void dropIsJudgedAtThePressedTimeWithinTheLatencyWindow() {
+        begin();
+        StackTowerState.Moving moving = state().stackTower().moving();
+        Instant startsAt = moving.startsAt();
+        clock.now = startsAt.plusMillis(100);
+        RoomView room = state();
+        RoomView after = rooms.drop(
+            code,
+            host.token(),
+            new DropRequest(
+                room.gameNumber(),
+                room.stackTower().dropCount(),
+                startsAt.toEpochMilli()
+            )
+        );
+        assertEquals(moving.maxLeft(), after.stackTower().lastDrop().droppedLeft(), 1e-9);
+    }
+
+    @Test
     // 판이 끝나면 더 떨어뜨릴 수 없습니다. 기권으로 끝낸 판도 마찬가지입니다.
     void finishedGameRejectsDrops() {
         begin();
@@ -124,7 +155,9 @@ class StackTowerRoomTests {
         Admission other = rooms.create("other", "othello");
         assertEquals(
             "WRONG_GAME",
-            errorCode(() -> rooms.drop(other.room().code(), other.token(), new DropRequest(1, 0)))
+            errorCode(() ->
+                rooms.drop(other.room().code(), other.token(), new DropRequest(1, 0, null))
+            )
         );
     }
 

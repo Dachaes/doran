@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.random.RandomGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -82,7 +83,8 @@ public class RoomService {
     private final RoomUpdates updates;
     private final RecoveryPolicy recovery;
 
-    // 운영에서는 실제 시각, 테스트에서는 조작 가능한 시계를 사용해 만료를 기다리지 않고 검증합니다.
+    // 테스트에서 바로 만들어 쓰는 기본 생성자입니다. 운영(Spring)은 아래 @Autowired 생성자를 씁니다.
+    // 다른 패키지의 테스트(room.forfeit, room.rematch 등)도 쓰므로 public으로 둡니다.
     public RoomService() {
         this(Clock.systemUTC(), new RoomUpdates(), RecoveryPolicy.DEFAULT);
     }
@@ -219,8 +221,8 @@ public class RoomService {
         // 두 명이 모여도 바로 시작하지 않고 대기실(waiting)에 머뭅니다.
         // 참가자가 "준비"를 누르고 방장이 "시작"을 눌러야 게임이 만들어집니다(ready → start).
         // revision 증가를 통해 방장 화면도 새 참가자가 들어온 것을 알 수 있습니다.
-        publishChange(room);
-        return new Admission(view(room), guest.player.playerId(), guest.token);
+        RoomView updated = publishChange(room);
+        return new Admission(updated, guest.player.playerId(), guest.token);
     }
 
     // 대기실에서 방장이 아닌 참가자가 준비/준비 취소를 합니다.
@@ -278,8 +280,7 @@ public class RoomService {
         }
         // 대기실 준비 상태는 더 이상 쓰지 않으므로 비우고 첫 판을 만듭니다.
         room.ready.clear();
-        room.status = RoomStatus.PLAYING;
-        initializeMatch(room);
+        beginMatch(room);
         return publishChange(room);
     }
 
@@ -340,8 +341,7 @@ public class RoomService {
         // 대기실에서 내보낸 참가자의 연결을 바로 끊을 수 있도록 참가자별로 구독 해제 함수를 기억합니다.
         room.subscriptions.computeIfAbsent(playerId, key -> new ArrayList<>()).add(unsubscribe);
         if (room.presence.connect(playerId, connectionId)) {
-            advanceGame(room, clock.instant());
-            publishChange(room);
+            publishPresence(room, advanceGame(room, clock.instant()));
         } else {
             listener.accept(view(room));
         }
@@ -373,8 +373,7 @@ public class RoomService {
             if (playerId.equals(room.gameChooserPlayerId)) {
                 room.gameChooserPlayerId = null;
             }
-            advanceGame(room, clock.instant());
-            publishChange(room);
+            publishPresence(room, advanceGame(room, clock.instant()));
         }
     }
 
@@ -434,14 +433,12 @@ public class RoomService {
                 "착수 위치와 방 버전이 필요합니다."
             );
         }
-        // 같은 버전으로 요청한 수가 이미 처리되었다면 중복/지연 요청으로 보고 거절합니다.
-        if (request.revision() != room.revision) {
-            throw error(
-                HttpStatus.CONFLICT,
-                "STALE_ROOM",
-                "방 상태가 변경되었습니다. 최신 보드에서 다시 두어 주세요."
-            );
-        }
+        // 화면이 본 뒤로 판이 바뀌었다면(이미 처리된 수 등) 중복/지연 요청으로 보고 거절합니다.
+        requireLatestGame(
+            room,
+            request.revision(),
+            "방 상태가 변경되었습니다. 최신 보드에서 다시 두어 주세요."
+        );
         if (!member.player.color().equals(match.currentTurn())) {
             throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
         }
@@ -471,7 +468,7 @@ public class RoomService {
             request == null ||
             request.hole() == null ||
             request.hole() < 0 ||
-            request.hole() >= 16 ||
+            request.hole() >= MoleMatch.HOLE_COUNT ||
             request.gameNumber() == null ||
             (request.moleId() != null && request.moleId() < 1)
         ) {
@@ -498,7 +495,8 @@ public class RoomService {
             changed = changed || hitChanged;
         }
         if (changed) {
-            publishChange(room);
+            // 변경 알림에 사용한 스냅샷을 응답에서도 재사용해 판을 다시 복사하지 않습니다.
+            return publishChange(room);
         }
         return view(room);
     }
@@ -532,7 +530,7 @@ public class RoomService {
             room.status = RoomStatus.FINISHED;
         }
         if (changed || rang) {
-            publishChange(room);
+            return publishChange(room);
         }
         return view(room);
     }
@@ -562,7 +560,7 @@ public class RoomService {
             match.target(member.player.playerId(), request.targetX());
         }
         if (changed) {
-            publishChange(room);
+            return publishChange(room);
         }
         return view(room);
     }
@@ -630,7 +628,7 @@ public class RoomService {
             match.turn(member.player.playerId(), direction);
         }
         if (changed) {
-            publishChange(room);
+            return publishChange(room);
         }
         return view(room);
     }
@@ -682,7 +680,7 @@ public class RoomService {
             request == null ||
             request.index() == null ||
             request.index() < 0 ||
-            request.index() >= 16 ||
+            request.index() >= MemoryMatch.CARD_COUNT ||
             request.gameNumber() == null ||
             request.gameNumber() < 1 ||
             request.revision() == null ||
@@ -699,13 +697,11 @@ public class RoomService {
         requireConnected(room);
         Instant now = clock.instant();
         if (advanceGame(room, now)) publishChange(room);
-        if (request.revision() != room.revision) {
-            throw error(
-                HttpStatus.CONFLICT,
-                "STALE_ROOM",
-                "방 상태가 변경되었습니다. 최신 카드에서 다시 골라 주세요."
-            );
-        }
+        requireLatestGame(
+            room,
+            request.revision(),
+            "방 상태가 변경되었습니다. 최신 카드에서 다시 골라 주세요."
+        );
         MemoryMatch match = (MemoryMatch) room.match;
         if (!member.player.playerId().equals(match.currentPlayerId())) {
             throw error(HttpStatus.CONFLICT, "NOT_YOUR_TURN", "상대방의 차례입니다.");
@@ -753,13 +749,11 @@ public class RoomService {
         requirePlaying(room, "진행 중인 점프 업에서만 점프할 수 있습니다.");
         requireConnected(room);
         // 같은 화면에서 두 번 보낸 입력이나 이미 처리된 뒤 늦게 도착한 입력을 거절합니다.
-        if (request.revision() != room.revision) {
-            throw error(
-                HttpStatus.CONFLICT,
-                "STALE_ROOM",
-                "방 상태가 변경되었습니다. 최신 화면에서 다시 뛰어 주세요."
-            );
-        }
+        requireLatestGame(
+            room,
+            request.revision(),
+            "방 상태가 변경되었습니다. 최신 화면에서 다시 뛰어 주세요."
+        );
         JumpUpMatch match = (JumpUpMatch) room.match;
         // 자기 차례가 아닌 사람의 입력은 판을 바꾸지 않고 거절합니다.
         if (!member.player.playerId().equals(match.currentPlayerId())) {
@@ -779,7 +773,7 @@ public class RoomService {
         return publishChange(room);
     }
 
-    // 스택 타워의 떨어뜨리기 입력입니다. 위치는 받지 않고 서버가 처리한 시각으로 움직이는 층의 위치를 계산합니다.
+    // 스택 타워의 떨어뜨리기 입력입니다. 위치는 받지 않고, 화면에서 누른 시각(허용 범위 안으로 보정)으로 움직이는 층의 위치를 계산합니다.
     // 검사 순서: 인증 → 게임 종류 → 입력 형식 → 판 번호 → 진행 상태 → 연결 → 본 횟수 → 차례 → 층이 움직이는 중인지.
     // 방 버전(revision) 대신 떨어뜨린 횟수로 오래된 입력을 가립니다. 연결 상태 변경처럼 판과 무관한 갱신 때문에 입력이 거절되면 안 되기 때문입니다.
     public synchronized RoomView drop(String code, String token, DropRequest request) {
@@ -791,12 +785,13 @@ public class RoomService {
             request.gameNumber() == null ||
             request.gameNumber() < 1 ||
             request.dropCount() == null ||
-            request.dropCount() < 0
+            request.dropCount() < 0 ||
+            (request.pressedAt() != null && request.pressedAt() < 0)
         ) {
             throw error(
                 HttpStatus.BAD_REQUEST,
                 "INVALID_DROP",
-                "게임 번호와 떨어뜨린 횟수를 확인해 주세요."
+                "게임 번호와 떨어뜨린 횟수, 누른 시각을 확인해 주세요."
             );
         }
         requireCurrentGame(room, request.gameNumber());
@@ -824,7 +819,10 @@ public class RoomService {
                 "층이 움직이기 시작한 뒤에 눌러 주세요."
             );
         }
-        match.drop(member.player.playerId(), now);
+        // 누른 시각이 없으면 도착 시각으로 판정합니다. 있으면 StackTowerMatch가 허용 범위 안으로 맞춥니다.
+        Instant pressedAt =
+            request.pressedAt() == null ? now : Instant.ofEpochMilli(request.pressedAt());
+        match.drop(member.player.playerId(), now, pressedAt);
         room.status = match.finished() ? RoomStatus.FINISHED : RoomStatus.PLAYING;
         return publishChange(room);
     }
@@ -1082,11 +1080,19 @@ public class RoomService {
         room.forfeitPlayerId = null;
         room.gameChooserPlayerId = null;
         room.rematchDeclinedPlayerId = null;
+        // 새 게임은 방을 처음 만들었을 때처럼 방장이 흑입니다.
+        // 방장은 목록을 바꾸기 전에 먼저 찾아 둡니다. 바꾸는 도중에 목록을 다시 읽지 않기 위해서입니다.
+        Member host = room.members.getFirst();
+        recolorMembers(room, member -> member == host ? "black" : "white");
+    }
+
+    // 참가 ID·닉네임·토큰은 그대로 두고 돌 색만 바꿉니다.
+    // Member와 Player는 값을 바꿀 수 없는 객체이므로 같은 자리에 새 객체를 넣습니다.
+    private static void recolorMembers(Room room, Function<Member, String> colorOf) {
         room.members.replaceAll(member -> {
             Player player = member.player;
-            String color = isHost(room, member) ? "black" : "white";
             return new Member(
-                new Player(player.playerId(), player.nickname(), color),
+                new Player(player.playerId(), player.nickname(), colorOf.apply(member)),
                 member.token
             );
         });
@@ -1125,23 +1131,25 @@ public class RoomService {
     // 턴제 판 게임(오델로·오목·커넥트 4)은 흑이 선공이므로 흑백을 바꿔 선공을 교대합니다.
     private void startNextGame(Room room) {
         if (room.gameType.turnBoard()) {
-            room.members.replaceAll(member -> {
-                Player player = member.player;
-                String nextColor = "black".equals(player.color()) ? "white" : "black";
-                return new Member(
-                    new Player(player.playerId(), player.nickname(), nextColor),
-                    member.token
-                );
-            });
+            recolorMembers(room, member ->
+                "black".equals(member.player.color()) ? "white" : "black"
+            );
         }
-        room.status = RoomStatus.PLAYING;
         // 지난 판의 기권·거절 기록은 새 판에 이어지지 않습니다.
         room.forfeitPlayerId = null;
         room.rematchDeclinedPlayerId = null;
-        initializeMatch(room);
-        advanceGame(room, clock.instant());
+        beginMatch(room);
         room.gameNumber++;
         room.rematch.clear();
+    }
+
+    // 첫 판(start)과 재대결(startNextGame)이 같은 순서로 판을 시작합니다.
+    // 판을 만든 뒤 바로 현재 시각까지 진행해 두 경우 모두 첫 응답에 시작 시각(카운트다운 등)이 담기게 하고,
+    // 그 순간 연결이 끊긴 사람이 있으면 새 판을 처음부터 멈춰 둡니다.
+    private void beginMatch(Room room) {
+        room.status = RoomStatus.PLAYING;
+        initializeMatch(room);
+        advanceGame(room, clock.instant());
     }
 
     // 참가 순서를 유지해 퐁의 첫 서브와 각 게임의 결과 표시 순서가 같게 합니다.
@@ -1307,11 +1315,35 @@ public class RoomService {
     }
 
     // 버전 증가와 알림을 묶고 같은 스냅샷을 응답에도 사용합니다.
+    // 판·방 상태가 바뀐 변경이므로, 이 버전보다 앞선 화면에서 보낸 입력은 늦은 입력이 됩니다.
     private RoomView publishChange(Room room) {
         room.revision++;
+        room.gameRevision = room.revision;
         RoomView updated = view(room);
         updates.publish(updated);
         return updated;
+    }
+
+    // 접속·끊김을 알립니다. 화면이 접속 표시를 갱신하도록 revision은 올리지만, 판이 그대로라면 gameRevision은 두어
+    // 그 사이에 보낸 착수·카드 선택·점프가 STALE_ROOM으로 거절되지 않게 합니다.
+    // gameChanged는 같은 순간 판도 바뀌었는지(advanceGame 결과)입니다. 예: 퐁·뱀 대결의 일시정지, 두더지의 카운트다운 시작
+    private void publishPresence(Room room, boolean gameChanged) {
+        if (gameChanged) {
+            publishChange(room);
+            return;
+        }
+        room.revision++;
+        updates.publish(view(room));
+    }
+
+    // 화면이 본 방 버전(revision) 뒤로 판 내용이 바뀌었으면 늦은 입력으로 보고 거절합니다.
+    // - 같은 화면에서 두 번 보낸 입력: 첫 입력이 판을 바꿔 gameRevision이 올라갔으므로 두 번째는 거절됩니다.
+    // - 상대가 재접속하는 동안 보낸 입력: revision만 올랐고 판은 그대로이므로 받습니다.
+    // - 서버가 아직 보내지 않은 미래 버전: 잘못된 요청이므로 거절합니다.
+    private static void requireLatestGame(Room room, int revision, String message) {
+        if (revision < room.gameRevision || revision > room.revision) {
+            throw error(HttpStatus.CONFLICT, "STALE_ROOM", message);
+        }
     }
 
     // 서버가 시간을 결정합니다. 브라우저의 카운트다운은 안내용이며 종료 여부를 결정하지 않습니다.
@@ -1493,6 +1525,9 @@ public class RoomService {
         RoomStatus status = RoomStatus.WAITING;
         // revision은 방의 변경 횟수, gameNumber는 같은 방에서 진행한 판 번호입니다.
         int revision = 0;
+        // 판 내용(보드·카드·차례·진행 상태 등)이 마지막으로 바뀐 때의 revision입니다.
+        // 접속 상태만 바뀐 갱신은 revision만 올리고 이 값은 그대로 둡니다. 늦은 입력 판정(requireLatestGame)에 씁니다.
+        int gameRevision = 0;
         int gameNumber = 1;
         // 끝난 판에서 재대결에 동의한 참가자입니다.
         final ReadyPlayers rematch = new ReadyPlayers();

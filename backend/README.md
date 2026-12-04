@@ -84,7 +84,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - 인증한 참가자는 `POST /api/games/card-match/rooms/{code}/cards`에 `{ "index": 0, "gameNumber": 1, "revision": 3 }`을 보냅니다. 카드 위치는 행 우선 0~15이며 과일·점수·참가자 ID·시간은 입력으로 받지 않습니다.
 - `memory/MemoryMatch`가 `apple`, `lemon`, `grape`, `strawberry`, `watermelon`, `cherry`, `peach`, `pineapple`을 두 장씩 섞습니다. 첫 선공은 무작위이고, 재대결마다 직전 판의 후공이 먼저 시작하며 덱을 새로 섞습니다.
 - 같은 과일이면 공개를 유지하고 1점을 얻으며 차례를 유지합니다. 다르면 1초 동안 공개한 뒤 서버 타이머가 두 장을 덮고 차례를 넘깁니다. 80ms 주기로 마감 시각을 확인하므로 실제 알림에는 스케줄러 지연이 더해질 수 있습니다. 모든 8쌍을 찾으면 높은 점수가 승리하고 동점은 `winnerPlayerId=null`입니다.
-- `RoomView.memory`는 `cards: [{ index, fruitId, matched, revealedByPlayerId }]`, `scores: [{ playerId, score }]`, `startingPlayerId`, `currentPlayerId`, `remainingPairs`, `resolving`, `finished`, `winnerPlayerId`입니다. 대기 중과 다른 게임에서는 `memory=null`입니다. 내부 덱은 직렬화하지 않으며 뒷면의 `fruitId`와 `revealedByPlayerId`는 HTTP와 WebSocket 모두 `null`입니다. 불일치 카드를 다시 덮으면 두 값도 다시 숨깁니다. 맞춘 카드의 `revealedByPlayerId`는 유지합니다.
+- `RoomView.memory`는 `cards: [{ index, fruitId, matched, revealedByPlayerId }]`, `scores: [{ playerId, score }]`, `startingPlayerId`, `currentPlayerId`(끝난 판은 `null`), `remainingPairs`, `resolving`, `finished`, `winnerPlayerId`입니다. 대기 중과 다른 게임에서는 `memory=null`입니다. 내부 덱은 직렬화하지 않으며 뒷면의 `fruitId`와 `revealedByPlayerId`는 HTTP와 WebSocket 모두 `null`입니다. 불일치 카드를 다시 덮으면 두 값도 다시 숨깁니다. 맞춘 카드의 `revealedByPlayerId`는 유지합니다.
 - 상대 차례는 `NOT_YOUR_TURN`, 이미 맞힌 카드·같은 카드 중복·잘못된 위치는 `INVALID_CARD`, 불일치 공개 대기는 `CARDS_REVEALED`, 지난 판은 `STALE_GAME`, 오래된 버전·중복 요청은 `STALE_ROOM`으로 거절합니다. 한 서비스 잠금 안에서 검사와 선택을 처리합니다.
 - 단절 중에는 입력을 거절하고 공개 대기의 남은 시간을 보존합니다. 재접속하면 같은 공개 상태·점수·차례에서 이어가며 기존 방 종료·복구 기한 정책을 따릅니다. 미완료 게임을 나가거나 복구 기한이 지나도 숨겨진 덱을 공개하지 않습니다.
 - `MemoryMatchTests`, `MemoryRoomTests`에서 배치·규칙·1초 경계·재접속·동시 입력·종료·재대결을 검사하고, `RoomHttpTests`, `RoomSocketTests`에서 실제 응답의 과일 ID 비노출을 검사합니다.
@@ -138,7 +138,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ### 스택 타워
 
 - 방 생성은 `POST /api/games/stack-tower/rooms`, 입장·조회·재대결·퇴장·기권은 공통 경로를 사용합니다. 소켓은 `/ws/games/stack-tower/rooms/{code}`입니다. 첫 판은 방장이 1P로 먼저 쌓고, 재대결마다 1P·2P를 바꿉니다.
-- 떨어뜨리기는 `POST /api/games/stack-tower/rooms/{code}/drops`에 `{ "gameNumber": 1, "dropCount": 0 }`을 보냅니다. 위치는 받지 않고 서버가 요청을 처리한 시각으로 계산합니다. 형식이 틀리면 `INVALID_DROP`, 지난 판은 `STALE_GAME`, 화면이 본 떨어뜨린 횟수가 다르면 `STALE_ROOM`, 상대 차례는 `NOT_YOUR_TURN`, 층이 움직이기 전(시작 대기·직전 장면 재생 중)은 `BLOCK_NOT_MOVING`, 다른 게임 방은 `WRONG_GAME`으로 거절하며 상태를 바꾸지 않습니다.
+- 떨어뜨리기는 `POST /api/games/stack-tower/rooms/{code}/drops`에 `{ "gameNumber": 1, "dropCount": 0, "pressedAt": 1780000000000 }`을 보냅니다. 위치는 받지 않고 `pressedAt`(화면에서 누른 순간의 서버 기준 epoch 밀리초)의 위치로 계산합니다. 네트워크 지연을 보정하기 위해서이며, 서버는 이 시각을 `[도착 시각 − 250ms, 도착 시각]` 안으로 맞추고 층이 움직이기 시작한 시각보다 앞으로는 당기지 않습니다(`StackTowerMatch.MAX_LATENCY_MILLIS`). `pressedAt`이 없으면 요청이 도착한 시각으로 판정합니다. 형식이 틀리면(`pressedAt` 음수 포함) `INVALID_DROP`, 지난 판은 `STALE_GAME`, 화면이 본 떨어뜨린 횟수가 다르면 `STALE_ROOM`, 상대 차례는 `NOT_YOUR_TURN`, 층이 움직이기 전(시작 대기·직전 장면 재생 중)은 `BLOCK_NOT_MOVING`, 다른 게임 방은 `WRONG_GAME`으로 거절하며 상태를 바꾸지 않습니다.
 - `stacktower/StackTowerMatch`가 규칙과 상수를 가집니다. 무대 너비 100, 받침·첫 층 너비 50(가운데). 움직이는 층은 왼쪽 끝이 `0 ~ 100−너비` 사이를 삼각파로 오가며(`leftAt`), 한쪽 끝에서 반대쪽 끝까지 1600ms로 시작해 층마다 40ms씩 빨라져 600ms에서 멈춥니다. 홀수 층은 오른쪽, 짝수 층은 왼쪽에서 출발합니다.
 - 아래 층과의 왼쪽 끝 차이가 1.2 이내면 `perfect`(위치를 맞추고 너비 유지, 완벽 연속 +1), 겹침이 0.5 이상이면 `cut`(겹친 부분만 남고 삐져나온 조각이 떨어짐), 그보다 못 걸치면 `miss`로 떨어뜨린 사람이 집니다. 쌓은 뒤에는 차례가 넘어가고 다음 층은 900ms 뒤부터 움직입니다.
 - 판이 시작되면 첫 층의 `startsAt`은 `null`이고, `RoomGameTicker`가 두 사람이 연결된 첫 tick에서 1.5초 뒤로 정합니다. 연결이 끊긴 동안은 정하지 않습니다.
@@ -178,6 +178,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 - 한 참가자에게 소켓 ID 여러 개를 기록합니다. 새로고침으로 새 연결이 먼저 열려도 이전 연결 종료가 새 연결을 지우지 않습니다.
 - 마지막 소켓 종료 시 복귀 기한을 설정합니다. close 이벤트 없는 단절은 클라이언트 heartbeat의 무수신 시간으로 감지합니다.
 - 기한 내 복귀하면 같은 참가 ID·토큰·돌 색상·보드·차례·재대결 동의를 유지합니다. 접속 상태 변경도 `revision`을 올려 양쪽에 전파합니다.
+- 착수·카드 선택·점프의 `revision` 검사는 "화면이 본 뒤로 판 내용이 바뀌었는지"만 봅니다. 서버는 판 내용이 마지막으로 바뀐 버전(`gameRevision`, 응답에는 없음)을 따로 기억하고, 요청한 `revision`이 `gameRevision` 이상·현재 `revision` 이하면 받습니다. 그래서 상대가 끊겼다 돌아오는 동안처럼 접속 상태만 바뀐 사이에 보낸 입력은 `STALE_ROOM`으로 거절하지 않습니다. 같은 화면에서 두 번 보낸 입력은 첫 입력이 판을 바꾸므로 거절됩니다.
 - 한 사람이라도 연결이 없으면 착수를 `PLAYER_DISCONNECTED`로 거절합니다. 새 재대결 동의도 막되 본인의 기존 동의 취소는 허용합니다.
 - 기한이 지나면 `status=closed`, `closeReason=reconnect_timeout`으로 전환하고 마지막 보드를 보존합니다. 단절을 임의의 기권승/패로 처리하지 않습니다. 두 사람 모두 끊겼어도 서버 타이머가 종료합니다.
 - 기한 확인과 재접속 등록을 같은 서비스 잠금 안에서 처리하므로 경계 시각의 늦은 재접속으로 방이 다시 열리지 않습니다.
@@ -239,6 +240,8 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨/카드 80ms, 퐁 20ms, 뱀 25ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
 
 `RoomView.othello`, `mole`, `bell`, `pong`, `memory`, `omok`, `snake`, `connectFour`, `jumpUp`, `stackTower`은 각 게임의 상태이며 선택하지 않은 게임 필드와 대기실(`waiting`)의 모든 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
+
+승패는 모든 게임에서 서버가 정해 각 게임 상태에 담습니다. 턴제 판 게임(오델로·오목·커넥트 4)은 `winner`(이긴 돌 색), 나머지 게임은 `winnerPlayerId`(이긴 참가자 ID)입니다. 진행 중이거나 무승부면 `null`이고, 기권으로 끝난 판은 점수·돌 개수와 관계없이 기권하지 않은 쪽입니다. 예를 들어 오델로는 정상 종료 시 돌이 더 많은 색, 두더지 잡기는 30초 종료 시 점수가 높은 참가자(동점이면 `null`)가 승자입니다. 기권한 사람은 방 응답의 `forfeitPlayerId`로도 알립니다.
 
 ## 폴더
 

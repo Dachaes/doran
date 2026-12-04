@@ -36,7 +36,8 @@ const rule = <S>(definition: GameStateRule<S>): GameStateRule<unknown> => defini
 export const gameStates: Record<GameType, GameStateRule<unknown>> = {
   othello: rule({
     read: room => room.othello,
-    isState: isOthelloState,
+    isState: (value, _playerIds, forfeitPlayerId) =>
+      isOthelloState(value, forfeitPlayerId !== null),
     isFinished: state => state.status === 'finished',
   }),
   'whack-a-mole': rule({

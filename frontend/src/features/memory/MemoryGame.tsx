@@ -1,5 +1,6 @@
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { GameRules } from '../room/components/GameRules'
 import { forfeitMessage } from '../room/forfeit/forfeit'
 import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import type { MemoryState } from './types'
@@ -28,7 +29,7 @@ export function MemoryGame({
     !game.resolving &&
     myTurn
   const { select, error, pending } = useMemoryInput(room, session, enabled)
-  const nickname = (id: string) =>
+  const nickname = (id: string | null) =>
     room.players.find(player => player.playerId === id)?.nickname ?? '친구'
   const resultTitle =
     game.winnerPlayerId === null
@@ -109,14 +110,14 @@ export function MemoryGame({
           {finishedActions}
         </section>
       )}
-      <details className={styles.rules}>
+      <GameRules className={styles.rules}>
         <summary>어떻게 하나요?</summary>
         <p>과일 8쌍이 숨어 있어요. 내 차례에 카드 두 장을 골라요.</p>
         <p>같은 과일이면 1점을 얻고 한 번 더! 다르면 1초 뒤 다시 뒤집히고 친구의 차례가 돼요.</p>
         <p>카드와 점수판의 같은 색 테두리는 그 카드를 뒤집은 사람을 뜻해요.</p>
         <p>모든 짝을 찾으면 점수가 높은 사람이 이겨요. 점수가 같으면 무승부예요.</p>
         <p>첫 선공은 무작위예요. 재대결에서는 직전 판의 후공이 먼저 시작하고 카드를 새로 섞어요.</p>
-      </details>
+      </GameRules>
       {!game.finished && (
         <>
           {forfeitAction}

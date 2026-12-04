@@ -155,25 +155,8 @@
 }
 .rules {
   margin-top: 28px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
-  line-height: 1.7;
-  summary {
-    cursor: pointer;
-  }
-  p {
-    color: var(--color-muted);
-    margin-top: 10px;
-  }
 }
 .leave {
-  display: block;
-  min-height: 44px;
-  margin: 16px auto 0;
-  padding: 10px 16px;
-  background: transparent;
-  border: 0;
-  color: var(--color-muted);
   font-size: 0.875rem;
 }
 .error {

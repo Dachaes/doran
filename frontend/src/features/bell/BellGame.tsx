@@ -1,5 +1,6 @@
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { GameRules } from '../room/components/GameRules'
 import { forfeitMessage } from '../room/forfeit/forfeit'
 import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import type { BellState } from './types'
@@ -148,7 +149,7 @@ export function BellGame({
           {finishedActions}
         </section>
       )}
-      <details className={styles.rules}>
+      <GameRules className={styles.rules}>
         <summary>어떻게 하나요?</summary>
         <p>3~15초 중 정수 하나가 목표로 정해져요. 목표를 확인하고 3초, 2초, 1초, 시작!</p>
         <p>
@@ -163,7 +164,7 @@ export function BellGame({
           기록은 서버에 입력이 도착한 시각으로 측정해요. 연결이 끊기면 시간을 멈추고, 두 사람이
           돌아오면 이어가요.
         </p>
-      </details>
+      </GameRules>
       {!game.finished && (
         <>
           {forfeitAction}

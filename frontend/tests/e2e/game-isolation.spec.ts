@@ -13,6 +13,7 @@ test('home shows games in development order', async ({ page }) => {
     '뱀 게임',
     '커넥트 4',
     '점프 업',
+    '스택 타워',
   ])
 })
 

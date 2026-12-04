@@ -1,0 +1,20 @@
+// 게임 규칙 안내의 기본 구분선·간격입니다. 화면별 스타일이 우선하도록 :where를 사용합니다.
+:where(.rules) {
+  margin-top: 20px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 16px;
+  line-height: 1.7;
+
+  summary {
+    cursor: pointer;
+  }
+  p {
+    margin-top: 10px;
+    color: var(--color-muted);
+  }
+  ul {
+    margin-top: 10px;
+    padding-left: 20px;
+    color: var(--color-muted);
+  }
+}

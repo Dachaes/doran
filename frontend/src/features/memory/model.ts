@@ -1,5 +1,9 @@
 import type { FruitId, MemoryCard, MemoryState } from './types.ts'
 
+// 서버 MemoryMatch와 같은 규칙 값입니다(PAIR_COUNT, CARD_COUNT). 서버 값을 바꾸면 여기도 함께 바꿔야 상태 검증을 통과합니다.
+export const PAIR_COUNT = 8
+export const CARD_COUNT = PAIR_COUNT * 2
+
 export const fruits: Record<FruitId, { emoji: string; name: string }> = {
   apple: { emoji: '🍎', name: '사과' },
   lemon: { emoji: '🍋', name: '레몬' },
@@ -44,7 +48,7 @@ export function isMemoryState(
   const game = value as MemoryState
   if (
     !Array.isArray(game.cards) ||
-    game.cards.length !== 16 ||
+    game.cards.length !== CARD_COUNT ||
     !game.cards.every(
       (card, index) =>
         card &&
@@ -67,13 +71,16 @@ export function isMemoryState(
         playerIds.has(score.playerId) &&
         Number.isInteger(score.score) &&
         score.score >= 0 &&
-        score.score <= 8,
+        score.score <= PAIR_COUNT,
     ) ||
     !playerIds.has(game.startingPlayerId) ||
-    !playerIds.has(game.currentPlayerId) ||
+    // 진행 중이면 차례인 참가자가 있어야 하고, 끝난 판은 차례가 없습니다.
+    (game.finished === true
+      ? game.currentPlayerId !== null
+      : typeof game.currentPlayerId !== 'string' || !playerIds.has(game.currentPlayerId)) ||
     !Number.isInteger(game.remainingPairs) ||
     game.remainingPairs < 0 ||
-    game.remainingPairs > 8 ||
+    game.remainingPairs > PAIR_COUNT ||
     typeof game.resolving !== 'boolean' ||
     typeof game.finished !== 'boolean'
   ) {

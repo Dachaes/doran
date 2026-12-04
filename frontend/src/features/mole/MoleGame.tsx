@@ -1,9 +1,11 @@
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
-import { forfeitMessage, forfeitWinner } from '../room/forfeit/forfeit'
+import { GameRules } from '../room/components/GameRules'
+import { forfeitMessage } from '../room/forfeit/forfeit'
+import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import type { MoleState } from './types'
 import { MoleHole } from './components/MoleHole'
-import { moleClock } from './model'
+import { GAME_SECONDS, moleClock } from './model'
 import { MoleScoreCard } from './components/MoleScoreCard'
 import { useMoleInput } from './hooks/useMoleInput'
 import { useServerClock } from '../room/hooks/useServerClock'
@@ -32,20 +34,14 @@ export function MoleGame({
   const opponent = game.scores.find(score => score.playerId !== session.playerId)!
   const nickname = (id: string) =>
     room.players.find(player => player.playerId === id)?.nickname ?? '친구'
-  // 두더지 잡기 상태에는 승자 필드가 없어 점수로 승패를 정합니다.
-  // 단, 기권으로 끝난 판은 점수와 관계없이 기권하지 않은 사람이 이깁니다.
+  // 승패는 서버가 정한 winnerPlayerId를 그대로 보여 줍니다. null이면 동점(무승부)입니다.
+  // 기권으로 끝난 판도 서버가 기권하지 않은 사람을 승자로 보냅니다. 기권 여부는 안내 문구에만 씁니다.
   const forfeit = forfeitMessage(room, session.playerId)
-  const forfeitWinnerId = forfeitWinner(room)?.playerId ?? null
-  let result = `${nickname(opponent.playerId)}님이 이겼어요!`
-  if (forfeitWinnerId !== null) {
-    result =
-      forfeitWinnerId === session.playerId
-        ? '내가 이겼어요!'
-        : `${nickname(forfeitWinnerId)}님이 이겼어요!`
-  } else if (me.score === opponent.score) {
-    result = '무승부예요!'
-  } else if (me.score > opponent.score) {
+  let result = '무승부예요!'
+  if (game.winnerPlayerId === session.playerId) {
     result = '내가 이겼어요!'
+  } else if (game.winnerPlayerId !== null) {
+    result = `${nickname(game.winnerPlayerId)}님이 이겼어요!`
   }
 
   // 여러 상태가 겹칠 때는 결과 → 종료 → 연결 대기 → 준비 순으로 안내합니다.
@@ -86,7 +82,7 @@ export function MoleGame({
             <small>초</small>
           </strong>
         </div>
-        <progress value={remaining} max={30} aria-label="남은 시간 비율" />
+        <progress value={remaining} max={GAME_SECONDS} aria-label="남은 시간 비율" />
       </div>
       <p className={styles.message} role="status">
         {message}
@@ -124,8 +120,10 @@ export function MoleGame({
       </div>
       {finished && (
         <section className={styles.result} aria-label="게임 결과">
-          <p>{forfeit ?? '수고했어요, 두더지 사냥꾼!'}</p>
+          <p className={styles.eyebrow}>수고했어요, 두더지 사냥꾼!</p>
           <h2>{result}</h2>
+          {/* 기권 안내는 다른 게임과 같이 결과 제목 아래 공통 문구로 보여 줍니다. */}
+          <ForfeitNotice message={forfeit} />
           <div className={styles.stats}>
             <span>
               잡은 두더지 <strong>{me.hits}마리</strong>
@@ -137,7 +135,7 @@ export function MoleGame({
           {finishedActions}
         </section>
       )}
-      <details className={styles.rules}>
+      <GameRules className={styles.rules}>
         <summary>어떻게 하나요?</summary>
         <p>두더지를 누르면 100점! 같은 두더지는 먼저 잡은 한 사람만 점수를 받아요.</p>
         <p>연속 3회마다 보너스가 25점씩 늘어나요. 한 마리당 최대 200점까지 받을 수 있어요.</p>
@@ -149,7 +147,7 @@ export function MoleGame({
           뒤로 갈수록 두더지가 빨라져요. 연결이 끊기면 시간을 멈추고, 두 사람이 돌아오면 이어서
           해요.
         </p>
-      </details>
+      </GameRules>
       {!finished && (
         <>
           {forfeitAction}

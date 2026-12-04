@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { getScore, getWinner } from '../../src/features/othello/model'
+import { getScore } from '../../src/features/othello/model'
 import { enterGame, finishGame } from './helpers/game'
 
 test('both devices see results, cancel and accept rematches, then return to the lobby', async ({
@@ -18,11 +18,12 @@ test('both devices see results, cancel and accept rematches, then return to the 
     const code = new URL(invite).pathname.split('/').at(-1)!
     const finished = await finishGame(host, guest)
     const score = getScore(finished.othello!.board)
-    const winner = getWinner(finished.othello!.board)
+    // 승자는 서버가 보낸 값입니다. 화면 제목이 이 값과 맞는지 확인합니다.
+    const winner = finished.othello!.winner
     const hostResult = host.getByRole('region', { name: '게임 결과' })
     const guestResult = guest.getByRole('region', { name: '게임 결과' })
     const title = (color: string) =>
-      winner === 'draw' ? '무승부예요' : winner === color ? '승리했어요!' : '아쉽게 패배했어요'
+      winner === null ? '무승부예요' : winner === color ? '승리했어요!' : '아쉽게 패배했어요'
     await expect(hostResult.getByRole('heading')).toHaveText(title('black'))
     await expect(guestResult.getByRole('heading')).toHaveText(title('white'))
     await expect(hostResult.getByLabel(`흑 최종 ${score.black}점`, { exact: true })).toBeVisible()

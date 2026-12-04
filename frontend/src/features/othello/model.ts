@@ -78,41 +78,39 @@ export function getScore(board: Board) {
   return score
 }
 
-// 돌 수만 비교합니다. 게임 종료 여부는 호출하는 쪽에서 확인해야 합니다.
-export function getWinner(board: Board): DiscColor | 'draw' {
-  const score = getScore(board)
-  if (score.black === score.white) {
-    return 'draw'
-  }
-  return score.black > score.white ? 'black' : 'white'
-}
-
-// 같은 최종 보드라도 내 돌 색상에 따라 승리/패배 문구가 다릅니다. 화면과 분리한 순수 함수입니다.
-// forfeitWinner는 상대의 기권으로 이긴 색입니다. 기권으로 끝난 판은 돌 개수와 관계없이 그 색이 이깁니다.
-export function getGameResult(
-  board: Board,
-  myColor: DiscColor,
-  forfeitWinner: DiscColor | null = null,
-) {
-  const score = getScore(board)
-  const winner = forfeitWinner ?? getWinner(board)
-  const { outcome, title } = boardResult(winner === 'draw' ? null : winner, myColor)
-  return { score, winner, outcome, title }
+// 끝난 판의 결과를 내 돌 색 기준으로 보여 줍니다. 승패는 서버가 정한 winner를 그대로 씁니다.
+// 같은 결과라도 내 색에 따라 승리/패배 문구가 다릅니다. winner가 null이면 무승부입니다.
+// 점수(돌 개수)는 결과 화면에 보여 주기 위해서만 셉니다.
+export function getGameResult(game: Pick<OthelloState, 'board' | 'winner'>, myColor: DiscColor) {
+  const score = getScore(game.board)
+  const { outcome, title } = boardResult(game.winner, myColor)
+  return { score, winner: game.winner, outcome, title }
 }
 
 // 서버/복구 저장소에서 받은 오델로 상태의 형태만 검사합니다. 규칙 판정은 서버가 수행합니다.
 // 종료되면 차례가 없고 패스가 없을 수 있으므로 currentTurn·passedPlayer는 null도 허용합니다.
-export function isOthelloState(value: unknown): value is OthelloState {
+// forfeit가 true이면 기권으로 끝난 판입니다. 기권 종료에는 반드시 승자가 있습니다.
+// winner가 없는 예전 형식(승자 필드가 생기기 전 복구 저장소의 상태)은 무승부로 잘못 보이지 않도록 거절합니다.
+export function isOthelloState(value: unknown, forfeit = false): value is OthelloState {
   if (!value || typeof value !== 'object') {
     return false
   }
   const game = value as Partial<OthelloState>
-  return (
-    (game.status === 'playing' || game.status === 'finished') &&
-    isBoardCell(game.currentTurn) &&
-    isBoardCell(game.passedPlayer) &&
-    Number.isInteger(game.moveCount) &&
-    isBoardGrid(game.board, BOARD_SIZE) &&
-    (game.lastMove === null || isBoardPosition(game.lastMove, BOARD_SIZE))
-  )
+  if (
+    (game.status !== 'playing' && game.status !== 'finished') ||
+    !isBoardCell(game.currentTurn) ||
+    !isBoardCell(game.passedPlayer) ||
+    !isBoardCell(game.winner) ||
+    !Number.isInteger(game.moveCount) ||
+    !isBoardGrid(game.board, BOARD_SIZE) ||
+    !(game.lastMove === null || isBoardPosition(game.lastMove, BOARD_SIZE))
+  ) {
+    return false
+  }
+  // 진행 중에는 승자가 없고, 기권으로 끝난 판에는 승자가 있습니다. 정상 종료는 무승부(null)도 됩니다.
+  // 기권 기록이 있는데 판이 진행 중인 경우는 방 응답 검사(roomSnapshot.ts)가 거절합니다.
+  if (game.status === 'playing') {
+    return game.winner === null
+  }
+  return !forfeit || game.winner !== null
 }

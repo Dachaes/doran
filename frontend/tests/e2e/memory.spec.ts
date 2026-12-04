@@ -119,7 +119,8 @@ test('two devices reveal cards, recover, score, finish and alternate the rematch
       const score = room.memory!.scores.find(value => value.playerId === player)!.score
       await choose(i)
       await choose(partner)
-      expect(room.memory!.currentPlayerId).toBe(player)
+      // 짝을 찾으면 같은 사람이 이어서 고릅니다. 마지막 짝으로 판이 끝나면 차례가 없습니다(null).
+      expect(room.memory!.currentPlayerId).toBe(room.memory!.finished ? null : player)
       expect(room.memory!.scores.find(value => value.playerId === player)!.score).toBe(score + 1)
       await expect(card(host, i)).toHaveAccessibleName(new RegExp('짝 찾음'))
     }

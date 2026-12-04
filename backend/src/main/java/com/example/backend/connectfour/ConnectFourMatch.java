@@ -20,13 +20,9 @@ public final class ConnectFourMatch implements TurnBoardMatch<ConnectFourState> 
     }
 
     // 턴제 판 게임 공통 착수 경로입니다. 커넥트 4는 row를 쓰지 않고 열에 말을 떨어뜨립니다.
+    // 유효한 수일 때만 상태를 교체하므로 실패한 요청은 현재 판을 변경하지 않습니다.
     @Override
     public void play(int row, int col) {
-        drop(col);
-    }
-
-    // 유효한 수일 때만 상태를 교체하므로 실패한 요청은 현재 판을 변경하지 않습니다.
-    public void drop(int col) {
         state = ConnectFourRules.drop(state, col);
     }
 

@@ -21,13 +21,3 @@ export function forfeitMessage(room: ForfeitRoom, playerId: string) {
   const nickname = room.players.find(player => player.playerId === forfeitPlayerId)?.nickname
   return `${nickname ?? '상대'}님이 기권해 이번 판이 끝났어요.`
 }
-
-// 기권하지 않은 참가자(승자)입니다. 기권이 없으면 null입니다.
-// 오델로·두더지 잡기처럼 상태에 승자 필드가 없는 게임이 결과 제목을 정할 때 씁니다.
-export function forfeitWinner(room: ForfeitRoom) {
-  const forfeitPlayerId = forfeitPlayerOf(room)
-  if (forfeitPlayerId === null) {
-    return null
-  }
-  return room.players.find(player => player.playerId !== forfeitPlayerId) ?? null
-}

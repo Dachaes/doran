@@ -19,7 +19,7 @@ public final class OthelloRules {
         String[][] board = new String[8][8];
         board[3][3] = board[4][4] = "white";
         board[3][4] = board[4][3] = "black";
-        return new OthelloState(board, "black", "playing", null, null, 0);
+        return new OthelloState(board, "black", "playing", null, null, 0, null);
     }
 
     // 바깥 배열과 각 행 배열을 모두 복사합니다. 문자열과 Position은 수정 불가능한 값이라 공유합니다.
@@ -30,20 +30,43 @@ public final class OthelloRules {
             game.status(),
             game.lastMove(),
             game.passedPlayer(),
-            game.moveCount()
+            game.moveCount(),
+            game.winner()
         );
     }
 
-    // 기권으로 판을 끝낸 새 상태를 만듭니다. 판과 착수 기록은 그대로 두고 차례와 패스 표시만 지웁니다.
-    public static OthelloState resign(OthelloState game) {
+    // loserColor 쪽이 기권해 끝난 새 상태를 만듭니다. 판과 착수 기록은 그대로 두고 차례와 패스 표시만 지웁니다.
+    // 돌 개수와 관계없이 기권하지 않은 색(상대 색)을 승자로 기록합니다. 오목의 OmokRules.resign과 같은 방식입니다.
+    public static OthelloState resign(OthelloState game, String loserColor) {
         return new OthelloState(
             BoardGrid.copy(game.board()),
             null,
             "finished",
             game.lastMove(),
             null,
-            game.moveCount()
+            game.moveCount(),
+            BoardGrid.opposite(loserColor)
         );
+    }
+
+    // 정상 종료된 판의 승자입니다. 돌이 더 많은 색이 이기고, 같으면 무승부(null)입니다.
+    // 빈칸이 남은 채 끝난 판(양쪽 모두 둘 곳이 없음)도 놓인 돌만 셉니다.
+    static String winnerByDiscs(String[][] board) {
+        int black = 0;
+        int white = 0;
+        for (String[] row : board) {
+            for (String cell : row) {
+                if ("black".equals(cell)) {
+                    black++;
+                } else if ("white".equals(cell)) {
+                    white++;
+                }
+            }
+        }
+        if (black == white) {
+            return null;
+        }
+        return black > white ? "black" : "white";
     }
 
     // 해당 칸에 두었을 때 뒤집힐 돌을 계산합니다. 빈 목록이면 놓을 수 없는 수입니다.
@@ -117,13 +140,15 @@ public final class OthelloRules {
                 passedPlayer = opponent;
             }
         }
+        // 끝났을 때만 승자를 정합니다. 진행 중에는 승자가 없습니다.
         return new OthelloState(
             board,
             currentTurn,
             playing ? "playing" : "finished",
             new Position(row, col),
             passedPlayer,
-            game.moveCount() + 1
+            game.moveCount() + 1,
+            playing ? null : winnerByDiscs(board)
         );
     }
 }

@@ -110,12 +110,9 @@
 }
 // 초대보다 덜 강조되는 방 나가기 버튼입니다. 터치 영역은 충분히 유지합니다.
 .leave {
-  min-height: 44px;
-  margin-top: 16px;
+  display: inline-block;
+  margin: 16px 0 0;
   padding: 12px 18px;
-  border: 0;
   border-radius: 6px;
-  background: transparent;
-  color: var(--color-muted);
   font-size: 13px;
 }

@@ -21,8 +21,14 @@ import java.util.List;
  *   <li>자기 차례에 아래 층에 하나도 걸치지 못하면 그 사람이 지고 상대가 이깁니다.</li>
  * </ul>
  *
- * 떨어뜨리는 시각은 서버가 요청을 처리한 시각으로 정하고, 층의 위치는 시작 시각과 속도로 계산합니다.
- * 브라우저가 보낸 위치는 믿지 않습니다. 화면은 같은 식으로 위치를 그려 서버와 같은 움직임을 보여 줍니다.
+ * 층의 위치는 시작 시각과 속도로 계산합니다. 브라우저가 보낸 위치는 믿지 않습니다.
+ * 화면은 같은 식으로 위치를 그려 서버와 같은 움직임을 보여 줍니다.
+ *
+ * <p>판정 시각: 요청은 네트워크 지연만큼 늦게 도착하므로, 도착 시각으로 판정하면 화면에서 본 위치와 어긋납니다
+ * (가장 빠를 때 50ms 지연이면 약 6만큼 밀려 완벽 허용 오차 1.2를 크게 넘습니다).
+ * 그래서 브라우저가 함께 보낸 "누른 시각"(서버 시계 기준)으로 판정하되, 도착 시각보다 MAX_LATENCY_MILLIS 넘게
+ * 이전이면 그 한도까지만 당깁니다. 미래 시각은 도착 시각으로, 층이 움직이기 전 시각은 출발 시각으로 맞춥니다.
+ * 최종 판정은 여전히 서버가 하며, 조작된 시각으로 얻을 수 있는 이득도 이 짧은 범위 안으로 제한됩니다.
  */
 public final class StackTowerMatch implements GameMatch<StackTowerState> {
 
@@ -45,6 +51,9 @@ public final class StackTowerMatch implements GameMatch<StackTowerState> {
     static final long SETTLE_MILLIS = 900;
     // 응답에 담는 위쪽 층 수입니다. 화면에 보이는 층보다 넉넉하게 보냅니다.
     static final int TOWER_WINDOW = 12;
+    // 누른 시각을 믿어 줄 최대 지연입니다. 보통의 모바일 왕복 지연을 덮을 만큼 두되,
+    // 너무 길면 조작한 브라우저가 지난 시간 중 가장 잘 맞았던 순간을 골라 보낼 여지가 커지므로 짧게 둡니다.
+    static final long MAX_LATENCY_MILLIS = 250;
 
     private static final World WORLD = new World(
         WORLD_WIDTH,
@@ -151,11 +160,33 @@ public final class StackTowerMatch implements GameMatch<StackTowerState> {
         return dropCount;
     }
 
+    // 누른 시각을 모를 때(예전 화면·테스트)는 요청이 도착한 시각으로 판정합니다.
+    public void drop(String playerId, Instant now) {
+        drop(playerId, now, now);
+    }
+
     /**
-     * 현재 차례인 참가자가 움직이는 층을 떨어뜨립니다. 위치는 now 시각의 서버 계산값입니다.
+     * 판정에 쓸 시각입니다. 누른 시각(pressedAt)을 [도착 시각 − MAX_LATENCY_MILLIS, 도착 시각(now)] 안으로 맞추고,
+     * 층이 움직이기 시작한 시각보다 앞으로는 당기지 않습니다.
+     */
+    static Instant judgedAt(Moving moving, Instant now, Instant pressedAt) {
+        Instant earliest = now.minusMillis(MAX_LATENCY_MILLIS);
+        if (earliest.isBefore(moving.startsAt())) {
+            earliest = moving.startsAt();
+        }
+        if (pressedAt.isBefore(earliest)) {
+            return earliest;
+        }
+        return pressedAt.isAfter(now) ? now : pressedAt;
+    }
+
+    /**
+     * 현재 차례인 참가자가 움직이는 층을 떨어뜨립니다.
+     * now는 요청이 도착한 서버 시각, pressedAt은 화면에서 누른 시각(서버 시계 기준)입니다.
+     * 위치는 judgedAt으로 고른 시각의 서버 계산값이며, 움직이는 중인지와 다음 층의 출발 시각은 도착 시각으로 정합니다.
      * 차례·시작 여부는 RoomService가 먼저 검사해 오류 코드로 알리며, 여기서는 규칙이 깨지지 않도록 한 번 더 막습니다.
      */
-    public void drop(String playerId, Instant now) {
+    public void drop(String playerId, Instant now, Instant pressedAt) {
         if (finished()) {
             throw new IllegalStateException("이미 끝난 판입니다.");
         }
@@ -167,7 +198,7 @@ public final class StackTowerMatch implements GameMatch<StackTowerState> {
         }
         int dropper = turn;
         Block top = tower.getLast();
-        double left = leftAt(moving, now);
+        double left = leftAt(moving, judgedAt(moving, now, pressedAt));
         double width = moving.width();
         double right = left + width;
         int level = moving.level();

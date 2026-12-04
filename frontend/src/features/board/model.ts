@@ -1,4 +1,4 @@
-import type { PlayerColor, Position } from './types.ts'
+import type { LineBoardState, PlayerColor, Position } from './types.ts'
 
 // 판 게임(오델로·오목·커넥트 4)이 함께 쓰는 화면 표시용 순수 함수 모음입니다.
 // 승패·착수 가능 여부 같은 규칙 판정은 백엔드가 수행합니다.
@@ -37,6 +37,54 @@ export function isBoardGrid(value: unknown, rows: number, cols = rows) {
   )
 }
 
+// 오목·커넥트 4의 공통 상태 형식을 검사합니다. 실제 승패나 줄의 연결 여부는 서버가 판정합니다.
+// 게임마다 다른 판 크기·승리한 줄 길이 조건을 받아, 종료·기권 검사를 한곳에서 유지합니다.
+export function isLineBoardState(
+  value: unknown,
+  {
+    rows,
+    cols = rows,
+    isWinningLength,
+    forfeit,
+  }: {
+    rows: number
+    cols?: number
+    isWinningLength: (length: number) => boolean
+    forfeit: boolean
+  },
+): value is LineBoardState {
+  if (!value || typeof value !== 'object') {
+    return false
+  }
+  const game = value as Partial<LineBoardState>
+  const isPosition = (position: unknown) => isBoardPosition(position, rows, cols)
+  if (
+    (game.status !== 'playing' && game.status !== 'finished') ||
+    !Number.isInteger(game.moveCount) ||
+    game.moveCount! < 0 ||
+    !isBoardGrid(game.board, rows, cols) ||
+    !Array.isArray(game.winningLine) ||
+    !game.winningLine.every(isPosition) ||
+    (game.lastMove !== null && !isPosition(game.lastMove))
+  ) {
+    return false
+  }
+  // 진행 중에는 차례만 있고, 기권 종료에는 승자만 있습니다.
+  if (game.status === 'playing') {
+    return isPlayerColor(game.currentTurn) && game.winner === null && game.winningLine.length === 0
+  }
+  if (forfeit) {
+    return game.currentTurn === null && isPlayerColor(game.winner) && game.winningLine.length === 0
+  }
+  // 정상 종료에서는 무승부의 빈 줄 또는 게임별 길이 조건을 만족한 승리한 줄을 받습니다.
+  return (
+    game.currentTurn === null &&
+    (game.winner === null
+      ? game.winningLine.length === 0
+      : isPlayerColor(game.winner) && isWinningLength(game.winningLine.length))
+  )
+}
+
 export type BoardOutcome = 'win' | 'lose' | 'draw'
 const RESULT_TITLE: Record<BoardOutcome, string> = {
   win: '승리했어요!',
@@ -50,7 +98,7 @@ export function boardResult(winner: PlayerColor | null, myColor: PlayerColor) {
   return { outcome, title: RESULT_TITLE[outcome] }
 }
 
-// 오목·커넥트 4 화면 상단의 한 줄 안내입니다. 결과 → 방 종료 → 내 연결 → 상대 연결 순으로 우선합니다.
+// 판 게임(오델로·오목·커넥트 4) 화면 상단의 한 줄 안내입니다. 결과 → 방 종료 → 내 연결 → 상대 연결 순으로 우선합니다.
 // 위 상황이 모두 아니면 게임마다 정한 진행 중 문구(차례 안내 등)를 보여 줍니다.
 export function turnBoardMessage({
   finished,

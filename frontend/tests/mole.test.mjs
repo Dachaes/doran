@@ -19,6 +19,7 @@ const game = {
     combo: 0,
     bestCombo: 0,
   })),
+  winnerPlayerId: null,
 }
 
 test('server clock drives countdown, duration, pause and deadline input lock', () => {
@@ -56,6 +57,23 @@ test('mole frames validate targets, players, dates and combo bounds', () => {
     { ...game, scores: [{ ...game.scores[0], combo: 3 }, game.scores[1]] },
   ])
     assert.equal(isMoleState(invalid, ids), false)
+})
+
+test('mole winners come from the server only after the game ends', () => {
+  const finished = { ...game, finished: true }
+  // 끝난 판은 승자(참가자) 또는 무승부(null)를 받습니다.
+  assert.equal(isMoleState(finished, ids), true)
+  assert.equal(isMoleState({ ...finished, winnerPlayerId: 'two' }, ids), true)
+  for (const invalid of [
+    // 진행 중인 판에는 승자가 없습니다.
+    { ...game, winnerPlayerId: 'one' },
+    // 참가자가 아닌 승자
+    { ...finished, winnerPlayerId: 'outsider' },
+  ])
+    assert.equal(isMoleState(invalid, ids), false)
+  // 승자 필드가 생기기 전의 예전 형식은 무승부로 잘못 보이지 않도록 거절합니다.
+  const { winnerPlayerId: _unused, ...legacy } = finished
+  assert.equal(isMoleState(legacy, ids), false)
 })
 
 test('room protocol accepts waiting and active mole rooms without an othello board', () => {

@@ -51,7 +51,7 @@ export function Board({
       className={styles.board}
       role="grid"
       aria-label="오델로 8 × 8 보드"
-      aria-describedby="board-instructions"
+      aria-describedby="othello-board-instructions"
     >
       {board.map((row, r) => (
         <div role="row" className={styles.row} key={r}>

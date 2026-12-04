@@ -26,4 +26,7 @@ export interface MoleState {
   finished: boolean
   holes: (MoleTarget | null)[]
   scores: MoleScore[]
+  // 서버가 정한 승자입니다. 진행 중이거나 동점(무승부)이면 null입니다(종·기억력·퐁과 같은 형식).
+  // 기권으로 끝난 판은 점수와 관계없이 기권하지 않은 참가자입니다.
+  winnerPlayerId: string | null
 }

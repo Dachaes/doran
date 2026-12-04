@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import type { GameProps } from '../room/game/types'
 import { LeaveButton } from '../room/components/LeaveButton'
+import { GameRules } from '../room/components/GameRules'
+import { isTypingOrInDialog } from '../room/game/keyboard'
 import { forfeitMessage } from '../room/forfeit/forfeit'
 import { ForfeitNotice } from '../room/forfeit/ForfeitNotice'
 import { SnakeBoard } from './components/SnakeBoard'
@@ -16,11 +18,6 @@ const PAD_BUTTONS: { direction: SnakeDirection; label: string; symbol: string }[
   { direction: 'RIGHT', label: '오른쪽으로', symbol: '▶' },
   { direction: 'DOWN', label: '아래로', symbol: '▼' },
 ]
-
-// 입력란에 글자를 쓰는 중에는 WASD를 방향으로 가로채지 않습니다.
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
 
 // 다른 게임과 같은 방 문맥을 받아 점수·안내·판·방향 입력·결과를 조합합니다.
 // 이동, 먹이, 충돌, 승패는 모두 서버가 보낸 최신 상태를 그대로 표시합니다.
@@ -57,7 +54,8 @@ export function SnakeGame({
       return
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || isTyping(event.target)) {
+      // 입력란에 글자를 쓰는 중이거나 확인창이 떠 있으면 방향키·WASD를 가로채지 않습니다.
+      if (event.altKey || event.ctrlKey || event.metaKey || isTypingOrInDialog(event.target)) {
         return
       }
       const direction = directionFromKey(event.key)
@@ -136,7 +134,7 @@ export function SnakeGame({
           {finishedActions}
         </section>
       )}
-      <details className={styles.rules}>
+      <GameRules>
         <summary>어떻게 하나요?</summary>
         <p>
           두 뱀이 {game.width}×{game.height} 판에서 {game.tickMillis / 1000}초마다 동시에 한 칸씩
@@ -150,11 +148,11 @@ export function SnakeGame({
           두 머리가 같은 칸으로 들어가거나 같은 순간에 함께 부딪히면, 먹은 먹이 수와 상관없이
           무승부예요.
         </p>
-      </details>
+      </GameRules>
       {!game.finished && (
         <>
           {forfeitAction}
-          <LeaveButton className={styles.leave} leaving={leaving} onLeave={onLeave} />
+          <LeaveButton leaving={leaving} onLeave={onLeave} />
         </>
       )}
     </main>

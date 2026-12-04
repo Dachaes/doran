@@ -22,7 +22,8 @@ import java.util.random.RandomGenerator;
 public final class MoleMatch implements GameMatch<MoleState> {
 
     // 숫자의 의미를 이름으로 표현해 규칙을 확인하거나 바꾸기 쉽게 합니다.
-    private static final int HOLE_COUNT = 16;
+    // 구멍 수는 방 서비스도 입력 위치 검사에 쓰므로 public입니다.
+    public static final int HOLE_COUNT = 16;
     private static final int COUNTDOWN_SECONDS = 3;
     private static final int GAME_SECONDS = 30;
     private static final int BASE_POINTS = 100;
@@ -40,6 +41,8 @@ public final class MoleMatch implements GameMatch<MoleState> {
     // 새 두더지를 만들 때마다 증가합니다. 같은 구멍에 나중에 나온 두더지와 구분하는 번호입니다.
     private int sequence;
     private boolean finished;
+    // 끝난 판의 승자입니다. 진행 중이거나 동점으로 끝나면 null입니다.
+    private String winnerPlayerId;
 
     // 난수 생성기를 외부에서 받으면 테스트에서 등장 위치를 재현할 수 있습니다.
     public MoleMatch(List<String> playerIds, RandomGenerator random) {
@@ -108,6 +111,7 @@ public final class MoleMatch implements GameMatch<MoleState> {
         if (!now.isBefore(endsAt)) {
             finished = true;
             Arrays.fill(holes, null);
+            winnerPlayerId = topScorer();
             return true;
         }
         if (now.isBefore(startsAt)) {
@@ -227,14 +231,37 @@ public final class MoleMatch implements GameMatch<MoleState> {
         return true;
     }
 
+    // 30초가 끝났을 때 점수가 가장 높은 참가자입니다. 최고 점수가 둘 이상이면 무승부(null)입니다.
+    private String topScorer() {
+        int best = scores
+            .values()
+            .stream()
+            .mapToInt(score -> score.score())
+            .max()
+            .orElse(0);
+        List<String> leaders = scores
+            .values()
+            .stream()
+            .filter(score -> score.score() == best)
+            .map(score -> score.playerId())
+            .toList();
+        return leaders.size() == 1 ? leaders.getFirst() : null;
+    }
+
     // 기권하면 남은 시간과 관계없이 바로 끝냅니다. 두더지를 모두 숨기고 일시정지 표시도 지웁니다.
-    // 두더지 잡기에는 승자 필드가 없으므로 기권한 사람은 방 응답(forfeitPlayerId)으로 알립니다.
+    // 점수와 관계없이 기권하지 않은 참가자가 이깁니다. 기권한 사람은 방 응답(forfeitPlayerId)으로도 알립니다.
     // 점수는 기권 시점 그대로 남겨 결과 화면에서 확인할 수 있게 합니다.
     @Override
     public void forfeit(String loserPlayerId, String loserColor) {
         finished = true;
         pausedAt = null;
         Arrays.fill(holes, null);
+        winnerPlayerId = scores
+            .keySet()
+            .stream()
+            .filter(id -> !id.equals(loserPlayerId))
+            .findFirst()
+            .orElse(null);
     }
 
     // 방 서비스가 게임 종료 여부를 읽을 때 사용합니다.
@@ -253,7 +280,8 @@ public final class MoleMatch implements GameMatch<MoleState> {
             pausedAt,
             finished,
             Collections.unmodifiableList(Arrays.asList(holes.clone())),
-            List.copyOf(scores.values())
+            List.copyOf(scores.values()),
+            winnerPlayerId
         );
     }
 }

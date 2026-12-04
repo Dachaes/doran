@@ -1,9 +1,5 @@
 import type { BellState } from './types.ts'
-
-const isDate = (value: unknown): value is string =>
-  typeof value === 'string' && Number.isFinite(Date.parse(value))
-const nonnegative = (value: unknown): value is number =>
-  Number.isSafeInteger(value) && (value as number) >= 0
+import { isCount, isDate } from '../room/model/validation.ts'
 
 // HTTP와 소켓에서 받은 상태를 같은 기준으로 검사합니다. 승자는 서버가 보낸 값만 사용합니다.
 // forfeitPlayerId가 있으면 기권으로 끝난 판입니다. 시작 전에도 끝날 수 있고, 종을 치지 않은 상대도 이깁니다.
@@ -50,7 +46,7 @@ export function isBellState(
         )
       }
       return (
-        nonnegative(result.elapsedMillis) &&
+        isCount(result.elapsedMillis) &&
         result.elapsedMillis < (game.targetSeconds! + 5) * 1000 &&
         result.errorMillis === Math.abs(result.elapsedMillis - game.targetSeconds! * 1000)
       )

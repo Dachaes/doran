@@ -22,10 +22,14 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
         "peach",
         "pineapple"
     );
+    // 과일마다 두 장씩 놓으므로 짝은 과일 수, 카드는 그 두 배입니다. 방 서비스도 카드 위치 검사에 씁니다.
+    public static final int PAIR_COUNT = FRUITS.size();
+    public static final int CARD_COUNT = PAIR_COUNT * 2;
+
     private final List<String> playerIds;
     private final List<String> deck = new ArrayList<>();
-    private final boolean[] matched = new boolean[16];
-    private final String[] revealedByPlayerIds = new String[16];
+    private final boolean[] matched = new boolean[CARD_COUNT];
+    private final String[] revealedByPlayerIds = new String[CARD_COUNT];
     private final int[] scores = new int[2];
     private final int startingPlayer;
     private int currentPlayer;
@@ -33,7 +37,7 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
     private int second = -1;
     private Instant hideAt;
     private Instant pausedAt;
-    private int remainingPairs = 8;
+    private int remainingPairs = PAIR_COUNT;
     // 기권으로 끝났을 때 이긴 참가자의 순번(0 또는 1)입니다. 기권이 없으면 -1입니다.
     private int forfeitWinner = -1;
 
@@ -61,6 +65,7 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
         return new MemoryMatch(playerIds, random, 1 - startingPlayer);
     }
 
+    // 판 안에서 차례를 확인할 때 쓰는 값입니다. 화면에 보내는 상태(snapshot)는 끝난 판이면 null로 바꿉니다.
     public String currentPlayerId() {
         return playerIds.get(currentPlayer);
     }
@@ -159,7 +164,8 @@ public final class MemoryMatch implements GameMatch<MemoryState> {
             List.copyOf(cards),
             List.of(new Score(playerIds.get(0), scores[0]), new Score(playerIds.get(1), scores[1])),
             playerIds.get(startingPlayer),
-            currentPlayerId(),
+            // 점프 업·스택 타워와 같이 끝난 판에는 차례가 없으므로 null을 보냅니다.
+            finished() ? null : currentPlayerId(),
             remainingPairs,
             resolving(),
             finished(),

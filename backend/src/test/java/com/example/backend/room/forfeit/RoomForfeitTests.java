@@ -107,13 +107,15 @@ class RoomForfeitTests {
     private static void assertGameFinished(RoomView view, String winnerId) {
         switch (GameType.fromId(view.gameType())) {
             case OTHELLO -> {
-                // 오델로는 승자 필드가 없으므로 종료 여부와 차례 정리만 확인합니다.
+                // 오델로는 오목·커넥트 4처럼 돌 색으로 승자를 나타냅니다. 첫 판의 방장은 흑입니다.
                 assertEquals("finished", view.othello().status());
+                assertEquals("black", view.othello().winner());
                 assertNull(view.othello().currentTurn());
                 assertNull(view.othello().passedPlayer());
             }
             case MOLE -> {
                 assertTrue(view.mole().finished());
+                assertEquals(winnerId, view.mole().winnerPlayerId());
                 assertNull(view.mole().pausedAt());
                 assertTrue(
                     view
