@@ -130,7 +130,11 @@ $opponent-head: #f2874b;
     background: var(--color-surface);
     color: var(--color-text);
     font-size: 1.1rem;
+    // 두 번 탭 확대를 막고, 길게 눌러도 화살표 글자가 선택되거나 메뉴·돋보기가 뜨지 않게 합니다.
     touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     // 누르는 동안 살짝 작아졌다가 떼면 원래 크기로 돌아와 눌렀다는 느낌을 줍니다.
     transition: transform 0.08s ease-out;
     &:enabled:active {

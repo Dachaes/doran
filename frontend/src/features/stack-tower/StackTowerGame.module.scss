@@ -162,8 +162,18 @@ $current: var(--color-primary);
   color: var(--color-on-primary);
   font-size: 1.05rem;
   font-weight: 700;
+  // 무대와 같이, 연속으로 누르는 동안 두 번 탭 확대·글자 선택·길게 누르기 메뉴가 끼어들지 않게 합니다.
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  // 누르는 동안 살짝 작아졌다가 떼면 원래 크기로 돌아와 눌렀다는 느낌을 줍니다.
+  transition: transform 0.08s ease-out;
   &:hover:not(:disabled) {
     background: var(--color-primary-hover);
+  }
+  &:enabled:active {
+    transform: scale(0.97);
   }
   &:disabled {
     opacity: 0.45;
@@ -193,5 +203,9 @@ $current: var(--color-primary);
 @media (prefers-reduced-motion: reduce) {
   .notices p {
     animation: none;
+  }
+  // 떨어뜨리기 버튼의 크기 변화도 부드럽게 늘이지 않고 바로 보여 줍니다.
+  .dropButton {
+    transition: none;
   }
 }
