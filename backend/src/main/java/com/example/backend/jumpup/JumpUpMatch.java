@@ -104,7 +104,7 @@ public final class JumpUpMatch implements GameMatch<JumpUpState> {
 
     /**
      * 현재 차례인 참가자의 점프 한 번을 처리합니다. chargeMillis는 0~MAX_CHARGE_MILLIS로 보정합니다.
-     * 차례·재생 중 여부는 RoomService가 먼저 검사해 오류 코드로 알리며, 여기서는 규칙이 깨지지 않도록 한 번 더 막습니다.
+     * 차례·재생 중 여부는 room/RoomGameInputs가 먼저 검사해 오류 코드로 알리며, 여기서는 규칙이 깨지지 않도록 한 번 더 막습니다.
      */
     public void jump(String playerId, JumpDirection direction, double chargeMillis, Instant now) {
         if (finished()) {

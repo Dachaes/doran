@@ -63,6 +63,7 @@ class RoomHttpTests {
         assertEquals(201, created.statusCode());
         var admission = json.readTree(created.body());
         String code = admission.path("room").path("code").asString();
+        String gameType = admission.path("room").path("gameType").asString();
         String hostToken = admission.path("token").asString();
         base += "/" + code;
         var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
@@ -78,10 +79,10 @@ class RoomHttpTests {
         var preview = json.readTree(call(hostDevice, "GET", base, null, null).body());
         assertFalse(preview.has("memory"));
         assertFalse(preview.has("cards"));
-        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
-        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        Runnable first = rooms.subscribe(code, gameType, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, gameType, guestToken, ignored -> {});
         try {
-            var state = rooms.state(code, hostToken);
+            var state = rooms.state(code, gameType, hostToken);
             String active = state
                 .memory()
                 .currentPlayerId()
@@ -124,6 +125,7 @@ class RoomHttpTests {
         assertEquals(201, created.statusCode());
         assertEquals("no-store", created.headers().firstValue("Cache-Control").orElseThrow());
         String code = field(created.body(), "code");
+        String gameType = field(created.body(), "gameType");
         String hostToken = field(created.body(), "token");
         // 공개 응답에 토큰이 섞이지 않는지 확인합니다.
         var preview = call(guestDevice, "GET", "/" + code, null, null);
@@ -142,10 +144,10 @@ class RoomHttpTests {
         assertNotEquals(hostToken, guestToken);
         readyAndStart("/" + code, hostToken, guestToken);
         // 이 테스트는 HTTP 계층을 검증하므로 서비스 구독으로 연결을 준비합니다. 소켓 자체는 별도 테스트합니다.
-        Runnable hostConnection = rooms.subscribe(code, hostToken, ignored -> {});
-        Runnable guestConnection = rooms.subscribe(code, guestToken, ignored -> {});
+        Runnable hostConnection = rooms.subscribe(code, gameType, hostToken, ignored -> {});
+        Runnable guestConnection = rooms.subscribe(code, gameType, guestToken, ignored -> {});
         try {
-            int revision = rooms.state(code, hostToken).revision();
+            int revision = rooms.state(code, gameType, hostToken).revision();
             // 정원 초과, 무인증 조회, 상대 차례 착수는 각각 적절한 HTTP 오류로 거절되어야 합니다.
             assertEquals(
                 409,
@@ -240,6 +242,7 @@ class RoomHttpTests {
             null
         );
         String code = field(created.body(), "code");
+        String gameType = field(created.body(), "gameType");
         String token = field(created.body(), "token");
         var lookup = call(guestDevice, "GET", "/api/rooms/" + code, null, null);
         assertEquals(200, lookup.statusCode());
@@ -275,6 +278,7 @@ class RoomHttpTests {
         assertEquals(201, created.statusCode());
         var mole = json.readTree(created.body());
         String code = mole.path("room").path("code").asString();
+        String gameType = mole.path("room").path("gameType").asString();
         String token = mole.path("token").asString();
         assertEquals("whack-a-mole", mole.path("room").path("gameType").asString());
         assertTrue(mole.path("room").path("othello").isNull());
@@ -306,7 +310,7 @@ class RoomHttpTests {
                 token
             ).statusCode()
         );
-        assertEquals("waiting", rooms.state(code, token).status());
+        assertEquals("waiting", rooms.state(code, gameType, token).status());
         assertEquals(
             201,
             call(
@@ -353,6 +357,7 @@ class RoomHttpTests {
         assertEquals(201, created.statusCode());
         var admission = json.readTree(created.body());
         String code = admission.path("room").path("code").asString();
+        String gameType = admission.path("room").path("gameType").asString();
         String token = admission.path("token").asString();
         assertEquals("timing-bell", admission.path("room").path("gameType").asString());
         var joined = call(
@@ -365,8 +370,8 @@ class RoomHttpTests {
         assertEquals(201, joined.statusCode());
         String guestToken = json.readTree(joined.body()).path("token").asString();
         readyAndStart(base + "/" + code, token, guestToken);
-        Runnable hostConnection = rooms.subscribe(code, token, ignored -> {});
-        Runnable guestConnection = rooms.subscribe(code, guestToken, ignored -> {});
+        Runnable hostConnection = rooms.subscribe(code, gameType, token, ignored -> {});
+        Runnable guestConnection = rooms.subscribe(code, gameType, guestToken, ignored -> {});
         try {
             String ringPath = base + "/" + code + "/rings";
             assertEquals(
@@ -407,6 +412,7 @@ class RoomHttpTests {
         var created = call(hostDevice, "POST", base, "{\"nickname\":\"pongHost\"}", null);
         assertEquals(201, created.statusCode());
         String code = field(created.body(), "code");
+        String gameType = field(created.body(), "gameType");
         String token = field(created.body(), "token");
         var joined = call(
             guestDevice,
@@ -417,9 +423,10 @@ class RoomHttpTests {
         );
         assertEquals(201, joined.statusCode());
         readyAndStart(base + "/" + code, token, field(joined.body(), "token"));
-        Runnable hostConnection = rooms.subscribe(code, token, ignored -> {});
+        Runnable hostConnection = rooms.subscribe(code, gameType, token, ignored -> {});
         Runnable guestConnection = rooms.subscribe(
             code,
+            gameType,
             field(joined.body(), "token"),
             ignored -> {}
         );
@@ -488,14 +495,15 @@ class RoomHttpTests {
             call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
         );
         String code = created.path("room").path("code").asString();
+        String gameType = created.path("room").path("gameType").asString();
         String hostToken = created.path("token").asString();
         base += "/" + code;
         var joined = call(guestDevice, "POST", base + "/players", "{\"nickname\":\"guest\"}", null);
         assertEquals(201, joined.statusCode());
         String guestToken = json.readTree(joined.body()).path("token").asString();
         readyAndStart(base, hostToken, guestToken);
-        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
-        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        Runnable first = rooms.subscribe(code, gameType, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, gameType, guestToken, ignored -> {});
         try {
             String option = "{\"allowDoubleThree\":true,\"gameNumber\":1}";
             assertEquals(
@@ -553,6 +561,7 @@ class RoomHttpTests {
             call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
         );
         String code = created.path("room").path("code").asString();
+        String gameType = created.path("room").path("gameType").asString();
         String hostToken = created.path("token").asString();
         assertTrue(created.path("room").path("snake").isNull());
         base += "/" + code;
@@ -560,8 +569,8 @@ class RoomHttpTests {
         assertEquals(201, joined.statusCode());
         String guestToken = json.readTree(joined.body()).path("token").asString();
         readyAndStart(base, hostToken, guestToken);
-        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
-        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        Runnable first = rooms.subscribe(code, gameType, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, gameType, guestToken, ignored -> {});
         try {
             String up = "{\"direction\":\"UP\",\"gameNumber\":1}";
             assertEquals(401, call(hostDevice, "PUT", base + "/direction", up, null).statusCode());
@@ -619,6 +628,7 @@ class RoomHttpTests {
             call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
         );
         String code = created.path("room").path("code").asString();
+        String gameType = created.path("room").path("gameType").asString();
         String hostToken = created.path("token").asString();
         assertTrue(created.path("room").path("connectFour").isNull());
         base += "/" + code;
@@ -628,10 +638,10 @@ class RoomHttpTests {
         var started = readyAndStart(base, hostToken, guestToken);
         assertEquals(6, started.path("connectFour").path("board").size());
         assertEquals(7, started.path("connectFour").path("board").get(0).size());
-        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
-        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        Runnable first = rooms.subscribe(code, gameType, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, gameType, guestToken, ignored -> {});
         try {
-            int revision = rooms.state(code, hostToken).revision();
+            int revision = rooms.state(code, gameType, hostToken).revision();
             String drop = "{\"col\":3,\"revision\":" + revision + "}";
             assertEquals(401, call(hostDevice, "POST", base + "/moves", drop, null).statusCode());
             assertEquals(
@@ -684,6 +694,7 @@ class RoomHttpTests {
             call(hostDevice, "POST", base, "{\"nickname\":\"host\"}", null).body()
         );
         String code = created.path("room").path("code").asString();
+        String gameType = created.path("room").path("gameType").asString();
         String hostToken = created.path("token").asString();
         assertTrue(created.path("room").path("jumpUp").isNull());
         base += "/" + code;
@@ -701,10 +712,10 @@ class RoomHttpTests {
         );
         // 다음 발판의 난수 시드는 응답에 담지 않습니다.
         assertFalse(started.toString().contains("seed"));
-        Runnable first = rooms.subscribe(code, hostToken, ignored -> {});
-        Runnable second = rooms.subscribe(code, guestToken, ignored -> {});
+        Runnable first = rooms.subscribe(code, gameType, hostToken, ignored -> {});
+        Runnable second = rooms.subscribe(code, gameType, guestToken, ignored -> {});
         try {
-            int revision = rooms.state(code, hostToken).revision();
+            int revision = rooms.state(code, gameType, hostToken).revision();
             String jump =
                 "{\"direction\":\"LEFT\",\"chargeMillis\":0,\"gameNumber\":1,\"revision\":" +
                 revision +

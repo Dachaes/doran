@@ -24,17 +24,18 @@ class OmokRoomTests {
     );
     private final Admission host = rooms.create("host", "omok");
     private final String code = host.room().code();
+    private final String gameType = host.room().gameType();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final List<RoomView> frames = new ArrayList<>();
 
     // 두 참가자를 실시간 연결 상태로 만듭니다. 반환값은 손님 연결을 끊는 함수입니다.
     private Runnable connect() {
-        rooms.subscribe(code, host.token(), frames::add);
-        return rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), frames::add);
+        return rooms.subscribe(code, gameType, guest.token(), ignored -> {});
     }
 
     private RoomView state() {
-        return rooms.state(code, host.token());
+        return rooms.state(code, gameType, host.token());
     }
 
     // 현재 흑 참가자의 토큰입니다. 재대결 후에는 흑백이 바뀌므로 매번 상태에서 찾습니다.
@@ -50,11 +51,16 @@ class OmokRoomTests {
     }
 
     private RoomView option(String token, Boolean allow, Integer gameNumber) {
-        return rooms.omokOptions(code, token, new OmokOptionsRequest(allow, gameNumber));
+        return rooms.omokOptions(code, gameType, token, new OmokOptionsRequest(allow, gameNumber));
     }
 
     private RoomView move(String color, int row, int col) {
-        return rooms.move(code, tokenOf(color), new MoveRequest(row, col, state().revision()));
+        return rooms.move(
+            code,
+            gameType,
+            tokenOf(color),
+            new MoveRequest(row, col, state().revision())
+        );
     }
 
     private String errorCode(Runnable action) {
@@ -104,7 +110,7 @@ class OmokRoomTests {
     void optionRequestsValidateInputGameNumberConnectionAndGameType() {
         Runnable disconnect = connect();
         for (var invalid : new Runnable[] {
-            () -> rooms.omokOptions(code, host.token(), null),
+            () -> rooms.omokOptions(code, gameType, host.token(), null),
             () -> option(host.token(), null, 1),
             () -> option(host.token(), true, null),
             () -> option(host.token(), true, 0),
@@ -123,6 +129,7 @@ class OmokRoomTests {
             assertThrows(RoomException.class, () ->
                 rooms.omokOptions(
                     othello.room().code(),
+                    othello.room().gameType(),
                     othello.token(),
                     new OmokOptionsRequest(true, 1)
                 )
@@ -131,7 +138,9 @@ class OmokRoomTests {
         // 오목 방에서는 다른 게임의 입력을 받지 않습니다.
         assertEquals(
             "WRONG_GAME",
-            errorCode(() -> rooms.selectCard(code, host.token(), new CardRequest(0, 1, 0)))
+            errorCode(() ->
+                rooms.selectCard(code, gameType, host.token(), new CardRequest(0, 1, 0))
+            )
         );
     }
 
@@ -141,20 +150,30 @@ class OmokRoomTests {
         assertEquals(
             "NOT_YOUR_TURN",
             errorCode(() ->
-                rooms.move(code, guest.token(), new MoveRequest(7, 7, state().revision()))
+                rooms.move(code, gameType, guest.token(), new MoveRequest(7, 7, state().revision()))
             )
         );
         // 판이 시작되기 전(대기실)의 버전과 서버가 보낸 적 없는 미래 버전은 오래된 입력입니다.
         assertEquals(
             "STALE_ROOM",
             errorCode(() ->
-                rooms.move(code, host.token(), new MoveRequest(7, 7, guest.room().revision() - 1))
+                rooms.move(
+                    code,
+                    gameType,
+                    host.token(),
+                    new MoveRequest(7, 7, guest.room().revision() - 1)
+                )
             )
         );
         assertEquals(
             "STALE_ROOM",
             errorCode(() ->
-                rooms.move(code, host.token(), new MoveRequest(7, 7, state().revision() + 1))
+                rooms.move(
+                    code,
+                    gameType,
+                    host.token(),
+                    new MoveRequest(7, 7, state().revision() + 1)
+                )
             )
         );
         // 흑: (7,5) (7,6) (5,7) (6,7)을 만든 뒤 (7,7)은 쌍삼입니다. 백은 멀리 둡니다.
@@ -190,12 +209,17 @@ class OmokRoomTests {
         assertEquals(
             "NOT_PLAYING",
             errorCode(() ->
-                rooms.move(code, guest.token(), new MoveRequest(9, 9, finished.revision()))
+                rooms.move(
+                    code,
+                    gameType,
+                    guest.token(),
+                    new MoveRequest(9, 9, finished.revision())
+                )
             )
         );
 
-        rooms.rematch(code, host.token(), new RematchRequest(1, true));
-        RoomView next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+        rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
+        RoomView next = rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true));
         assertEquals("playing", next.status());
         assertEquals(2, next.gameNumber());
         assertFalse(next.omok().allowDoubleThree());
@@ -216,7 +240,7 @@ class OmokRoomTests {
         assertEquals(
             "NOT_YOUR_TURN",
             errorCode(() ->
-                rooms.move(code, host.token(), new MoveRequest(7, 7, state().revision()))
+                rooms.move(code, gameType, host.token(), new MoveRequest(7, 7, state().revision()))
             )
         );
     }

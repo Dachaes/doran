@@ -54,18 +54,23 @@ class RoomSocketTests {
             assertEquals("waiting", black.next().path("room").path("status").asString());
             unrelated.authenticate(stranger.token());
             unrelated.next();
-            Admission guest = rooms.join(host.room().code(), "guest");
+            Admission guest = rooms.join(host.room().code(), host.room().gameType(), "guest");
             // 입장만으로는 시작하지 않습니다. 대기실 그대로 두 사람이 보여야 합니다.
             JsonNode joined = black.next().path("room");
             assertEquals("waiting", joined.path("status").asString());
             assertEquals(2, joined.path("players").size());
             // 상대의 준비와 방장의 시작도 같은 방 소켓으로 전달됩니다.
-            rooms.ready(host.room().code(), guest.token(), new ReadyRequest(true));
+            rooms.ready(
+                host.room().code(),
+                host.room().gameType(),
+                guest.token(),
+                new ReadyRequest(true)
+            );
             assertEquals(
                 guest.playerId(),
                 black.next().path("room").path("readyPlayerIds").get(0).asString()
             );
-            rooms.start(host.room().code(), host.token());
+            rooms.start(host.room().code(), host.room().gameType(), host.token());
             JsonNode started = black.next().path("room");
             assertEquals("playing", started.path("status").asString());
             assertTrue(started.path("readyPlayerIds").isEmpty());
@@ -73,9 +78,12 @@ class RoomSocketTests {
                 white.authenticate(guest.token());
                 white.next();
                 black.next(); // 상대의 소켓 인증 완료도 접속 상태 변경으로 전달됩니다.
-                int revision = rooms.state(host.room().code(), host.token()).revision();
+                int revision = rooms
+                    .state(host.room().code(), host.room().gameType(), host.token())
+                    .revision();
                 RoomView moved = rooms.move(
                     host.room().code(),
+                    host.room().gameType(),
                     host.token(),
                     new MoveRequest(2, 3, revision)
                 );
@@ -85,7 +93,7 @@ class RoomSocketTests {
                 assertNull(unrelated.messages.poll(150, TimeUnit.MILLISECONDS));
                 white.send("{\"type\":\"ping\"}");
                 assertEquals("pong", white.next().path("type").asString());
-                rooms.leave(host.room().code(), guest.token());
+                rooms.leave(host.room().code(), host.room().gameType(), guest.token());
                 assertEquals("closed", black.next().path("room").path("status").asString());
                 assertEquals("closed", white.next().path("room").path("status").asString());
                 assertEquals(1000, black.closed.get(3, TimeUnit.SECONDS));
@@ -152,16 +160,27 @@ class RoomSocketTests {
         Admission host = rooms.create("host", "othello");
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         // 이전 연결에서 둔 수가 연결 교체 뒤에도 보존되어야 합니다.
-        Runnable hostConnection = rooms.subscribe(host.room().code(), host.token(), ignored -> {});
+        Runnable hostConnection = rooms.subscribe(
+            host.room().code(),
+            host.room().gameType(),
+            host.token(),
+            ignored -> {}
+        );
         Runnable guestConnection = rooms.subscribe(
             host.room().code(),
+            host.room().gameType(),
             guest.token(),
             ignored -> {}
         );
         RoomView current = rooms.move(
             host.room().code(),
+            host.room().gameType(),
             host.token(),
-            new MoveRequest(2, 3, rooms.state(host.room().code(), host.token()).revision())
+            new MoveRequest(
+                2,
+                3,
+                rooms.state(host.room().code(), host.room().gameType(), host.token()).revision()
+            )
         );
         hostConnection.run();
         guestConnection.run();
@@ -170,7 +189,7 @@ class RoomSocketTests {
             assertEquals(1, black.next().path("room").path("othello").path("moveCount").asInt());
             white.authenticate(guest.token());
             JsonNode whiteInitial = white.next();
-            current = rooms.state(host.room().code(), host.token());
+            current = rooms.state(host.room().code(), host.room().gameType(), host.token());
             assertSnapshot(current, black.next());
             assertSnapshot(current, whiteInitial);
             Random random = new Random(42);
@@ -186,6 +205,7 @@ class RoomSocketTests {
                 Position move = moves.get(random.nextInt(moves.size()));
                 current = rooms.move(
                     host.room().code(),
+                    host.room().gameType(),
                     "black".equals(color) ? host.token() : guest.token(),
                     new MoveRequest(move.row(), move.col(), current.revision())
                 );
@@ -198,6 +218,7 @@ class RoomSocketTests {
             // 게임 종료 후에도 같은 소켓에서 동의·취소·다음 보드를 받아야 합니다.
             RoomView requested = rooms.rematch(
                 host.room().code(),
+                host.room().gameType(),
                 host.token(),
                 new RematchRequest(1, true)
             );
@@ -209,6 +230,7 @@ class RoomSocketTests {
             }
             RoomView cancelled = rooms.rematch(
                 host.room().code(),
+                host.room().gameType(),
                 host.token(),
                 new RematchRequest(1, false)
             );
@@ -216,6 +238,7 @@ class RoomSocketTests {
             assertSnapshot(cancelled, white.next());
             requested = rooms.rematch(
                 host.room().code(),
+                host.room().gameType(),
                 host.token(),
                 new RematchRequest(1, true)
             );
@@ -223,6 +246,7 @@ class RoomSocketTests {
             assertSnapshot(requested, white.next());
             RoomView restarted = rooms.rematch(
                 host.room().code(),
+                host.room().gameType(),
                 guest.token(),
                 new RematchRequest(1, true)
             );
@@ -272,9 +296,46 @@ class RoomSocketTests {
     }
 
     @Test
+    // 게임이 바뀌면 지난 게임 주소의 연결에도 바뀐 상태가 먼저 전송됩니다. 그 뒤 이 연결로 온 메시지는
+    // 처리와 같은 잠금 안에서 게임 종류를 확인해 GAME_TYPE_MISMATCH로 거절합니다. 브라우저는 둘 다 게임 변경으로 처리합니다.
+    void oldGameSocketReceivesTheChangeThenMismatchOnLaterMessages() throws Exception {
+        Admission host = rooms.create("changeHost", "othello");
+        String code = host.room().code();
+        String gameType = host.room().gameType();
+        Admission guest = RoomTestSupport.joinAndStart(rooms, host, "changeGuest");
+        try (Peer hostPeer = connect(code)) {
+            hostPeer.authenticate(host.token());
+            hostPeer.next();
+            // 상대 연결은 소켓 대신 구독으로 등록합니다. 게임 변경은 두 사람이 모두 연결되어 있어야 합니다.
+            rooms.subscribe(code, gameType, guest.token(), ignored -> {});
+            rooms.forfeit(code, gameType, guest.token(), new ForfeitRequest(1));
+            rooms.gameChange(code, gameType, host.token(), new GameChangeRequest(1, true));
+            rooms.confirmGameChange(
+                code,
+                gameType,
+                host.token(),
+                new GameChangeConfirmRequest(1, "omok")
+            );
+            hostPeer.send("{\"type\":\"ping\"}");
+
+            // 오류보다 먼저 바뀐 게임의 상태가 도착해야 합니다.
+            boolean sawChange = false;
+            JsonNode message = hostPeer.next();
+            while (!"error".equals(message.path("type").asString())) {
+                sawChange =
+                    sawChange || "omok".equals(message.path("room").path("gameType").asString());
+                message = hostPeer.next();
+            }
+            assertTrue(sawChange);
+            assertEquals("GAME_TYPE_MISMATCH", message.path("error").path("code").asString());
+        }
+    }
+
+    @Test
     void pongTickerPushesMatchingFramesToBothPlayersAndClosedRoomCanBeRecovered() throws Exception {
         Admission host = rooms.create("pongHost", "pong");
         String code = host.room().code();
+        String gameType = host.room().gameType();
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "pongGuest");
         try (
             Peer first = connectPath("/ws/games/pong/rooms/" + code);
@@ -304,15 +365,18 @@ class RoomSocketTests {
             second.send("{\"type\":\"paddle\",\"gameNumber\":1,\"targetX\":\"far\"}");
             second.send("{\"type\":\"paddle\",\"gameNumber\":1,\"targetX\":-50}");
             assertStillConnected(second);
-            assertEquals(400, rooms.state(code, guest.token()).pong().paddles().get(1).x());
-            rooms.leave(code, guest.token());
+            assertEquals(
+                400,
+                rooms.state(code, gameType, guest.token()).pong().paddles().get(1).x()
+            );
+            rooms.leave(code, gameType, guest.token());
             try (Peer recovered = connectPath("/ws/games/pong/rooms/" + code)) {
                 recovered.authenticate(host.token());
                 var closed = recovered.next().path("room");
                 assertEquals("closed", closed.path("status").asString());
                 assertEquals("left", closed.path("closeReason").asString());
                 assertEquals(
-                    json.valueToTree(rooms.state(code, host.token()).pong()),
+                    json.valueToTree(rooms.state(code, gameType, host.token()).pong()),
                     closed.path("pong")
                 );
             }
@@ -324,6 +388,7 @@ class RoomSocketTests {
         throws Exception {
         Admission host = rooms.create("snakeHost", "snake");
         String code = host.room().code();
+        String gameType = host.room().gameType();
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "snakeGuest");
         String path = "/ws/games/snake/rooms/" + code;
         try (Peer first = connectPath(path); Peer second = connectPath(path)) {
@@ -366,6 +431,7 @@ class RoomSocketTests {
     void steeringInputSentToAnotherGameIsIgnoredWithoutClosingTheSocket() throws Exception {
         Admission host = rooms.create("pongHost", "pong");
         String code = host.room().code();
+        String gameType = host.room().gameType();
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "pongGuest");
         try (Peer peer = connectPath("/ws/games/pong/rooms/" + code)) {
             peer.authenticate(guest.token());
@@ -391,6 +457,7 @@ class RoomSocketTests {
     void memorySocketsOnlyExposePublicCardsAndRestoreSelectionOnReconnect() throws Exception {
         Admission host = rooms.create("host", "card-match");
         String code = host.room().code();
+        String gameType = host.room().gameType();
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         String path = "/ws/games/card-match/rooms/" + code;
         try (Peer first = connectPath(path); Peer second = connectPath(path)) {
@@ -400,11 +467,11 @@ class RoomSocketTests {
             second.authenticate(guest.token());
             second.next();
             first.next();
-            var state = rooms.state(code, host.token());
+            var state = rooms.state(code, gameType, host.token());
             String active = state.memory().currentPlayerId().equals(host.playerId())
                 ? host.token()
                 : guest.token();
-            rooms.selectCard(code, active, new CardRequest(0, 1, state.revision()));
+            rooms.selectCard(code, gameType, active, new CardRequest(0, 1, state.revision()));
             var changed = first.next().path("room");
             assertEquals(changed, second.next().path("room"));
             assertTrue(changed.path("memory").path("cards").get(0).path("fruitId").isString());

@@ -19,21 +19,23 @@ class RoomRematchTests {
     private final RoomService rooms = new RoomService();
     private final Admission host = rooms.create("host", "othello");
     private final String code = host.room().code();
+    private final String gameType = host.room().gameType();
 
     @Test
     void onlyAuthenticatedPlayersCanVoteAfterTheGameEnds() {
         assertError("INVALID_SESSION", () ->
-            rooms.rematch(code, host.playerId(), new RematchRequest(1, true))
+            rooms.rematch(code, gameType, host.playerId(), new RematchRequest(1, true))
         );
         assertError("INVALID_SESSION", () ->
             rooms.rematch(
                 code,
+                gameType,
                 rooms.create("other", "othello").token(),
                 new RematchRequest(1, true)
             )
         );
         assertError("GAME_NOT_FINISHED", () ->
-            rooms.rematch(code, host.token(), new RematchRequest(1, true))
+            rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true))
         );
         for (RematchRequest input : new RematchRequest[] {
             null,
@@ -41,11 +43,13 @@ class RoomRematchTests {
             new RematchRequest(1, null),
             new RematchRequest(0, true),
         }) {
-            assertError("INVALID_REMATCH", () -> rooms.rematch(code, host.token(), input));
+            assertError("INVALID_REMATCH", () ->
+                rooms.rematch(code, gameType, host.token(), input)
+            );
         }
-        rooms.join(code, "guest");
+        rooms.join(code, gameType, "guest");
         assertError("GAME_NOT_FINISHED", () ->
-            rooms.rematch(code, host.token(), new RematchRequest(1, false))
+            rooms.rematch(code, gameType, host.token(), new RematchRequest(1, false))
         );
     }
 
@@ -53,7 +57,7 @@ class RoomRematchTests {
     void oneVoteCanBeCancelledAndTwoVotesRestartWithSwappedColors() {
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         RoomView finished = finishGame(guest);
-        RoomView waiting = rooms.rematch(code, host.token(), new RematchRequest(1, true));
+        RoomView waiting = rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
         assertEquals("finished", waiting.status());
         assertEquals(List.of(host.playerId()), waiting.rematchReadyPlayerIds());
         assertEquals(finished.revision() + 1, waiting.revision());
@@ -63,28 +67,38 @@ class RoomRematchTests {
         // 같은 동의의 재전송은 별도 투표나 버전 증가로 취급하지 않습니다.
         assertEquals(
             waiting.revision(),
-            rooms.rematch(code, host.token(), new RematchRequest(1, true)).revision()
+            rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true)).revision()
         );
-        RoomView cancelled = rooms.rematch(code, host.token(), new RematchRequest(1, false));
+        RoomView cancelled = rooms.rematch(
+            code,
+            gameType,
+            host.token(),
+            new RematchRequest(1, false)
+        );
         assertTrue(cancelled.rematchReadyPlayerIds().isEmpty());
         assertEquals(
             cancelled.revision(),
-            rooms.rematch(code, host.token(), new RematchRequest(1, false)).revision()
+            rooms.rematch(code, gameType, host.token(), new RematchRequest(1, false)).revision()
         );
-        rooms.rematch(code, guest.token(), new RematchRequest(1, true));
-        RoomView restarted = rooms.rematch(code, host.token(), new RematchRequest(1, true));
+        rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true));
+        RoomView restarted = rooms.rematch(
+            code,
+            gameType,
+            host.token(),
+            new RematchRequest(1, true)
+        );
         assertNewGame(restarted, 2);
         assertEquals("white", restarted.players().getFirst().color());
         assertEquals("black", restarted.players().get(1).color());
         assertEquals(host.playerId(), restarted.players().getFirst().playerId());
         assertEquals("host", restarted.players().getFirst().nickname());
         assertEquals(guest.playerId(), restarted.players().get(1).playerId());
-        assertEquals(restarted.revision(), rooms.state(code, guest.token()).revision());
+        assertEquals(restarted.revision(), rooms.state(code, gameType, guest.token()).revision());
         assertError("NOT_YOUR_TURN", () ->
-            rooms.move(code, host.token(), new MoveRequest(2, 3, restarted.revision()))
+            rooms.move(code, gameType, host.token(), new MoveRequest(2, 3, restarted.revision()))
         );
         assertDoesNotThrow(() ->
-            rooms.move(code, guest.token(), new MoveRequest(2, 3, restarted.revision()))
+            rooms.move(code, gameType, guest.token(), new MoveRequest(2, 3, restarted.revision()))
         );
     }
 
@@ -97,34 +111,39 @@ class RoomRematchTests {
             List<Callable<RoomView>> votes = List.of(
                 () -> {
                     barrier.await();
-                    return rooms.rematch(code, host.token(), new RematchRequest(1, true));
+                    return rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
                 },
                 () -> {
                     barrier.await();
-                    return rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+                    return rooms.rematch(
+                        code,
+                        gameType,
+                        guest.token(),
+                        new RematchRequest(1, true)
+                    );
                 }
             );
             for (var vote : executor.invokeAll(votes)) assertNotNull(vote.get());
         }
-        RoomView next = rooms.state(code, host.token());
+        RoomView next = rooms.state(code, gameType, host.token());
         assertNewGame(next, 2);
         assertEquals(finished.revision() + 2, next.revision());
         assertError("STALE_GAME", () ->
-            rooms.rematch(code, host.token(), new RematchRequest(1, true))
+            rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true))
         );
         assertError("STALE_GAME", () ->
-            rooms.rematch(code, guest.token(), new RematchRequest(1, false))
+            rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, false))
         );
         assertError("STALE_ROOM", () ->
-            rooms.move(code, guest.token(), new MoveRequest(2, 3, finished.revision()))
+            rooms.move(code, gameType, guest.token(), new MoveRequest(2, 3, finished.revision()))
         );
         // 다음 판까지 끝나더라도 이전 판의 지연 요청이 새 재대결 동의로 재사용되면 안 됩니다.
         finishGame(guest);
         assertError("STALE_GAME", () ->
-            rooms.rematch(code, host.token(), new RematchRequest(1, true))
+            rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true))
         );
-        rooms.rematch(code, host.token(), new RematchRequest(2, true));
-        RoomView third = rooms.rematch(code, guest.token(), new RematchRequest(2, true));
+        rooms.rematch(code, gameType, host.token(), new RematchRequest(2, true));
+        RoomView third = rooms.rematch(code, gameType, guest.token(), new RematchRequest(2, true));
         assertNewGame(third, 3);
         assertEquals("black", third.players().getFirst().color());
     }
@@ -133,18 +152,18 @@ class RoomRematchTests {
     void leavingDuringAcceptanceAlwaysClosesTheRoom() throws Exception {
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         finishGame(guest);
-        rooms.rematch(code, host.token(), new RematchRequest(1, true));
+        rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
         var barrier = new CyclicBarrier(2);
         try (var executor = Executors.newFixedThreadPool(2)) {
             var leave = executor.submit(() -> {
                 barrier.await();
-                rooms.leave(code, host.token());
+                rooms.leave(code, gameType, host.token());
                 return true;
             });
             var accept = executor.submit(() -> {
                 barrier.await();
                 try {
-                    rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+                    rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true));
                 } catch (RoomException exception) {
                     assertEquals("ROOM_CLOSED", exception.code());
                 }
@@ -153,9 +172,9 @@ class RoomRematchTests {
             assertTrue(leave.get());
             assertTrue(accept.get());
         }
-        assertEquals("closed", rooms.state(code, guest.token()).status());
+        assertEquals("closed", rooms.state(code, gameType, guest.token()).status());
         assertError("ROOM_CLOSED", () ->
-            rooms.rematch(code, guest.token(), new RematchRequest(1, true))
+            rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true))
         );
     }
 
@@ -164,15 +183,15 @@ class RoomRematchTests {
         // 순수 서비스 테스트에서 연결 수명을 대신 등록합니다. 다음 판에는 기존 연결을 그대로 씁니다.
         if (
             rooms
-                .state(code, host.token())
+                .state(code, gameType, host.token())
                 .presence()
                 .stream()
                 .anyMatch(player -> !player.connected())
         ) {
-            rooms.subscribe(code, host.token(), ignored -> {});
-            rooms.subscribe(code, guest.token(), ignored -> {});
+            rooms.subscribe(code, gameType, host.token(), ignored -> {});
+            rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         }
-        RoomView current = rooms.state(code, host.token());
+        RoomView current = rooms.state(code, gameType, host.token());
         while ("playing".equals(current.status())) {
             var game = current.othello();
             Player active = current
@@ -191,6 +210,7 @@ class RoomRematchTests {
                 if (!OthelloRules.flips(game.board(), game.currentTurn(), row, col).isEmpty()) {
                     current = rooms.move(
                         code,
+                        gameType,
                         token,
                         new MoveRequest(row, col, current.revision())
                     );

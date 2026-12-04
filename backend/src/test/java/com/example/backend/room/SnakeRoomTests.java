@@ -20,10 +20,11 @@ class SnakeRoomTests {
     private final RoomService rooms = new RoomService(clock);
     private final Admission host = rooms.create("host", "snake");
     private final String code = host.room().code();
+    private final String gameType = host.room().gameType();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
 
     private RoomView state() {
-        return rooms.state(code, host.token());
+        return rooms.state(code, gameType, host.token());
     }
 
     // 실제 스케줄러처럼 25ms 간격으로 시간을 흘리며 방을 진행합니다.
@@ -35,8 +36,8 @@ class SnakeRoomTests {
     }
 
     private void connect() {
-        rooms.subscribe(code, host.token(), ignored -> {});
-        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
     }
 
     private static SnakeState.Snake snakeOf(RoomView view, String playerId) {
@@ -63,12 +64,14 @@ class SnakeRoomTests {
         assertNull(state().pong());
         assertEquals(
             "INVALID_SESSION",
-            errorCode(() -> rooms.direction(code, "wrong", new DirectionRequest("UP", 1)))
+            errorCode(() -> rooms.direction(code, gameType, "wrong", new DirectionRequest("UP", 1)))
         );
         // 두 사람이 모두 연결되기 전에는 방향을 바꿀 수 없습니다.
         assertEquals(
             "PLAYER_DISCONNECTED",
-            errorCode(() -> rooms.direction(code, host.token(), new DirectionRequest("UP", 1)))
+            errorCode(() ->
+                rooms.direction(code, gameType, host.token(), new DirectionRequest("UP", 1))
+            )
         );
         connect();
         for (DirectionRequest invalid : new DirectionRequest[] {
@@ -82,19 +85,29 @@ class SnakeRoomTests {
         }) {
             assertEquals(
                 "INVALID_DIRECTION",
-                errorCode(() -> rooms.direction(code, host.token(), invalid))
+                errorCode(() -> rooms.direction(code, gameType, host.token(), invalid))
             );
         }
         assertEquals(
             "STALE_GAME",
-            errorCode(() -> rooms.direction(code, host.token(), new DirectionRequest("UP", 2)))
+            errorCode(() ->
+                rooms.direction(code, gameType, host.token(), new DirectionRequest("UP", 2))
+            )
         );
-        assertEquals("GAME_TYPE_MISMATCH", errorCode(() -> rooms.requireGameType(code, "pong")));
+        assertEquals(
+            "GAME_TYPE_MISMATCH",
+            errorCode(() -> rooms.state(code, "pong", host.token()))
+        );
         Admission other = rooms.create("other", "pong");
         assertEquals(
             "WRONG_GAME",
             errorCode(() ->
-                rooms.direction(other.room().code(), other.token(), new DirectionRequest("UP", 1))
+                rooms.direction(
+                    other.room().code(),
+                    other.room().gameType(),
+                    other.token(),
+                    new DirectionRequest("UP", 1)
+                )
             )
         );
         // 대기실(상대 미입장)도 진행 중이 아니므로 거절합니다.
@@ -104,6 +117,7 @@ class SnakeRoomTests {
             errorCode(() ->
                 rooms.direction(
                     waiting.room().code(),
+                    waiting.room().gameType(),
                     waiting.token(),
                     new DirectionRequest("UP", 1)
                 )
@@ -115,14 +129,15 @@ class SnakeRoomTests {
     void ticksPublishTheSameStateToBothPlayersAndOnlyTurnTheAuthenticatedSnake() {
         var hostFrames = new ArrayList<RoomView>();
         var guestFrames = new ArrayList<RoomView>();
-        rooms.subscribe(code, host.token(), hostFrames::add);
+        rooms.subscribe(code, gameType, host.token(), hostFrames::add);
         // 한 사람만 연결된 동안은 카운트다운이 흐르지 않습니다.
         tick(5000);
         assertEquals(SnakeMatch.COUNTDOWN_MILLIS, state().snake().countdownRemainingMillis());
-        rooms.subscribe(code, guest.token(), guestFrames::add);
+        rooms.subscribe(code, gameType, guest.token(), guestFrames::add);
         // 카운트다운 중에도 방향을 미리 정할 수 있습니다. 같은 요청을 반복해도 한 번만 예약됩니다.
         for (int i = 0; i < 10; i++) rooms.direction(
             code,
+            gameType,
             guest.token(),
             new DirectionRequest("UP", 1)
         );
@@ -149,22 +164,22 @@ class SnakeRoomTests {
     @Test
     void socketInputOnlyQueuesTheTurnAndIgnoresLateInputWithoutClosing() {
         // 두 사람이 연결되기 전 입력은 오류 없이 버립니다.
-        rooms.steerSnake(code, host.token(), new DirectionRequest("DOWN", 1));
+        rooms.steerSnake(code, gameType, host.token(), new DirectionRequest("DOWN", 1));
         var hostFrames = new ArrayList<RoomView>();
-        rooms.subscribe(code, host.token(), hostFrames::add);
-        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), hostFrames::add);
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         tick(SnakeMatch.COUNTDOWN_MILLIS + SnakeMatch.TICK_MILLIS);
         assertEquals(Direction.RIGHT, snakeOf(state(), host.playerId()).direction());
         // 입력은 방송하거나 버전을 올리지 않고, 다음 전진에서 반영됩니다.
         int frames = hostFrames.size();
         int revision = state().revision();
-        rooms.steerSnake(code, host.token(), new DirectionRequest("DOWN", 1));
+        rooms.steerSnake(code, gameType, host.token(), new DirectionRequest("DOWN", 1));
         assertEquals(frames, hostFrames.size());
         assertEquals(revision, state().revision());
         tick(SnakeMatch.TICK_MILLIS);
         assertEquals(Direction.DOWN, snakeOf(state(), host.playerId()).direction());
         // 지난 판 번호로 늦게 도착한 입력은 무시합니다.
-        rooms.steerSnake(code, host.token(), new DirectionRequest("LEFT", 2));
+        rooms.steerSnake(code, gameType, host.token(), new DirectionRequest("LEFT", 2));
         tick(SnakeMatch.TICK_MILLIS);
         assertEquals(Direction.DOWN, snakeOf(state(), host.playerId()).direction());
         // 형식이 잘못된 실시간 입력은 연결을 끊는 오류 대신 버립니다. 예약된 방향은 그대로입니다.
@@ -175,22 +190,24 @@ class SnakeRoomTests {
             new DirectionRequest("SIDEWAYS", 1),
             new DirectionRequest("LEFT", null),
         }) {
-            assertDoesNotThrow(() -> rooms.steerSnake(code, host.token(), invalid));
+            assertDoesNotThrow(() -> rooms.steerSnake(code, gameType, host.token(), invalid));
         }
         tick(SnakeMatch.TICK_MILLIS);
         assertEquals(Direction.DOWN, snakeOf(state(), host.playerId()).direction());
         // 방이 없거나 토큰이 틀린 것은 복구할 수 없으므로 실시간 입력에서도 오류로 알립니다.
         assertEquals(
             "INVALID_SESSION",
-            errorCode(() -> rooms.steerSnake(code, "wrong", new DirectionRequest("LEFT", 1)))
+            errorCode(() ->
+                rooms.steerSnake(code, gameType, "wrong", new DirectionRequest("LEFT", 1))
+            )
         );
     }
 
     @Test
     void lastDisconnectPausesAndResumePreservesTheBoardWithoutCatchingUp() {
-        rooms.subscribe(code, host.token(), ignored -> {});
-        Runnable old = rooms.subscribe(code, guest.token(), ignored -> {});
-        Runnable current = rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        Runnable old = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
+        Runnable current = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         // 같은 참가자의 이전 연결이 닫혀도 새 연결이 남아 있으면 계속 진행합니다.
         old.run();
         assertFalse(state().snake().paused());
@@ -202,9 +219,11 @@ class SnakeRoomTests {
         assertEquals(paused, state().snake());
         assertEquals(
             "PLAYER_DISCONNECTED",
-            errorCode(() -> rooms.direction(code, host.token(), new DirectionRequest("UP", 1)))
+            errorCode(() ->
+                rooms.direction(code, gameType, host.token(), new DirectionRequest("UP", 1))
+            )
         );
-        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         assertFalse(state().snake().paused());
         assertEquals(paused.snakes(), state().snake().snakes());
         assertEquals(paused.foods(), state().snake().foods());
@@ -216,7 +235,7 @@ class SnakeRoomTests {
     void crashFinishesTheRoomAndBothRematchVotesStartAFreshBoard() {
         connect();
         // 방장이 위로 꺾으면 위쪽 벽까지 6칸이라 아래쪽에 있는 손님보다 먼저 부딪힙니다.
-        rooms.direction(code, host.token(), new DirectionRequest("UP", 1));
+        rooms.direction(code, gameType, host.token(), new DirectionRequest("UP", 1));
         for (int i = 0; i < 400 && !state().snake().finished(); i++) tick(25);
         RoomView ended = state();
         assertEquals("finished", ended.status());
@@ -225,11 +244,13 @@ class SnakeRoomTests {
         assertFalse(snakeOf(ended, host.playerId()).alive());
         assertEquals(
             "NOT_PLAYING",
-            errorCode(() -> rooms.direction(code, guest.token(), new DirectionRequest("UP", 1)))
+            errorCode(() ->
+                rooms.direction(code, gameType, guest.token(), new DirectionRequest("UP", 1))
+            )
         );
-        rooms.rematch(code, host.token(), new RematchRequest(1, true));
+        rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
         assertEquals(ended.snake(), state().snake());
-        RoomView next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+        RoomView next = rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true));
         assertEquals(2, next.gameNumber());
         assertEquals("playing", next.status());
         assertTrue(next.revision() > ended.revision());
@@ -245,7 +266,9 @@ class SnakeRoomTests {
         assertNull(next.snake().winnerPlayerId());
         assertEquals(
             "STALE_GAME",
-            errorCode(() -> rooms.direction(code, guest.token(), new DirectionRequest("UP", 1)))
+            errorCode(() ->
+                rooms.direction(code, gameType, guest.token(), new DirectionRequest("UP", 1))
+            )
         );
         // 아무도 꺾지 않으면 두 뱀이 같은 틱에 맞은편 벽에 닿아 무승부로 끝납니다.
         for (int i = 0; i < 400 && !state().snake().finished(); i++) tick(25);
@@ -256,8 +279,8 @@ class SnakeRoomTests {
 
     @Test
     void timeoutAndExplicitLeaveKeepTheFinalBoardWithoutInventingAWinner() {
-        rooms.subscribe(code, host.token(), ignored -> {});
-        Runnable disconnect = rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        Runnable disconnect = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         tick(SnakeMatch.COUNTDOWN_MILLIS + SnakeMatch.TICK_MILLIS);
         disconnect.run();
         var paused = state().snake();
@@ -270,14 +293,21 @@ class SnakeRoomTests {
         assertFalse(state().snake().finished());
         assertEquals(
             "ROOM_CLOSED",
-            errorCode(() -> rooms.direction(code, host.token(), new DirectionRequest("UP", 1)))
+            errorCode(() ->
+                rooms.direction(code, gameType, host.token(), new DirectionRequest("UP", 1))
+            )
         );
         var other = rooms.create("other", "snake");
         RoomTestSupport.joinAndStart(rooms, other, "friend");
-        var before = rooms.state(other.room().code(), other.token()).snake();
-        rooms.leave(other.room().code(), other.token());
+        var before = rooms
+            .state(other.room().code(), other.room().gameType(), other.token())
+            .snake();
+        rooms.leave(other.room().code(), other.room().gameType(), other.token());
         tick(500);
-        assertEquals(before, rooms.state(other.room().code(), other.token()).snake());
+        assertEquals(
+            before,
+            rooms.state(other.room().code(), other.room().gameType(), other.token()).snake()
+        );
     }
 
     private static final class MutableClock extends Clock {

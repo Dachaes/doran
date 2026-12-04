@@ -78,6 +78,8 @@ public class RoomSocketHandler extends TextWebSocketHandler {
         }
         String[] path = socket.getUri().getPath().split("/");
         String code = path[path.length - 1];
+        // 모든 메시지가 이 게임 종류를 서비스에 넘깁니다. 서비스는 방의 게임 종류를 처리와 같은 잠금 안에서 확인합니다.
+        String gameType = path[3];
         try {
             var body = json.readTree(message.getPayload());
             String type = body.path("type").asString("");
@@ -86,20 +88,17 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                     connection.fail("INVALID_SESSION", "먼저 참가 인증이 필요합니다.", 401);
                     return;
                 }
-                // 주소의 게임 종류는 인증할 때 한 번만 확인합니다.
-                // 패들·방향 입력처럼 초당 수십 번 오는 메시지마다 서비스 잠금을 한 번 더 잡지 않게 합니다.
-                // 게임 변경으로 방의 게임 종류가 바뀌어도 이미 인증된 연결은 끊지 않습니다. 브라우저가 새 상태를 받고
-                // 새 게임 주소로 옮기며 다시 연결합니다. 입력 메시지는 서비스가 매번 방의 게임 종류를 다시 확인하므로
-                // 옛 주소의 연결로 다른 게임을 조작할 수는 없습니다.
-                rooms.requireGameType(code, path[3]);
                 String token = body.path("token").asString("");
-                // subscribe는 방이 바뀔 때 connection.state를 호출하도록 등록합니다.
+                // subscribe는 게임 종류·인증을 확인하고, 방이 바뀔 때 connection.state를 호출하도록 등록합니다.
                 // 반환된 Runnable은 나중에 run()을 호출하면 등록을 취소하는 정리 함수입니다.
-                Runnable unsubscribe = rooms.subscribe(code, token, connection::state);
+                // 게임 변경으로 방의 게임 종류가 바뀌면 이 연결에도 바뀐 상태가 먼저 전송되고, 브라우저는 그것을 보고
+                // 새 게임 주소로 옮기며 다시 연결합니다. 그 전에 이 연결로 온 메시지는 GAME_TYPE_MISMATCH로 거절되며,
+                // 브라우저는 이 오류도 게임 변경으로 처리합니다. 옛 주소의 연결로 다른 게임을 조작할 수는 없습니다.
+                Runnable unsubscribe = rooms.subscribe(code, gameType, token, connection::state);
                 connection.authenticated(token, unsubscribe);
             } else if ("ping".equals(type)) {
                 // 연결 확인 때도 만료/퇴장 여부를 검사합니다. 인증 토큰을 계속 재전송할 필요는 없습니다.
-                rooms.state(code, connection.token());
+                rooms.state(code, gameType, connection.token());
                 connection.heardFromClient();
                 connection.pong();
             } else if ("paddle".equals(type)) {
@@ -112,6 +111,7 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                     // 숫자가 아닌 값은 null로 넘깁니다. 서비스가 형식이 잘못된 입력으로 보고 오류 없이 버립니다.
                     rooms.steerPaddle(
                         code,
+                        gameType,
                         connection.token(),
                         new PaddleRequest(
                             targetX.isNumber() ? targetX.asDouble() : null,
@@ -128,6 +128,7 @@ public class RoomSocketHandler extends TextWebSocketHandler {
                     // 문자열이 아닌 값은 null로 넘깁니다. 서비스가 형식이 잘못된 입력으로 보고 오류 없이 버립니다.
                     rooms.steerSnake(
                         code,
+                        gameType,
                         connection.token(),
                         new DirectionRequest(
                             direction.isString() ? direction.asString() : null,

@@ -8,7 +8,7 @@ import java.util.Set;
  * "준비"나 "동의"를 누른 참가자 목록입니다. 한 방에서 두 가지 용도로 씁니다.
  * - 대기실 준비: 방장을 뺀 참가자가 "준비"를 누릅니다. 방장은 준비 대신 "시작"을 누릅니다.
  * - 재대결 동의: 끝난 판에서 두 참가자가 모두 동의하면 다음 판을 시작합니다.
- * 인증·방 상태 검사와 동시 요청 잠금은 RoomService가 담당합니다.
+ * 인증과 동시 요청 잠금은 RoomService가, 방 상태 검사는 RoomLifecycle(준비)·RoomNextGame(재대결)이 담당합니다.
  */
 public final class ReadyPlayers {
 

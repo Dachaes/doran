@@ -17,10 +17,11 @@ class PongRoomTests {
     private final RoomService rooms = new RoomService(clock);
     private final Admission host = rooms.create("host", "pong");
     private final String code = host.room().code();
+    private final String gameType = host.room().gameType();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
 
     private RoomView state() {
-        return rooms.state(code, host.token());
+        return rooms.state(code, gameType, host.token());
     }
 
     private void tick(long millis) {
@@ -29,8 +30,8 @@ class PongRoomTests {
     }
 
     private void connect() {
-        rooms.subscribe(code, host.token(), ignored -> {});
-        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
     }
 
     @Test
@@ -42,13 +43,13 @@ class PongRoomTests {
         assertEquals(
             "INVALID_SESSION",
             assertThrows(RoomException.class, () ->
-                rooms.paddle(code, "wrong", new PaddleRequest(500.0, 1))
+                rooms.paddle(code, gameType, "wrong", new PaddleRequest(500.0, 1))
             ).code()
         );
         assertEquals(
             "PLAYER_DISCONNECTED",
             assertThrows(RoomException.class, () ->
-                rooms.paddle(code, host.token(), new PaddleRequest(500.0, 1))
+                rooms.paddle(code, gameType, host.token(), new PaddleRequest(500.0, 1))
             ).code()
         );
         connect();
@@ -65,25 +66,32 @@ class PongRoomTests {
             assertEquals(
                 "INVALID_PADDLE",
                 assertThrows(RoomException.class, () ->
-                    rooms.paddle(code, host.token(), invalid)
+                    rooms.paddle(code, gameType, host.token(), invalid)
                 ).code()
             );
         }
         assertEquals(
             "STALE_GAME",
             assertThrows(RoomException.class, () ->
-                rooms.paddle(code, host.token(), new PaddleRequest(400.0, 2))
+                rooms.paddle(code, gameType, host.token(), new PaddleRequest(400.0, 2))
             ).code()
         );
         assertEquals(
             "GAME_TYPE_MISMATCH",
-            assertThrows(RoomException.class, () -> rooms.requireGameType(code, "othello")).code()
+            assertThrows(RoomException.class, () ->
+                rooms.state(code, "othello", host.token())
+            ).code()
         );
         Admission other = rooms.create("other", "othello");
         assertEquals(
             "WRONG_GAME",
             assertThrows(RoomException.class, () ->
-                rooms.paddle(other.room().code(), other.token(), new PaddleRequest(400.0, 1))
+                rooms.paddle(
+                    other.room().code(),
+                    other.room().gameType(),
+                    other.token(),
+                    new PaddleRequest(400.0, 1)
+                )
             ).code()
         );
     }
@@ -92,12 +100,13 @@ class PongRoomTests {
     void ticksPublishSameAuthoritativeStateAndOnlyMoveAuthenticatedPlayersPaddle() {
         var hostFrames = new ArrayList<RoomView>();
         var guestFrames = new ArrayList<RoomView>();
-        rooms.subscribe(code, host.token(), hostFrames::add);
+        rooms.subscribe(code, gameType, host.token(), hostFrames::add);
         tick(1000);
         assertEquals(1200, state().pong().serveRemainingMillis());
-        rooms.subscribe(code, guest.token(), guestFrames::add);
+        rooms.subscribe(code, gameType, guest.token(), guestFrames::add);
         for (int i = 0; i < 100; i++) rooms.paddle(
             code,
+            gameType,
             guest.token(),
             new PaddleRequest(800.0, 1)
         );
@@ -113,10 +122,10 @@ class PongRoomTests {
     @Test
     void socketInputOnlyChangesTargetAndIgnoresLateInputWithoutClosing() {
         // 두 사람이 연결되기 전 입력은 오류 없이 버립니다.
-        rooms.steerPaddle(code, host.token(), new PaddleRequest(700.0, 1));
+        rooms.steerPaddle(code, gameType, host.token(), new PaddleRequest(700.0, 1));
         var hostFrames = new ArrayList<RoomView>();
-        rooms.subscribe(code, host.token(), hostFrames::add);
-        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), hostFrames::add);
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         tick(20);
         assertEquals(400, state().pong().paddles().getFirst().x());
         // 입력은 방송하거나 버전을 올리지 않고, 다음 tick에 최신 목표로 한 번에 이동합니다.
@@ -124,6 +133,7 @@ class PongRoomTests {
         long revision = state().revision();
         for (int i = 0; i < 100; i++) rooms.steerPaddle(
             code,
+            gameType,
             guest.token(),
             new PaddleRequest(800.0, 1)
         );
@@ -134,7 +144,7 @@ class PongRoomTests {
         assertEquals(720, state().pong().paddles().getLast().x(), 1e-6);
         assertEquals(frames + 1, hostFrames.size());
         // 지난 판 번호로 늦게 도착한 입력은 무시합니다.
-        rooms.steerPaddle(code, guest.token(), new PaddleRequest(100.0, 2));
+        rooms.steerPaddle(code, gameType, guest.token(), new PaddleRequest(100.0, 2));
         tick(20);
         assertEquals(720, state().pong().paddles().getLast().x(), 1e-6);
         // 형식이 잘못된 실시간 입력은 연결을 끊는 오류 대신 버립니다. 목표·버전·방송 모두 그대로입니다.
@@ -146,7 +156,7 @@ class PongRoomTests {
             new PaddleRequest(801.0, 1),
             new PaddleRequest(400.0, null),
         }) {
-            assertDoesNotThrow(() -> rooms.steerPaddle(code, host.token(), invalid));
+            assertDoesNotThrow(() -> rooms.steerPaddle(code, gameType, host.token(), invalid));
         }
         assertEquals(before, state().revision());
         tick(20);
@@ -155,16 +165,16 @@ class PongRoomTests {
         assertEquals(
             "INVALID_SESSION",
             assertThrows(RoomException.class, () ->
-                rooms.steerPaddle(code, "wrong", new PaddleRequest(400.0, 1))
+                rooms.steerPaddle(code, gameType, "wrong", new PaddleRequest(400.0, 1))
             ).code()
         );
     }
 
     @Test
     void lastDisconnectPausesAndResumePreservesMatchWithoutElapsedCatchup() {
-        rooms.subscribe(code, host.token(), ignored -> {});
-        Runnable old = rooms.subscribe(code, guest.token(), ignored -> {});
-        Runnable current = rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        Runnable old = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
+        Runnable current = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         old.run();
         assertFalse(state().pong().paused());
         for (int i = 0; i < 100; i++) tick(20);
@@ -176,10 +186,10 @@ class PongRoomTests {
         assertEquals(
             "PLAYER_DISCONNECTED",
             assertThrows(RoomException.class, () ->
-                rooms.paddle(code, host.token(), new PaddleRequest(700.0, 1))
+                rooms.paddle(code, gameType, host.token(), new PaddleRequest(700.0, 1))
             ).code()
         );
-        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         assertFalse(state().pong().paused());
         assertEquals(paused.ball(), state().pong().ball());
         assertEquals(paused.paddles(), state().pong().paddles());
@@ -191,14 +201,14 @@ class PongRoomTests {
     @Test
     void sevenPointsAndBothRematchVotesResetMatchWithHostServingAndRejectOldInput() {
         connect();
-        rooms.paddle(code, guest.token(), new PaddleRequest(0.0, 1));
+        rooms.paddle(code, gameType, guest.token(), new PaddleRequest(0.0, 1));
         for (int i = 0; i < 2000 && !state().pong().finished(); i++) tick(20);
         RoomView ended = state();
         assertEquals("finished", ended.status());
         assertEquals(host.playerId(), ended.pong().winnerPlayerId());
-        rooms.rematch(code, host.token(), new RematchRequest(1, true));
+        rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
         assertEquals(ended.pong(), state().pong());
-        RoomView next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+        RoomView next = rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true));
         assertEquals(2, next.gameNumber());
         assertEquals("playing", next.status());
         assertTrue(next.revision() > ended.revision());
@@ -215,15 +225,15 @@ class PongRoomTests {
         assertEquals(
             "STALE_GAME",
             assertThrows(RoomException.class, () ->
-                rooms.paddle(code, guest.token(), new PaddleRequest(700.0, 1))
+                rooms.paddle(code, gameType, guest.token(), new PaddleRequest(700.0, 1))
             ).code()
         );
     }
 
     @Test
     void timeoutAndExplicitLeaveKeepFinalStateWithoutInventingWinner() {
-        rooms.subscribe(code, host.token(), ignored -> {});
-        Runnable disconnect = rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        Runnable disconnect = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         tick(20);
         disconnect.run();
         var paused = state().pong();
@@ -235,15 +245,20 @@ class PongRoomTests {
         assertEquals(
             "ROOM_CLOSED",
             assertThrows(RoomException.class, () ->
-                rooms.paddle(code, host.token(), new PaddleRequest(400.0, 1))
+                rooms.paddle(code, gameType, host.token(), new PaddleRequest(400.0, 1))
             ).code()
         );
         var other = rooms.create("other", "pong");
         RoomTestSupport.joinAndStart(rooms, other, "friend");
-        var before = rooms.state(other.room().code(), other.token()).pong();
-        rooms.leave(other.room().code(), other.token());
+        var before = rooms
+            .state(other.room().code(), other.room().gameType(), other.token())
+            .pong();
+        rooms.leave(other.room().code(), other.room().gameType(), other.token());
         tick(20);
-        assertEquals(before, rooms.state(other.room().code(), other.token()).pong());
+        assertEquals(
+            before,
+            rooms.state(other.room().code(), other.room().gameType(), other.token()).pong()
+        );
     }
 
     private static final class MutableClock extends Clock {

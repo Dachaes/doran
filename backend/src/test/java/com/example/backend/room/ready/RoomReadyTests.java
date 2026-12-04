@@ -29,7 +29,8 @@ class RoomReadyTests {
     void everyGameWaitsForReadyAndStartAfterTheSecondPlayerJoins(GameType type) {
         Admission host = rooms.create("host", type.id());
         String code = host.room().code();
-        Admission guest = rooms.join(code, "guest");
+        String gameType = host.room().gameType();
+        Admission guest = rooms.join(code, gameType, "guest");
 
         RoomView joined = guest.room();
         assertEquals("waiting", joined.status());
@@ -46,13 +47,13 @@ class RoomReadyTests {
         assertNull(joined.jumpUp());
         assertNull(joined.stackTower());
         // 정원이 찼으므로 대기실이라도 세 번째 사람은 들어올 수 없습니다.
-        assertError("ROOM_FULL", () -> rooms.join(code, "third"));
+        assertError("ROOM_FULL", () -> rooms.join(code, gameType, "third"));
 
-        RoomView ready = rooms.ready(code, guest.token(), new ReadyRequest(true));
+        RoomView ready = rooms.ready(code, gameType, guest.token(), new ReadyRequest(true));
         assertEquals("waiting", ready.status());
         assertEquals(List.of(guest.playerId()), ready.readyPlayerIds());
 
-        RoomView started = rooms.start(code, host.token());
+        RoomView started = rooms.start(code, gameType, host.token());
         assertEquals("playing", started.status());
         assertEquals(1, started.gameNumber());
         assertTrue(started.readyPlayerIds().isEmpty());
@@ -73,24 +74,25 @@ class RoomReadyTests {
     void onlyTheHostCanStartAndOnlyAfterEveryoneElseIsReady() {
         Admission host = rooms.create("host", "othello");
         String code = host.room().code();
-        assertError("NOT_ENOUGH_PLAYERS", () -> rooms.start(code, host.token()));
+        String gameType = host.room().gameType();
+        assertError("NOT_ENOUGH_PLAYERS", () -> rooms.start(code, gameType, host.token()));
 
-        Admission guest = rooms.join(code, "guest");
-        assertError("PLAYERS_NOT_READY", () -> rooms.start(code, host.token()));
-        assertError("NOT_HOST", () -> rooms.start(code, guest.token()));
+        Admission guest = rooms.join(code, gameType, "guest");
+        assertError("PLAYERS_NOT_READY", () -> rooms.start(code, gameType, host.token()));
+        assertError("NOT_HOST", () -> rooms.start(code, gameType, guest.token()));
         // 방장은 준비 대신 시작을 누릅니다.
         assertError("HOST_CANNOT_READY", () ->
-            rooms.ready(code, host.token(), new ReadyRequest(true))
+            rooms.ready(code, gameType, host.token(), new ReadyRequest(true))
         );
 
         // 준비했다가 취소하면 다시 시작할 수 없습니다.
-        rooms.ready(code, guest.token(), new ReadyRequest(true));
-        rooms.ready(code, guest.token(), new ReadyRequest(false));
-        assertError("PLAYERS_NOT_READY", () -> rooms.start(code, host.token()));
-        assertEquals("waiting", rooms.state(code, host.token()).status());
+        rooms.ready(code, gameType, guest.token(), new ReadyRequest(true));
+        rooms.ready(code, gameType, guest.token(), new ReadyRequest(false));
+        assertError("PLAYERS_NOT_READY", () -> rooms.start(code, gameType, host.token()));
+        assertEquals("waiting", rooms.state(code, gameType, host.token()).status());
 
-        rooms.ready(code, guest.token(), new ReadyRequest(true));
-        assertEquals("playing", rooms.start(code, host.token()).status());
+        rooms.ready(code, gameType, guest.token(), new ReadyRequest(true));
+        assertEquals("playing", rooms.start(code, gameType, host.token()).status());
     }
 
     @Test
@@ -98,25 +100,28 @@ class RoomReadyTests {
     void readyIsIdempotentAndValidatesTheRequest() {
         Admission host = rooms.create("host", "othello");
         String code = host.room().code();
-        Admission guest = rooms.join(code, "guest");
+        String gameType = host.room().gameType();
+        Admission guest = rooms.join(code, gameType, "guest");
         for (ReadyRequest input : new ReadyRequest[] { null, new ReadyRequest(null) }) {
-            assertError("INVALID_READY", () -> rooms.ready(code, guest.token(), input));
+            assertError("INVALID_READY", () -> rooms.ready(code, gameType, guest.token(), input));
         }
-        assertError("INVALID_SESSION", () -> rooms.ready(code, "wrong", new ReadyRequest(true)));
+        assertError("INVALID_SESSION", () ->
+            rooms.ready(code, gameType, "wrong", new ReadyRequest(true))
+        );
 
-        int before = rooms.state(code, host.token()).revision();
-        RoomView ready = rooms.ready(code, guest.token(), new ReadyRequest(true));
+        int before = rooms.state(code, gameType, host.token()).revision();
+        RoomView ready = rooms.ready(code, gameType, guest.token(), new ReadyRequest(true));
         assertEquals(before + 1, ready.revision());
         assertEquals(
             ready.revision(),
-            rooms.ready(code, guest.token(), new ReadyRequest(true)).revision()
+            rooms.ready(code, gameType, guest.token(), new ReadyRequest(true)).revision()
         );
-        RoomView cancelled = rooms.ready(code, guest.token(), new ReadyRequest(false));
+        RoomView cancelled = rooms.ready(code, gameType, guest.token(), new ReadyRequest(false));
         assertEquals(ready.revision() + 1, cancelled.revision());
         assertTrue(cancelled.readyPlayerIds().isEmpty());
         assertEquals(
             cancelled.revision(),
-            rooms.ready(code, guest.token(), new ReadyRequest(false)).revision()
+            rooms.ready(code, gameType, guest.token(), new ReadyRequest(false)).revision()
         );
     }
 
@@ -125,13 +130,16 @@ class RoomReadyTests {
     void readyAndStartAreRejectedOnceTheGameHasStarted() {
         Admission host = rooms.create("host", "whack-a-mole");
         String code = host.room().code();
-        Admission guest = rooms.join(code, "guest");
-        rooms.ready(code, guest.token(), new ReadyRequest(true));
-        RoomView started = rooms.start(code, host.token());
+        String gameType = host.room().gameType();
+        Admission guest = rooms.join(code, gameType, "guest");
+        rooms.ready(code, gameType, guest.token(), new ReadyRequest(true));
+        RoomView started = rooms.start(code, gameType, host.token());
 
-        assertError("NOT_WAITING", () -> rooms.start(code, host.token()));
-        assertError("NOT_WAITING", () -> rooms.ready(code, guest.token(), new ReadyRequest(false)));
-        assertEquals(started.revision(), rooms.state(code, host.token()).revision());
+        assertError("NOT_WAITING", () -> rooms.start(code, gameType, host.token()));
+        assertError("NOT_WAITING", () ->
+            rooms.ready(code, gameType, guest.token(), new ReadyRequest(false))
+        );
+        assertEquals(started.revision(), rooms.state(code, gameType, host.token()).revision());
     }
 
     @Test
@@ -141,14 +149,15 @@ class RoomReadyTests {
         for (int attempt = 0; attempt < 20; attempt++) {
             Admission host = rooms.create("host", "othello");
             String code = host.room().code();
-            Admission guest = rooms.join(code, "guest");
-            rooms.ready(code, guest.token(), new ReadyRequest(true));
+            String gameType = host.room().gameType();
+            Admission guest = rooms.join(code, gameType, "guest");
+            rooms.ready(code, gameType, guest.token(), new ReadyRequest(true));
             var barrier = new CyclicBarrier(2);
             try (var executor = Executors.newFixedThreadPool(2)) {
                 var start = executor.submit(() -> {
                     barrier.await();
                     try {
-                        rooms.start(code, host.token());
+                        rooms.start(code, gameType, host.token());
                         return true;
                     } catch (RoomException exception) {
                         assertEquals("PLAYERS_NOT_READY", exception.code());
@@ -158,7 +167,7 @@ class RoomReadyTests {
                 var cancel = executor.submit(() -> {
                     barrier.await();
                     try {
-                        rooms.ready(code, guest.token(), new ReadyRequest(false));
+                        rooms.ready(code, gameType, guest.token(), new ReadyRequest(false));
                         return true;
                     } catch (RoomException exception) {
                         assertEquals("NOT_WAITING", exception.code());
@@ -168,11 +177,11 @@ class RoomReadyTests {
                 // 정확히 한쪽만 성공하고, 방 상태도 성공한 쪽의 결과와 같아야 합니다.
                 boolean started = start.get();
                 assertNotEquals(started, cancel.get());
-                RoomView result = rooms.state(code, host.token());
+                RoomView result = rooms.state(code, gameType, host.token());
                 assertEquals(started ? "playing" : "waiting", result.status());
                 assertTrue(result.readyPlayerIds().isEmpty());
             }
-            rooms.leave(code, host.token());
+            rooms.leave(code, gameType, host.token());
         }
     }
 }

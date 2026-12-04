@@ -32,7 +32,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## API
 
-모든 방 API는 게임별 주소 `/api/games/{gameType}/rooms` 아래에 있습니다. `{gameType}`은 `othello`, `whack-a-mole`, `timing-bell`, `pong`, `card-match`, `omok`, `snake`, `connect-four`, `jump-up`, `stack-tower` 중 하나이며, 다른 게임의 방 코드로 요청하면 `404 GAME_TYPE_MISMATCH`로 거절합니다. 아래 표의 `…`는 `/api/games/{gameType}/rooms`입니다.
+모든 방 API는 게임별 주소 `/api/games/{gameType}/rooms` 아래에 있습니다. `{gameType}`은 `othello`, `whack-a-mole`, `timing-bell`, `pong`, `card-match`, `omok`, `snake`, `connect-four`, `jump-up`, `stack-tower` 중 하나이며, 다른 게임의 방 코드로 요청하면 `404 GAME_TYPE_MISMATCH`로 거절합니다. 이 확인은 각 요청의 실제 처리와 같은 서비스 잠금 안에서 하므로, 게임 변경 직후 처리되는 지난 게임 주소의 요청(준비·시작·퇴장 등)이 새 게임에 적용되지 않습니다. 아래 표의 `…`는 `/api/games/{gameType}/rooms`입니다.
 
 | 메서드 | 경로 | 내용 |
 | --- | --- | --- |
@@ -147,7 +147,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 ## 실시간 통신
 
-`/ws/games/{gameType}/rooms/{code}`는 같은 출처에서 연결하는 WebSocket 주소입니다. 게임 종류는 인증할 때 한 번 확인합니다. 토큰을 URL에 넣지 않고 연결 후 첫 JSON 메시지로 전달합니다.
+`/ws/games/{gameType}/rooms/{code}`는 같은 출처에서 연결하는 WebSocket 주소입니다. 인증·ping·입력 메시지마다 주소의 게임 종류를 처리와 같은 잠금 안에서 확인합니다. 게임이 바뀌면 이 연결에도 바뀐 상태가 먼저 전송되고, 그 뒤 이 연결로 온 메시지는 `GAME_TYPE_MISMATCH` 오류를 받습니다. 브라우저는 둘 다 게임 변경으로 보고 새 게임 주소로 다시 연결합니다. 토큰을 URL에 넣지 않고 연결 후 첫 JSON 메시지로 전달합니다.
 
 ```json
 { "type": "authenticate", "token": "입장 시 발급받은 참가 토큰" }
@@ -235,9 +235,9 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 
 `othello/`, `mole/`, `bell/`, `pong/`, `memory/`, `omok/`, `snake/`, `connectfour/`, `jumpup/`, `stacktower/`은 각 게임의 독립된 규칙 모듈입니다. 모든 모듈에서 `<Game>Match`가 한 판의 가변 상태와 규칙을 관리하고, `<Game>State`가 외부로 전달할 상태를 나타냅니다. HTTP나 Spring에 의존하지 않아 게임별로 단독 테스트할 수 있습니다. 오델로·오목·커넥트 4는 보드 계산을 각각 `OthelloRules`, `OmokRules`, `ConnectFourRules`에 추가로 분리합니다.
 
-`game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오델로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다. 턴제 판 게임(오델로·오목·커넥트 4)은 `game/TurnBoardMatch`(현재 차례·착수)를 구현하고 `GameType`의 `turnBoard`를 `true`로 둡니다. `RoomService.move`는 이 인터페이스만 사용하므로 새 턴제 게임을 추가해도 착수 코드를 바꾸지 않습니다. 두 표시가 맞는지는 `GameTypeTests`가 확인합니다. 세 게임의 공통 판 계산(복사·경계·줄 찾기)은 `game/board/BoardGrid`, 좌표는 `game/board/Position`에 있습니다.
+`game/GameMatch<State>`의 `tick`, `finished`, `snapshot`으로 시간·종료·상태 조회 방식을 통일합니다. 턴제인 오델로의 `tick`은 상태를 변경하지 않습니다. `game/GameType`은 URL의 게임 ID와 경기 생성 방법을 연결하며, 첫 입장과 재대결이 같은 생성 경로를 사용합니다. 턴제 판 게임(오델로·오목·커넥트 4)은 `game/TurnBoardMatch`(현재 차례·착수)를 구현하고 `GameType`의 `turnBoard`를 `true`로 둡니다. 착수 입력(`room/RoomGameInputs.move`)은 이 인터페이스만 사용하므로 새 턴제 게임을 추가해도 착수 코드를 바꾸지 않습니다. 두 표시가 맞는지는 `GameTypeTests`가 확인합니다. 세 게임의 공통 판 계산(복사·경계·줄 찾기)은 `game/board/BoardGrid`, 좌표는 `game/board/Position`에 있습니다.
 
-방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 인증·입력 계약 검증·잠금·연결·재대결·알림을 조합하고, `RoomGameTicker`는 두더지/벨/카드 80ms, 퐁 20ms, 뱀 25ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
+방에는 선택한 경기 객체 하나만 저장합니다. `RoomService`는 컨트롤러·소켓이 부르는 입구로 잠금·방 찾기·인증만 하고, 실제 처리는 흐름별 클래스에 맡깁니다(아래 폴더 목록 참고). `RoomGameTicker`는 두더지/벨/카드 80ms, 퐁 20ms, 뱀 25ms의 주기로 진행을 요청합니다. 모든 게임은 방 만료와 복귀 기한을 확인한 뒤 진행하며, 변경된 상태만 `revision`을 증가시켜 전송합니다.
 
 `RoomView.othello`, `mole`, `bell`, `pong`, `memory`, `omok`, `snake`, `connectFour`, `jumpUp`, `stackTower`은 각 게임의 상태이며 선택하지 않은 게임 필드와 대기실(`waiting`)의 모든 게임 필드는 `null`입니다. `snapshot`은 내부 배열·컬렉션을 복사해 외부 코드가 경기를 변경하지 못하게 합니다.
 
@@ -246,9 +246,16 @@ $env:Path = "$env:JAVA_HOME\bin;$env:Path"
 ## 폴더
 
 - `room/`: 방 컨트롤러, 서비스, API DTO, 오류 응답.
+- `room/RoomService`: 방 기능의 입구. 서비스 잠금 하나로 요청을 한 번에 하나씩 처리하고, 방을 찾아 참가 토큰을 확인한 뒤 아래 클래스에 넘깁니다. 아래 클래스는 스스로 잠그지 않으므로 이 잠금 안에서만 부릅니다.
+- `room/RoomRegistry`: 방 저장소. 방 코드 발급, 정원·IP별 생성 제한, 게임별 주소의 방 찾기, 유효 시간·보관 기한·복귀 기한에 따른 종료와 삭제, 게임별 주기 진행.
+- `room/RoomLifecycle`: 방 만들기·입장·대기실 준비·시작·실시간 연결·퇴장.
+- `room/RoomNextGame`: 기권·재대결·재대결 거절·게임 변경.
+- `room/RoomGameInputs`: 게임별 입력(착수·두더지·벨·패들·방향·카드·점프·층 떨어뜨리기·오목 규칙)의 입력 계약 검사와 방 상태 반영. 규칙 계산은 각 게임의 `Match`가 합니다.
+- `room/RoomPublisher`: 외부용 응답(`RoomView`·`Preview`) 만들기와 변경 알림. `room/RoomChecks`: 여러 클래스가 함께 쓰는 검사(판 번호·진행 상태·연결·게임 이름).
+- `room/Room`, `room/Member`: 서버 메모리의 방 상태와 토큰을 포함한 참가자. 응답으로 그대로 내보내지 않습니다.
 - `room/recovery/RoomPresence`: 참가자별 소켓 수명과 복귀 기한.
 - `room/recovery/RecoveryPolicy`, `RecoveryConfig`, `RoomRecoveryMonitor`: 복구 설정과 서버의 주기적인 기한 확인.
-- `room/rematch/RematchVotes`: 참가 ID별 재대결 동의·취소·전원 동의 확인. 방 전환과 잠금은 `RoomService`가 담당합니다.
+- `room/ready/ReadyPlayers`: 참가 ID별 대기실 준비·재대결 동의·전원 동의 확인. 방 전환은 `RoomLifecycle`·`RoomNextGame`이, 잠금은 `RoomService`가 담당합니다.
 - `room/realtime/RoomUpdates`: 방별 구독 등록·해제와 상태 알림.
 - `room/realtime/RoomSocketHandler`: 최초 인증, 메시지 분기, 연결 정리.
 - `room/realtime/RoomSocketConnection`: 기기별 전송 큐와 순차 전송.

@@ -27,7 +27,7 @@ class RoomServiceTests {
         assertEquals("민서", host.room().players().getFirst().nickname());
         assertEquals("black", host.room().players().getFirst().color());
         assertEquals(1, rooms.preview(host.room().code()).playerCount());
-        Admission guest = rooms.join(host.room().code(), "지훈");
+        Admission guest = rooms.join(host.room().code(), host.room().gameType(), "지훈");
         // 두 번째 참가자가 들어와도 준비·시작 전까지는 대기실에 머뭅니다.
         assertEquals("waiting", guest.room().status());
         assertTrue(guest.room().readyPlayerIds().isEmpty());
@@ -35,7 +35,10 @@ class RoomServiceTests {
         assertNotEquals(host.playerId(), guest.playerId());
         assertNotEquals(host.token(), guest.token());
         assertNotEquals(host.playerId(), host.token());
-        assertEquals(2, rooms.state(host.room().code(), host.token()).players().size());
+        assertEquals(
+            2,
+            rooms.state(host.room().code(), host.room().gameType(), host.token()).players().size()
+        );
     }
 
     @Test
@@ -59,10 +62,14 @@ class RoomServiceTests {
         Admission host = rooms.create("Player", "othello");
         assertEquals(
             "NICKNAME_TAKEN",
-            assertThrows(RoomException.class, () -> rooms.join(host.room().code(), "player")).code()
+            assertThrows(RoomException.class, () ->
+                rooms.join(host.room().code(), host.room().gameType(), "player")
+            ).code()
         );
         assertDoesNotThrow(() -> rooms.create("Player", "othello"));
-        assertDoesNotThrow(() -> rooms.join(host.room().code(), "다른이름"));
+        assertDoesNotThrow(() ->
+            rooms.join(host.room().code(), host.room().gameType(), "다른이름")
+        );
     }
 
     @Test
@@ -70,27 +77,28 @@ class RoomServiceTests {
     void simultaneousJoinsNeverAllowMoreThanTwoPlayers() throws Exception {
         Admission host = rooms.create("host", "othello");
         String code = host.room().code();
+        String gameType = host.room().gameType();
         try (var executor = Executors.newFixedThreadPool(2)) {
             List<Callable<Boolean>> requests = List.of(
-                () -> tryJoin(code, "guest1"),
-                () -> tryJoin(code, "guest2")
+                () -> tryJoin(code, gameType, "guest1"),
+                () -> tryJoin(code, gameType, "guest2")
             );
             var results = executor.invokeAll(requests);
             int admitted = 0;
             for (var result : results) if (result.get()) admitted++;
             assertEquals(1, admitted);
         }
-        assertEquals(2, rooms.state(code, host.token()).players().size());
+        assertEquals(2, rooms.state(code, gameType, host.token()).players().size());
         assertEquals(
             "ROOM_FULL",
-            assertThrows(RoomException.class, () -> rooms.join(code, "third")).code()
+            assertThrows(RoomException.class, () -> rooms.join(code, gameType, "third")).code()
         );
     }
 
     // 병렬 실행 결과를 성공/실패로 바꾸되, 실패 이유가 정원 초과인지도 확인하는 도우미입니다.
-    private boolean tryJoin(String code, String nickname) {
+    private boolean tryJoin(String code, String gameType, String nickname) {
         try {
-            rooms.join(code, nickname);
+            rooms.join(code, gameType, nickname);
             return true;
         } catch (RoomException exception) {
             assertEquals("ROOM_FULL", exception.code());
@@ -107,11 +115,13 @@ class RoomServiceTests {
             assertEquals(
                 "INVALID_SESSION",
                 assertThrows(RoomException.class, () ->
-                    rooms.state(first.room().code(), token)
+                    rooms.state(first.room().code(), first.room().gameType(), token)
                 ).code()
             );
         }
-        assertThrows(RoomException.class, () -> rooms.leave(first.room().code(), other.token()));
+        assertThrows(RoomException.class, () ->
+            rooms.leave(first.room().code(), first.room().gameType(), other.token())
+        );
         assertEquals("waiting", rooms.preview(first.room().code()).status());
     }
 
@@ -120,52 +130,54 @@ class RoomServiceTests {
     void serverEnforcesWaitingTurnRevisionAndLegalMoves() {
         Admission host = rooms.create("host", "othello");
         String code = host.room().code();
+        String gameType = host.room().gameType();
         assertEquals(
             "NOT_PLAYING",
             assertThrows(RoomException.class, () ->
-                rooms.move(code, host.token(), new MoveRequest(2, 3, 0))
+                rooms.move(code, gameType, host.token(), new MoveRequest(2, 3, 0))
             ).code()
         );
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         // 실제 연결이 있어야 게임할 수 있으므로 서비스 테스트에서도 두 구독을 먼저 등록합니다.
-        rooms.subscribe(code, host.token(), ignored -> {});
-        rooms.subscribe(code, guest.token(), ignored -> {});
-        int revision = rooms.state(code, host.token()).revision();
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
+        int revision = rooms.state(code, gameType, host.token()).revision();
         assertEquals(
             "NOT_YOUR_TURN",
             assertThrows(RoomException.class, () ->
-                rooms.move(code, guest.token(), new MoveRequest(2, 3, revision))
+                rooms.move(code, gameType, guest.token(), new MoveRequest(2, 3, revision))
             ).code()
         );
         assertEquals(
             "INVALID_MOVE",
             assertThrows(RoomException.class, () ->
-                rooms.move(code, host.token(), new MoveRequest(0, 0, revision))
+                rooms.move(code, gameType, host.token(), new MoveRequest(0, 0, revision))
             ).code()
         );
         assertEquals(
             "INVALID_MOVE",
             assertThrows(RoomException.class, () ->
-                rooms.move(code, host.token(), new MoveRequest(null, 3, revision))
+                rooms.move(code, gameType, host.token(), new MoveRequest(null, 3, revision))
             ).code()
         );
-        RoomView moved = rooms.move(code, host.token(), new MoveRequest(2, 3, revision));
+        RoomView moved = rooms.move(code, gameType, host.token(), new MoveRequest(2, 3, revision));
         assertEquals("white", moved.othello().currentTurn());
         assertEquals("black", moved.othello().board()[3][3]);
         assertEquals(revision + 1, moved.revision());
         assertEquals(
             "STALE_ROOM",
             assertThrows(RoomException.class, () ->
-                rooms.move(code, host.token(), new MoveRequest(2, 3, revision))
+                rooms.move(code, gameType, host.token(), new MoveRequest(2, 3, revision))
             ).code()
         );
         RoomView response = rooms.move(
             code,
+            gameType,
             guest.token(),
             new MoveRequest(2, 2, moved.revision())
         );
         assertEquals("black", response.othello().currentTurn());
-        assertEquals(2, rooms.state(code, host.token()).othello().moveCount());
+        assertEquals(2, rooms.state(code, gameType, host.token()).othello().moveCount());
     }
 
     @Test
@@ -175,32 +187,33 @@ class RoomServiceTests {
     void presenceOnlyUpdatesDoNotMakeMovesStale() {
         Admission host = rooms.create("host", "othello");
         String code = host.room().code();
+        String gameType = host.room().gameType();
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
-        rooms.subscribe(code, host.token(), ignored -> {});
-        Runnable guestSocket = rooms.subscribe(code, guest.token(), ignored -> {});
-        int seen = rooms.state(code, host.token()).revision();
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        Runnable guestSocket = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
+        int seen = rooms.state(code, gameType, host.token()).revision();
 
         guestSocket.run();
-        rooms.subscribe(code, guest.token(), ignored -> {});
-        int latest = rooms.state(code, host.token()).revision();
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
+        int latest = rooms.state(code, gameType, host.token()).revision();
         assertTrue(latest > seen);
 
         assertEquals(
             "STALE_ROOM",
             assertThrows(RoomException.class, () ->
-                rooms.move(code, host.token(), new MoveRequest(2, 3, latest + 1))
+                rooms.move(code, gameType, host.token(), new MoveRequest(2, 3, latest + 1))
             ).code()
         );
-        RoomView moved = rooms.move(code, host.token(), new MoveRequest(2, 3, seen));
+        RoomView moved = rooms.move(code, gameType, host.token(), new MoveRequest(2, 3, seen));
         assertEquals("white", moved.othello().currentTurn());
         assertEquals(
             "STALE_ROOM",
             assertThrows(RoomException.class, () ->
-                rooms.move(code, guest.token(), new MoveRequest(2, 2, latest))
+                rooms.move(code, gameType, guest.token(), new MoveRequest(2, 2, latest))
             ).code()
         );
-        rooms.move(code, guest.token(), new MoveRequest(2, 2, moved.revision()));
-        assertEquals(2, rooms.state(code, host.token()).othello().moveCount());
+        rooms.move(code, gameType, guest.token(), new MoveRequest(2, 2, moved.revision()));
+        assertEquals(2, rooms.state(code, gameType, host.token()).othello().moveCount());
     }
 
     @Test
@@ -211,7 +224,12 @@ class RoomServiceTests {
         assertNull(host.room().othello());
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         guest.room().othello().board()[0][0] = "white";
-        assertNull(rooms.state(host.room().code(), host.token()).othello().board()[0][0]);
+        assertNull(
+            rooms
+                .state(host.room().code(), host.room().gameType(), host.token())
+                .othello()
+                .board()[0][0]
+        );
     }
 
     @Test
@@ -220,15 +238,22 @@ class RoomServiceTests {
     void leavingClosesBothParticipantsAndInvalidatesTheInvite() {
         Admission host = rooms.create("host", "othello");
         Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
-        rooms.leave(host.room().code(), guest.token());
-        assertEquals("closed", rooms.state(host.room().code(), host.token()).status());
+        rooms.leave(host.room().code(), host.room().gameType(), guest.token());
+        assertEquals(
+            "closed",
+            rooms.state(host.room().code(), host.room().gameType(), host.token()).status()
+        );
         assertEquals(
             "INVALID_SESSION",
-            assertThrows(RoomException.class, () -> rooms.state(host.room().code(), "wrong")).code()
+            assertThrows(RoomException.class, () ->
+                rooms.state(host.room().code(), host.room().gameType(), "wrong")
+            ).code()
         );
         assertEquals(
             "ROOM_CLOSED",
-            assertThrows(RoomException.class, () -> rooms.join(host.room().code(), "next")).code()
+            assertThrows(RoomException.class, () ->
+                rooms.join(host.room().code(), host.room().gameType(), "next")
+            ).code()
         );
     }
 
@@ -246,7 +271,7 @@ class RoomServiceTests {
         assertEquals(
             "ROOM_EXPIRED",
             assertThrows(RoomException.class, () ->
-                expiring.state(host.room().code(), host.token())
+                expiring.state(host.room().code(), host.room().gameType(), host.token())
             ).code()
         );
     }
@@ -258,18 +283,21 @@ class RoomServiceTests {
         RoomService service = new RoomService(clock);
         Admission host = service.create("host", "othello");
         String code = host.room().code();
+        String gameType = host.room().gameType();
         Admission guest = RoomTestSupport.joinAndStart(service, host, "guest");
-        service.leave(code, guest.token());
+        service.leave(code, gameType, guest.token());
 
         clock.now = clock.now.plusSeconds(20 * 60 - 1);
         service.expireDisconnectedRooms();
-        assertEquals("closed", service.state(code, host.token()).status());
+        assertEquals("closed", service.state(code, gameType, host.token()).status());
 
         clock.now = clock.now.plusSeconds(1);
         service.expireDisconnectedRooms();
         assertEquals(
             "ROOM_NOT_FOUND",
-            assertThrows(RoomException.class, () -> service.state(code, host.token())).code()
+            assertThrows(RoomException.class, () ->
+                service.state(code, gameType, host.token())
+            ).code()
         );
     }
 
@@ -290,22 +318,31 @@ class RoomServiceTests {
         // 첫 방을 먼저 닫고, 1초 뒤 두 번째 방을 닫습니다. 정리 순서는 닫힌 시각 기준입니다.
         Admission first = created.get(0);
         Admission second = created.get(1);
-        service.leave(first.room().code(), first.token());
+        service.leave(first.room().code(), first.room().gameType(), first.token());
         clock.now = clock.now.plusSeconds(1);
-        service.leave(second.room().code(), second.token());
+        service.leave(second.room().code(), second.room().gameType(), second.token());
 
         assertDoesNotThrow(() -> service.create("next", "othello"));
         assertEquals(
             "ROOM_NOT_FOUND",
             assertThrows(RoomException.class, () ->
-                service.state(first.room().code(), first.token())
+                service.state(first.room().code(), first.room().gameType(), first.token())
             ).code()
         );
-        assertEquals("closed", service.state(second.room().code(), second.token()).status());
+        assertEquals(
+            "closed",
+            service.state(second.room().code(), second.room().gameType(), second.token()).status()
+        );
         // 열린 방은 정원 정리 대상이 아닙니다.
         assertEquals(
             "waiting",
-            service.state(created.get(2).room().code(), created.get(2).token()).status()
+            service
+                .state(
+                    created.get(2).room().code(),
+                    created.get(2).room().gameType(),
+                    created.get(2).token()
+                )
+                .status()
         );
     }
 
@@ -329,7 +366,7 @@ class RoomServiceTests {
 
         // 닫힌 방은 세지 않으므로 한 방을 나가면 한 자리가 생깁니다.
         Admission first = created.getFirst();
-        rooms.leave(first.room().code(), first.token());
+        rooms.leave(first.room().code(), first.room().gameType(), first.token());
         assertDoesNotThrow(() -> rooms.create("host", "othello", ip));
         assertThrows(RoomException.class, () -> rooms.create("host", "othello", ip));
     }

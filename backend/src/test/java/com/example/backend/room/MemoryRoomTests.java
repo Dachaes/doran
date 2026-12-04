@@ -35,16 +35,17 @@ class MemoryRoomTests {
     );
     private final Admission host = rooms.create("host", "card-match");
     private final String code = host.room().code();
+    private final String gameType = host.room().gameType();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final List<RoomView> frames = new ArrayList<>();
 
     private Runnable connect() {
-        rooms.subscribe(code, host.token(), frames::add);
-        return rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), frames::add);
+        return rooms.subscribe(code, gameType, guest.token(), ignored -> {});
     }
 
     private RoomView state() {
-        return rooms.state(code, host.token());
+        return rooms.state(code, gameType, host.token());
     }
 
     // 끝난 판은 차례(currentPlayerId)가 null입니다. 이때는 손님 토큰으로 보내 NOT_PLAYING 거절을 확인합니다.
@@ -56,6 +57,7 @@ class MemoryRoomTests {
         var current = state();
         return rooms.selectCard(
             code,
+            gameType,
             token(current.memory().currentPlayerId()),
             new CardRequest(index, current.gameNumber(), current.revision())
         );
@@ -73,7 +75,7 @@ class MemoryRoomTests {
             "PLAYER_DISCONNECTED",
             assertThrows(RoomException.class, () -> select(1)).code()
         );
-        disconnect = rooms.subscribe(code, guest.token(), ignored -> {});
+        disconnect = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         assertEquals(first.memory(), state().memory());
         var revealed = select(1);
         assertTrue(revealed.memory().resolving());
@@ -83,7 +85,7 @@ class MemoryRoomTests {
         clock.now = clock.now.plusSeconds(30);
         rooms.tickRooms(GameType.MEMORY);
         assertEquals(revealed.memory(), state().memory());
-        disconnect = rooms.subscribe(code, guest.token(), ignored -> {});
+        disconnect = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         clock.now = clock.now.plusMillis(599);
         rooms.tickRooms(GameType.MEMORY);
         assertEquals(revealed.memory(), state().memory());
@@ -106,7 +108,7 @@ class MemoryRoomTests {
         disconnect.run();
         clock.now = clock.now.plusSeconds(10);
         var recovered = new ArrayList<RoomView>();
-        rooms.subscribe(code, guest.token(), recovered::add);
+        rooms.subscribe(code, gameType, guest.token(), recovered::add);
         assertEquals(scored.memory(), recovered.getLast().memory());
     }
 
@@ -119,7 +121,7 @@ class MemoryRoomTests {
         assertEquals(
             "INVALID_SESSION",
             assertThrows(RoomException.class, () ->
-                rooms.selectCard(code, "wrong", new CardRequest(0, 1, revision))
+                rooms.selectCard(code, gameType, "wrong", new CardRequest(0, 1, revision))
             ).code()
         );
         for (var request : new CardRequest[] {
@@ -133,27 +135,27 @@ class MemoryRoomTests {
             assertEquals(
                 "INVALID_CARD",
                 assertThrows(RoomException.class, () ->
-                    rooms.selectCard(code, active, request)
+                    rooms.selectCard(code, gameType, active, request)
                 ).code()
             );
         }
         assertEquals(
             "NOT_YOUR_TURN",
             assertThrows(RoomException.class, () ->
-                rooms.selectCard(code, opponent, new CardRequest(0, 1, revision))
+                rooms.selectCard(code, gameType, opponent, new CardRequest(0, 1, revision))
             ).code()
         );
         assertEquals(
             "STALE_GAME",
             assertThrows(RoomException.class, () ->
-                rooms.selectCard(code, active, new CardRequest(0, 2, revision))
+                rooms.selectCard(code, gameType, active, new CardRequest(0, 2, revision))
             ).code()
         );
         select(0);
         assertEquals(
             "STALE_ROOM",
             assertThrows(RoomException.class, () ->
-                rooms.selectCard(code, active, new CardRequest(1, 1, revision))
+                rooms.selectCard(code, gameType, active, new CardRequest(1, 1, revision))
             ).code()
         );
         assertEquals("INVALID_CARD", assertThrows(RoomException.class, () -> select(0)).code());
@@ -161,10 +163,15 @@ class MemoryRoomTests {
         assertEquals(
             "WRONG_GAME",
             assertThrows(RoomException.class, () ->
-                rooms.selectCard(other.room().code(), other.token(), new CardRequest(0, 1, 0))
+                rooms.selectCard(
+                    other.room().code(),
+                    other.room().gameType(),
+                    other.token(),
+                    new CardRequest(0, 1, 0)
+                )
             ).code()
         );
-        rooms.leave(code, guest.token());
+        rooms.leave(code, gameType, guest.token());
         assertEquals("ROOM_CLOSED", assertThrows(RoomException.class, () -> select(1)).code());
         var closed = state();
         clock.now = clock.now.plusSeconds(1);
@@ -185,6 +192,7 @@ class MemoryRoomTests {
                     try {
                         rooms.selectCard(
                             code,
+                            gameType,
                             token(before.memory().currentPlayerId()),
                             new CardRequest(0, 1, before.revision())
                         );
@@ -242,9 +250,9 @@ class MemoryRoomTests {
         assertEquals(8, ended.memory().scores().stream().mapToInt(MemoryState.Score::score).sum());
         assertEquals("NOT_PLAYING", assertThrows(RoomException.class, () -> select(0)).code());
         assertEquals(ended.memory(), frames.getLast().memory());
-        var voted = rooms.rematch(code, host.token(), new RematchRequest(1, true));
+        var voted = rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
         assertEquals(ended.memory(), voted.memory());
-        var next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+        var next = rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true));
         assertEquals(2, next.gameNumber());
         assertEquals("playing", next.status());
         assertNotEquals(starter, next.memory().startingPlayerId());
@@ -262,7 +270,12 @@ class MemoryRoomTests {
         assertEquals(
             "STALE_GAME",
             assertThrows(RoomException.class, () ->
-                rooms.selectCard(code, host.token(), new CardRequest(0, 1, next.revision()))
+                rooms.selectCard(
+                    code,
+                    gameType,
+                    host.token(),
+                    new CardRequest(0, 1, next.revision())
+                )
             ).code()
         );
     }

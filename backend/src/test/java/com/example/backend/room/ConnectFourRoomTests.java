@@ -24,17 +24,18 @@ class ConnectFourRoomTests {
     );
     private final Admission host = rooms.create("host", "connect-four");
     private final String code = host.room().code();
+    private final String gameType = host.room().gameType();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final List<RoomView> frames = new ArrayList<>();
 
     // 두 참가자를 실시간 연결 상태로 만듭니다. 반환값은 손님 연결을 끊는 함수입니다.
     private Runnable connect() {
-        rooms.subscribe(code, host.token(), frames::add);
-        return rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), frames::add);
+        return rooms.subscribe(code, gameType, guest.token(), ignored -> {});
     }
 
     private RoomView state() {
-        return rooms.state(code, host.token());
+        return rooms.state(code, gameType, host.token());
     }
 
     // 해당 색 참가자의 토큰입니다. 재대결 후에는 흑백이 바뀌므로 매번 상태에서 찾습니다.
@@ -51,7 +52,12 @@ class ConnectFourRoomTests {
 
     // 커넥트 4는 열만 보냅니다. row는 null이어도 됩니다.
     private RoomView drop(String color, int col) {
-        return rooms.move(code, tokenOf(color), new MoveRequest(null, col, state().revision()));
+        return rooms.move(
+            code,
+            gameType,
+            tokenOf(color),
+            new MoveRequest(null, col, state().revision())
+        );
     }
 
     private String errorCode(Runnable action) {
@@ -84,6 +90,7 @@ class ConnectFourRoomTests {
         // 클라이언트가 row를 보내도 서버가 착지 행을 정합니다.
         RoomView second = rooms.move(
             code,
+            gameType,
             tokenOf("white"),
             new MoveRequest(0, 3, state().revision())
         );
@@ -99,7 +106,12 @@ class ConnectFourRoomTests {
         assertEquals(
             "NOT_YOUR_TURN",
             errorCode(() ->
-                rooms.move(code, guest.token(), new MoveRequest(null, 0, state().revision()))
+                rooms.move(
+                    code,
+                    gameType,
+                    guest.token(),
+                    new MoveRequest(null, 0, state().revision())
+                )
             )
         );
         // 판이 시작되기 전(대기실)의 버전과 서버가 보낸 적 없는 미래 버전은 오래된 입력입니다.
@@ -109,6 +121,7 @@ class ConnectFourRoomTests {
             errorCode(() ->
                 rooms.move(
                     code,
+                    gameType,
                     host.token(),
                     new MoveRequest(null, 0, guest.room().revision() - 1)
                 )
@@ -117,14 +130,31 @@ class ConnectFourRoomTests {
         assertEquals(
             "STALE_ROOM",
             errorCode(() ->
-                rooms.move(code, host.token(), new MoveRequest(null, 0, state().revision() + 1))
+                rooms.move(
+                    code,
+                    gameType,
+                    host.token(),
+                    new MoveRequest(null, 0, state().revision() + 1)
+                )
             )
         );
         for (var invalid : new Runnable[] {
-            () -> rooms.move(code, host.token(), null),
-            () -> rooms.move(code, host.token(), new MoveRequest(null, null, state().revision())),
-            () -> rooms.move(code, host.token(), new MoveRequest(null, 0, null)),
-            () -> rooms.move(code, host.token(), new MoveRequest(null, 7, state().revision())),
+            () -> rooms.move(code, gameType, host.token(), null),
+            () ->
+                rooms.move(
+                    code,
+                    gameType,
+                    host.token(),
+                    new MoveRequest(null, null, state().revision())
+                ),
+            () -> rooms.move(code, gameType, host.token(), new MoveRequest(null, 0, null)),
+            () ->
+                rooms.move(
+                    code,
+                    gameType,
+                    host.token(),
+                    new MoveRequest(null, 7, state().revision())
+                ),
         }) {
             assertEquals("INVALID_MOVE", errorCode(invalid));
         }
@@ -152,11 +182,15 @@ class ConnectFourRoomTests {
         connect();
         assertEquals(
             "WRONG_GAME",
-            errorCode(() -> rooms.selectCard(code, host.token(), new CardRequest(0, 1, 0)))
+            errorCode(() ->
+                rooms.selectCard(code, gameType, host.token(), new CardRequest(0, 1, 0))
+            )
         );
         assertEquals(
             "WRONG_GAME",
-            errorCode(() -> rooms.omokOptions(code, host.token(), new OmokOptionsRequest(true, 1)))
+            errorCode(() ->
+                rooms.omokOptions(code, gameType, host.token(), new OmokOptionsRequest(true, 1))
+            )
         );
     }
 
@@ -176,12 +210,17 @@ class ConnectFourRoomTests {
         assertEquals(
             "NOT_PLAYING",
             errorCode(() ->
-                rooms.move(code, guest.token(), new MoveRequest(null, 4, finished.revision()))
+                rooms.move(
+                    code,
+                    gameType,
+                    guest.token(),
+                    new MoveRequest(null, 4, finished.revision())
+                )
             )
         );
 
-        rooms.rematch(code, host.token(), new RematchRequest(1, true));
-        RoomView next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+        rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
+        RoomView next = rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true));
         assertEquals("playing", next.status());
         assertEquals(2, next.gameNumber());
         assertEquals(0, next.connectFour().moveCount());
@@ -199,7 +238,12 @@ class ConnectFourRoomTests {
         assertEquals(
             "NOT_YOUR_TURN",
             errorCode(() ->
-                rooms.move(code, host.token(), new MoveRequest(null, 0, state().revision()))
+                rooms.move(
+                    code,
+                    gameType,
+                    host.token(),
+                    new MoveRequest(null, 0, state().revision())
+                )
             )
         );
         assertEquals("black", drop("black", 0).connectFour().board()[5][0]);

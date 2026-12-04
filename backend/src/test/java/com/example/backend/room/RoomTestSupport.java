@@ -16,9 +16,10 @@ public final class RoomTestSupport {
     // 반환하는 Admission의 room은 시작 직후 상태입니다. 입장 시점의 대기실 상태가 아닙니다.
     public static Admission joinAndStart(RoomService rooms, Admission host, String nickname) {
         String code = host.room().code();
-        Admission guest = rooms.join(code, nickname);
-        rooms.ready(code, guest.token(), new ReadyRequest(true));
-        RoomView started = rooms.start(code, host.token());
+        String gameType = host.room().gameType();
+        Admission guest = rooms.join(code, gameType, nickname);
+        rooms.ready(code, gameType, guest.token(), new ReadyRequest(true));
+        RoomView started = rooms.start(code, gameType, host.token());
         return new Admission(started, guest.playerId(), guest.token());
     }
 }

@@ -17,16 +17,17 @@ class StackTowerRoomTests {
     private final RoomService rooms = new RoomService(clock);
     private final Admission host = rooms.create("host", "stack-tower");
     private final String code = host.room().code();
+    private final String gameType = host.room().gameType();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
 
     private RoomView state() {
-        return rooms.state(code, host.token());
+        return rooms.state(code, gameType, host.token());
     }
 
     // 두 참가자를 연결하고 틱을 돌려 첫 층의 출발 시각을 정한 뒤, 층이 움직이는 시각으로 시계를 옮깁니다.
     private void begin() {
-        rooms.subscribe(code, host.token(), ignored -> {});
-        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), ignored -> {});
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         rooms.tickRooms(com.example.backend.game.GameType.STACK_TOWER);
         clock.now = state().stackTower().moving().startsAt();
     }
@@ -63,30 +64,30 @@ class StackTowerRoomTests {
     void rejectsInvalidAndStaleRequests() {
         begin();
         String token = host.token();
-        assertEquals("INVALID_DROP", errorCode(() -> rooms.drop(code, token, null)));
+        assertEquals("INVALID_DROP", errorCode(() -> rooms.drop(code, gameType, token, null)));
         assertEquals(
             "INVALID_DROP",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(null, 0, null)))
+            errorCode(() -> rooms.drop(code, gameType, token, new DropRequest(null, 0, null)))
         );
         assertEquals(
             "INVALID_DROP",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(1, null, null)))
+            errorCode(() -> rooms.drop(code, gameType, token, new DropRequest(1, null, null)))
         );
         assertEquals(
             "INVALID_DROP",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(1, -1, null)))
+            errorCode(() -> rooms.drop(code, gameType, token, new DropRequest(1, -1, null)))
         );
         assertEquals(
             "INVALID_DROP",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(1, 0, -1L)))
+            errorCode(() -> rooms.drop(code, gameType, token, new DropRequest(1, 0, -1L)))
         );
         assertEquals(
             "STALE_GAME",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(2, 0, null)))
+            errorCode(() -> rooms.drop(code, gameType, token, new DropRequest(2, 0, null)))
         );
         assertEquals(
             "STALE_ROOM",
-            errorCode(() -> rooms.drop(code, token, new DropRequest(1, 3, null)))
+            errorCode(() -> rooms.drop(code, gameType, token, new DropRequest(1, 3, null)))
         );
         assertEquals(0, state().stackTower().dropCount());
     }
@@ -95,11 +96,14 @@ class StackTowerRoomTests {
     // 상대 차례의 입력과 층이 움직이기 전의 입력은 거절하고 판을 바꾸지 않습니다.
     void rejectsOutOfTurnAndBeforeTheBlockMoves() {
         begin();
-        assertEquals("NOT_YOUR_TURN", errorCode(() -> rooms.drop(code, guest.token(), request())));
+        assertEquals(
+            "NOT_YOUR_TURN",
+            errorCode(() -> rooms.drop(code, gameType, guest.token(), request()))
+        );
         clock.now = clock.now.minusMillis(1);
         assertEquals(
             "BLOCK_NOT_MOVING",
-            errorCode(() -> rooms.drop(code, host.token(), request()))
+            errorCode(() -> rooms.drop(code, gameType, host.token(), request()))
         );
         assertEquals(0, state().stackTower().dropCount());
     }
@@ -109,7 +113,7 @@ class StackTowerRoomTests {
     void dropStacksALayerAndPassesTheTurn() {
         begin();
         DropRequest first = request();
-        RoomView after = rooms.drop(code, host.token(), first);
+        RoomView after = rooms.drop(code, gameType, host.token(), first);
         StackTowerState game = after.stackTower();
         assertEquals(1, game.dropCount());
         assertEquals(guest.playerId(), game.currentPlayerId());
@@ -117,7 +121,10 @@ class StackTowerRoomTests {
         if (!game.finished()) {
             assertEquals(1, game.height());
         }
-        assertEquals("STALE_ROOM", errorCode(() -> rooms.drop(code, host.token(), first)));
+        assertEquals(
+            "STALE_ROOM",
+            errorCode(() -> rooms.drop(code, gameType, host.token(), first))
+        );
     }
 
     @Test
@@ -131,6 +138,7 @@ class StackTowerRoomTests {
         RoomView room = state();
         RoomView after = rooms.drop(
             code,
+            gameType,
             host.token(),
             new DropRequest(
                 room.gameNumber(),
@@ -145,8 +153,11 @@ class StackTowerRoomTests {
     // 판이 끝나면 더 떨어뜨릴 수 없습니다. 기권으로 끝낸 판도 마찬가지입니다.
     void finishedGameRejectsDrops() {
         begin();
-        rooms.forfeit(code, guest.token(), new ForfeitRequest(1));
-        assertEquals("NOT_PLAYING", errorCode(() -> rooms.drop(code, host.token(), request())));
+        rooms.forfeit(code, gameType, guest.token(), new ForfeitRequest(1));
+        assertEquals(
+            "NOT_PLAYING",
+            errorCode(() -> rooms.drop(code, gameType, host.token(), request()))
+        );
     }
 
     @Test
@@ -156,7 +167,12 @@ class StackTowerRoomTests {
         assertEquals(
             "WRONG_GAME",
             errorCode(() ->
-                rooms.drop(other.room().code(), other.token(), new DropRequest(1, 0, null))
+                rooms.drop(
+                    other.room().code(),
+                    other.room().gameType(),
+                    other.token(),
+                    new DropRequest(1, 0, null)
+                )
             )
         );
     }

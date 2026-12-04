@@ -31,17 +31,18 @@ class JumpUpRoomTests {
     );
     private final Admission host = rooms.create("host", "jump-up");
     private final String code = host.room().code();
+    private final String gameType = host.room().gameType();
     private final Admission guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
     private final List<RoomView> frames = new ArrayList<>();
 
     // 두 참가자를 실시간 연결 상태로 만듭니다. 반환값은 손님 연결을 끊는 함수입니다.
     private Runnable connect() {
-        rooms.subscribe(code, host.token(), frames::add);
-        return rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), frames::add);
+        return rooms.subscribe(code, gameType, guest.token(), ignored -> {});
     }
 
     private RoomView state() {
-        return rooms.state(code, host.token());
+        return rooms.state(code, gameType, host.token());
     }
 
     private String tokenOf(String playerId) {
@@ -57,6 +58,7 @@ class JumpUpRoomTests {
         assertNotNull(input, goal + " 입력이 있어야 합니다.");
         return rooms.jump(
             code,
+            gameType,
             tokenOf(game.currentPlayerId()),
             new JumpRequest(
                 input.direction().name(),
@@ -98,7 +100,7 @@ class JumpUpRoomTests {
         RoomView before = state();
         assertEquals(
             "NOT_YOUR_TURN",
-            errorCode(() -> rooms.jump(code, guest.token(), request("LEFT", 300.0)))
+            errorCode(() -> rooms.jump(code, gameType, guest.token(), request("LEFT", 300.0)))
         );
         RoomView after = state();
         assertEquals(before.revision(), after.revision());
@@ -123,12 +125,15 @@ class JumpUpRoomTests {
             new JumpRequest("LEFT", 100.0, 1, null),
             new JumpRequest("LEFT", 100.0, 1, -1),
         }) {
-            assertEquals("INVALID_JUMP", errorCode(() -> rooms.jump(code, host.token(), invalid)));
+            assertEquals(
+                "INVALID_JUMP",
+                errorCode(() -> rooms.jump(code, gameType, host.token(), invalid))
+            );
         }
         assertEquals(
             "STALE_GAME",
             errorCode(() ->
-                rooms.jump(code, host.token(), new JumpRequest("LEFT", 0.0, 2, revision))
+                rooms.jump(code, gameType, host.token(), new JumpRequest("LEFT", 0.0, 2, revision))
             )
         );
         // 판이 시작되기 전(대기실)의 버전과 서버가 보낸 적 없는 미래 버전은 오래된 입력입니다.
@@ -136,23 +141,33 @@ class JumpUpRoomTests {
         assertEquals(
             "STALE_ROOM",
             errorCode(() ->
-                rooms.jump(code, host.token(), new JumpRequest("LEFT", 0.0, 1, beforeStart))
+                rooms.jump(
+                    code,
+                    gameType,
+                    host.token(),
+                    new JumpRequest("LEFT", 0.0, 1, beforeStart)
+                )
             )
         );
         assertEquals(
             "STALE_ROOM",
             errorCode(() ->
-                rooms.jump(code, host.token(), new JumpRequest("LEFT", 0.0, 1, revision + 1))
+                rooms.jump(
+                    code,
+                    gameType,
+                    host.token(),
+                    new JumpRequest("LEFT", 0.0, 1, revision + 1)
+                )
             )
         );
         assertEquals(
             "INVALID_SESSION",
-            errorCode(() -> rooms.jump(code, "nope", request("LEFT", 0.0)))
+            errorCode(() -> rooms.jump(code, gameType, "nope", request("LEFT", 0.0)))
         );
         assertEquals(revision, state().revision());
 
         // 음수 시간은 최소 점프로 보정해 처리합니다.
-        RoomView clamped = rooms.jump(code, host.token(), request("LEFT", -500.0));
+        RoomView clamped = rooms.jump(code, gameType, host.token(), request("LEFT", -500.0));
         assertEquals(0, clamped.jumpUp().lastJump().chargeMillis());
         assertEquals(1, clamped.jumpUp().jumpCount());
         assertEquals(clamped.revision(), frames.getLast().revision());
@@ -164,7 +179,7 @@ class JumpUpRoomTests {
         if (current != null) {
             assertEquals(
                 "PLAYER_DISCONNECTED",
-                errorCode(() -> rooms.jump(code, tokenOf(current), request("RIGHT", 0.0)))
+                errorCode(() -> rooms.jump(code, gameType, tokenOf(current), request("RIGHT", 0.0)))
             );
         }
     }
@@ -180,11 +195,14 @@ class JumpUpRoomTests {
         clock.now = clock.now.plusMillis(duration - 1);
         assertEquals(
             "JUMP_IN_PROGRESS",
-            errorCode(() -> rooms.jump(code, host.token(), request("LEFT", 0.0)))
+            errorCode(() -> rooms.jump(code, gameType, host.token(), request("LEFT", 0.0)))
         );
         assertEquals(1, state().jumpUp().jumpCount());
         clock.now = clock.now.plusMillis(1);
-        assertEquals(2, rooms.jump(code, host.token(), request("LEFT", 0.0)).jumpUp().jumpCount());
+        assertEquals(
+            2,
+            rooms.jump(code, gameType, host.token(), request("LEFT", 0.0)).jumpUp().jumpCount()
+        );
     }
 
     @Test
@@ -202,7 +220,7 @@ class JumpUpRoomTests {
         clock.now = clock.now.plusSeconds(10);
         assertEquals(
             "NOT_YOUR_TURN",
-            errorCode(() -> rooms.jump(code, host.token(), request("LEFT", 0.0)))
+            errorCode(() -> rooms.jump(code, gameType, host.token(), request("LEFT", 0.0)))
         );
     }
 
@@ -217,11 +235,11 @@ class JumpUpRoomTests {
         assertNull(fell.forfeitPlayerId());
         assertEquals(
             "NOT_PLAYING",
-            errorCode(() -> rooms.jump(code, guest.token(), request("LEFT", 0.0)))
+            errorCode(() -> rooms.jump(code, gameType, guest.token(), request("LEFT", 0.0)))
         );
 
-        rooms.rematch(code, host.token(), new RematchRequest(1, true));
-        RoomView next = rooms.rematch(code, guest.token(), new RematchRequest(1, true));
+        rooms.rematch(code, gameType, host.token(), new RematchRequest(1, true));
+        RoomView next = rooms.rematch(code, gameType, guest.token(), new RematchRequest(1, true));
         assertEquals("playing", next.status());
         assertEquals(2, next.gameNumber());
         assertEquals(guest.playerId(), next.jumpUp().currentPlayerId());
@@ -234,7 +252,7 @@ class JumpUpRoomTests {
     // 기권은 자기 차례가 아니어도 할 수 있고, 기권한 사람이 집니다.
     void forfeitWorksOutOfTurn() {
         connect();
-        RoomView ended = rooms.forfeit(code, guest.token(), new ForfeitRequest(1));
+        RoomView ended = rooms.forfeit(code, gameType, guest.token(), new ForfeitRequest(1));
         assertEquals("finished", ended.status());
         assertEquals(guest.playerId(), ended.forfeitPlayerId());
         assertEquals("forfeit", ended.jumpUp().endReason());
@@ -248,7 +266,7 @@ class JumpUpRoomTests {
         assertEquals(
             "WRONG_GAME",
             errorCode(() ->
-                rooms.move(code, host.token(), new MoveRequest(0, 0, state().revision()))
+                rooms.move(code, gameType, host.token(), new MoveRequest(0, 0, state().revision()))
             )
         );
         Admission otherHost = rooms.create("other", "connect-four");
@@ -258,6 +276,7 @@ class JumpUpRoomTests {
             errorCode(() ->
                 rooms.jump(
                     otherHost.room().code(),
+                    otherHost.room().gameType(),
                     otherHost.token(),
                     new JumpRequest("LEFT", 0.0, 1, 0)
                 )

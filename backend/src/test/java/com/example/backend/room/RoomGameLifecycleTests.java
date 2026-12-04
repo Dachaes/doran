@@ -22,11 +22,12 @@ class RoomGameLifecycleTests {
         RoomService rooms = new RoomService(clock);
         var host = rooms.create("host", type.id());
         String code = host.room().code();
+        String gameType = host.room().gameType();
         var guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         var frames = new ArrayList<RoomView>();
-        rooms.subscribe(code, host.token(), frames::add);
-        Runnable disconnect = rooms.subscribe(code, guest.token(), ignored -> {});
-        RoomView started = rooms.state(code, host.token());
+        rooms.subscribe(code, gameType, host.token(), frames::add);
+        Runnable disconnect = rooms.subscribe(code, gameType, guest.token(), ignored -> {});
+        RoomView started = rooms.state(code, gameType, host.token());
 
         assertEquals(type == GameType.OTHELLO, started.othello() != null);
         assertEquals(type == GameType.MOLE, started.mole() != null);
@@ -40,12 +41,12 @@ class RoomGameLifecycleTests {
         assertEquals(type == GameType.STACK_TOWER, started.stackTower() != null);
 
         disconnect.run();
-        RoomView paused = rooms.state(code, host.token());
+        RoomView paused = rooms.state(code, gameType, host.token());
         clock.now = clock.now.plusSeconds(30);
         rooms.tickRooms(type);
-        assertEquals(paused.revision(), rooms.state(code, host.token()).revision());
-        rooms.subscribe(code, guest.token(), ignored -> {});
-        RoomView resumed = rooms.state(code, host.token());
+        assertEquals(paused.revision(), rooms.state(code, gameType, host.token()).revision());
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
+        RoomView resumed = rooms.state(code, gameType, host.token());
         assertEquals("playing", resumed.status());
         assertEquals(1, resumed.gameNumber());
         assertEquals(started.players(), resumed.players());
@@ -66,10 +67,11 @@ class RoomGameLifecycleTests {
         RoomService rooms = new RoomService(clock);
         var host = rooms.create("host", type.id());
         String code = host.room().code();
+        String gameType = host.room().gameType();
         var guest = RoomTestSupport.joinAndStart(rooms, host, "guest");
         var frames = new ArrayList<RoomView>();
-        rooms.subscribe(code, host.token(), frames::add);
-        rooms.subscribe(code, guest.token(), ignored -> {});
+        rooms.subscribe(code, gameType, host.token(), frames::add);
+        rooms.subscribe(code, gameType, guest.token(), ignored -> {});
         clock.now = host.room().expiresAt();
         rooms.tickRooms(type);
 

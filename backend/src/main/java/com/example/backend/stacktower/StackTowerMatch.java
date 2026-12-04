@@ -184,7 +184,7 @@ public final class StackTowerMatch implements GameMatch<StackTowerState> {
      * 현재 차례인 참가자가 움직이는 층을 떨어뜨립니다.
      * now는 요청이 도착한 서버 시각, pressedAt은 화면에서 누른 시각(서버 시계 기준)입니다.
      * 위치는 judgedAt으로 고른 시각의 서버 계산값이며, 움직이는 중인지와 다음 층의 출발 시각은 도착 시각으로 정합니다.
-     * 차례·시작 여부는 RoomService가 먼저 검사해 오류 코드로 알리며, 여기서는 규칙이 깨지지 않도록 한 번 더 막습니다.
+     * 차례·시작 여부는 room/RoomGameInputs가 먼저 검사해 오류 코드로 알리며, 여기서는 규칙이 깨지지 않도록 한 번 더 막습니다.
      */
     public void drop(String playerId, Instant now, Instant pressedAt) {
         if (finished()) {
