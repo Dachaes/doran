@@ -12,6 +12,7 @@ import { useDropPlayback } from './hooks/useDropPlayback'
 import { useFrameClock } from './hooks/useFrameClock'
 import {
   STAGE_HEIGHT,
+  blockDrawTime,
   stackTowerNotice,
   stackTowerResult,
   isMovingNow,
@@ -49,7 +50,7 @@ export function StackTowerGame({
   // 연결된 진행 중 판에서 내 차례이고 층이 움직이는 중일 때만 떨어뜨릴 수 있습니다. 서버도 같은 조건을 다시 확인합니다.
   const myTurn = game.currentPlayerId === session.playerId
   const canDrop = playing && !leaving && myTurn && isMovingNow(game.moving, serverNow)
-  const { drop, pending, error } = useStackTowerInput(
+  const { drop, pending, error, held } = useStackTowerInput(
     room,
     session,
     game.dropCount,
@@ -136,9 +137,10 @@ export function StackTowerGame({
         className={styles.stageWrap}
         style={{ '--stage-ratio': game.world.width / STAGE_HEIGHT } as CSSProperties}
       >
+        {/* 누른 뒤 결과를 기다리는 동안에는 누른 순간의 시각으로 그려 층이 그 자리에 멈춰 보이게 합니다. */}
         <StackTowerStage
           game={game}
-          serverNow={serverNow}
+          serverNow={blockDrawTime(held, game.dropCount, serverNow)}
           elapsed={elapsed}
           labelOf={labelOf}
           enabled={canDrop && !pending}
@@ -154,7 +156,18 @@ export function StackTowerGame({
         type="button"
         className={styles.dropButton}
         disabled={!canDrop || pending}
-        onClick={() => void drop()}
+        onPointerDown={event => {
+          // 누르는 순간 떨어뜨립니다. 손을 뗄 때 오는 click을 기다리면 그만큼 늦은 위치로 판정됩니다.
+          if (event.button === 0) {
+            void drop()
+          }
+        }}
+        onClick={event => {
+          // 키보드와 보조 기술의 클릭만 처리합니다. 포인터 뒤에 이어지는 클릭은 이미 보낸 입력이라 다시 보내지 않습니다.
+          if (event.detail === 0) {
+            void drop()
+          }
+        }}
       >
         {myTurn && !result ? '떨어뜨리기' : '상대 차례'}
       </button>

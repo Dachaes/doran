@@ -196,6 +196,20 @@ export function movingLeft(moving: StackTowerMoving, serverNow: number) {
   return moving.minLeft + fraction * (moving.maxLeft - moving.minLeft)
 }
 
+// 떨어뜨리기를 누른 뒤 서버 결과를 기다리는 동안의 기록입니다.
+// dropCount는 누를 때 화면이 본 떨어뜨린 횟수, pressedAt은 누른 순간의 서버 기준 시각(밀리초)입니다.
+export interface HeldDrop {
+  dropCount: number
+  pressedAt: number
+}
+
+// 움직이는 층을 그릴 서버 기준 시각입니다.
+// 누른 뒤 결과가 아직 오지 않았으면(떨어뜨린 횟수가 그대로면) 누른 시각을 돌려줘 층이 누른 자리에 멈춰 보이게 합니다.
+// 이렇게 하지 않으면 요청이 오가는 동안 층이 계속 움직이다가 결과가 온 뒤 누른 자리로 되돌아가 늦게 반응하는 것처럼 보입니다.
+// 화면 표현만 바꿀 뿐 판정은 서버가 같은 누른 시각으로 합니다. 결과가 오면(횟수가 바뀌면) 다시 지금 시각으로 그립니다.
+export const blockDrawTime = (held: HeldDrop | null, dropCount: number, serverNow: number) =>
+  held !== null && held.dropCount === dropCount ? held.pressedAt : serverNow
+
 // 층이 움직이는 중이라 지금 떨어뜨릴 수 있는지입니다. 서버도 같은 조건을 다시 확인합니다.
 export const isMovingNow = (moving: StackTowerMoving | null, serverNow: number) =>
   moving !== null && moving.startsAt !== null && serverNow >= Date.parse(moving.startsAt)

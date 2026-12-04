@@ -114,7 +114,18 @@ export function SnakeGame({
             className={styles[`pad${button.direction}`]}
             aria-label={button.label}
             disabled={!enabled}
-            onClick={() => turn(button.direction)}
+            onPointerDown={event => {
+              // 누르는 순간 방향을 보냅니다. 손을 뗄 때 오는 click을 기다리면 그 시간만큼 늦게 꺾입니다.
+              if (event.button === 0) {
+                turn(button.direction)
+              }
+            }}
+            onClick={event => {
+              // 키보드와 보조 기술의 클릭만 처리합니다. 포인터 뒤에 이어지는 클릭은 이미 보낸 방향이라 다시 보내지 않습니다.
+              if (event.detail === 0) {
+                turn(button.direction)
+              }
+            }}
           >
             {button.symbol}
           </button>

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  blockDrawTime,
   stackTowerNotice,
   stackTowerResult,
   cameraProgress,
@@ -181,6 +182,18 @@ test('block can be dropped only once it starts moving', () => {
   assert.equal(isMovingNow(moving, startMs), true)
   assert.equal(isMovingNow({ ...moving, startsAt: null }, startMs), false)
   assert.equal(isMovingNow(null, startMs), false)
+})
+
+test('a pressed block stays where it was pressed until the server result arrives', () => {
+  const now = startMs + 1200
+  // 아직 누르지 않았으면 지금 시각으로 그려 층이 계속 움직입니다.
+  assert.equal(blockDrawTime(null, 0, now), now)
+  // 누른 뒤 결과가 오기 전(떨어뜨린 횟수가 그대로)에는 누른 시각으로 그려 그 자리에 멈춥니다.
+  const held = { dropCount: 0, pressedAt: startMs + 800 }
+  assert.equal(blockDrawTime(held, 0, now), startMs + 800)
+  assert.equal(movingLeft(moving, blockDrawTime(held, 0, now)), 25)
+  // 결과가 와서 횟수가 바뀌면 남은 기록과 상관없이 다음 층을 지금 시각으로 그립니다.
+  assert.equal(blockDrawTime(held, 1, now), now)
 })
 
 test('frame clock runs only while a layer is moving in an open room', () => {
